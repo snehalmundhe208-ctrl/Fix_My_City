@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" width="100%" height="100%">
+  <defs>
+    <linearGradient id="scGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F1F3D"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="400" fill="url(#scGrad)"/>
+  <circle cx="500" cy="80" r="140" fill="#3B82F6" opacity="0.2"/>
+  <circle cx="100" cy="350" r="160" fill="#10B981" opacity="0.15"/>
+  
+  <!-- Digital Civic Services Blueprint & Documents -->
+  <g transform="translate(150, 60)">
+    <!-- Back card -->
+    <rect x="50" y="20" width="220" height="260" rx="16" fill="#1E293B" stroke="#475569" stroke-width="2"/>
+    <rect x="70" y="45" width="90" height="12" rx="4" fill="#3B82F6" opacity="0.8"/>
+    <rect x="70" y="75" width="180" height="8" rx="3" fill="#64748B"/>
+    <rect x="70" y="95" width="160" height="8" rx="3" fill="#64748B"/>
+    <rect x="70" y="115" width="140" height="8" rx="3" fill="#64748B"/>
+    
+    <!-- Front card -->
+    <rect x="10" y="60" width="230" height="230" rx="16" fill="#FFFFFF" opacity="0.95" filter="drop-shadow(0 15px 25px rgba(0,0,0,0.3))"/>
+    <rect x="30" y="85" width="46" height="46" rx="10" fill="#EFF6FF"/>
+    <path d="M 43 108 L 53 118 L 65 98" fill="none" stroke="#2563EB" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    
+    <rect x="90" y="92" width="110" height="14" rx="4" fill="#1E293B"/>
+    <rect x="90" y="115" width="80" height="10" rx="3" fill="#94A3B8"/>
+
+    <line x1="30" y1="150" x2="220" y2="150" stroke="#E2E8F0" stroke-width="1.5"/>
+
+    <!-- Service Row 1 -->
+    <circle cx="45" cy="180" r="12" fill="#ECFDF5"/>
+    <circle cx="45" cy="180" r="5" fill="#10B981"/>
+    <rect x="70" y="174" width="100" height="10" rx="3" fill="#334155"/>
+    <rect x="180" y="174" width="30" height="10" rx="3" fill="#10B981" opacity="0.8"/>
+
+    <!-- Service Row 2 -->
+    <circle cx="45" cy="215" r="12" fill="#FEF3C7"/>
+    <circle cx="45" cy="215" r="5" fill="#F59E0B"/>
+    <rect x="70" y="209" width="90" height="10" rx="3" fill="#334155"/>
+    <rect x="180" y="209" width="30" height="10" rx="3" fill="#F59E0B" opacity="0.8"/>
+
+    <!-- Service Row 3 -->
+    <circle cx="45" cy="250" r="12" fill="#EEF2FF"/>
+    <circle cx="45" cy="250" r="5" fill="#6366F1"/>
+    <rect x="70" y="244" width="115" height="10" rx="3" fill="#334155"/>
+    <rect x="195" y="244" width="15" height="10" rx="3" fill="#6366F1" opacity="0.8"/>
+  </g>
+</svg>

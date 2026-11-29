@@ -15,7 +15,7 @@ export const subscribeBackendStatus = (callback) => {
 const notifyStatus = (online, error = null) => {
   isBackendOnline = online;
   lastCheckError = error;
-  statusListeners.forEach(cb => cb({ isOnline, error }));
+  statusListeners.forEach(cb => cb({ isOnline: online, error }));
 };
 
 const getHeaders = (isFormData = false) => {
@@ -55,6 +55,14 @@ export const apiClient = {
         headers: getHeaders(false)
       });
       if (!res.ok) {
+        if (res.status === 401) {
+          localStorage.removeItem('fixmycity_token');
+          localStorage.removeItem('fixmycity_user');
+          window.dispatchEvent(new CustomEvent('fixmycity_session_expired'));
+          if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
+            window.location.href = '/login?expired=true';
+          }
+        }
         const errorData = await res.json().catch(() => ({ detail: res.statusText }));
         const err = new Error(errorData.detail || `HTTP ${res.status}`);
         err.status = res.status;
@@ -91,6 +99,14 @@ export const apiClient = {
 
       const res = await fetch(`${API_BASE_URL}${endpoint}`, options);
       if (!res.ok) {
+        if (res.status === 401) {
+          localStorage.removeItem('fixmycity_token');
+          localStorage.removeItem('fixmycity_user');
+          window.dispatchEvent(new CustomEvent('fixmycity_session_expired'));
+          if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
+            window.location.href = '/login?expired=true';
+          }
+        }
         const errorData = await res.json().catch(() => ({ detail: res.statusText }));
         const err = new Error(errorData.detail || `HTTP ${res.status}`);
         err.status = res.status;
@@ -119,6 +135,14 @@ export const apiClient = {
         body: JSON.stringify(body)
       });
       if (!res.ok) {
+        if (res.status === 401) {
+          localStorage.removeItem('fixmycity_token');
+          localStorage.removeItem('fixmycity_user');
+          window.dispatchEvent(new CustomEvent('fixmycity_session_expired'));
+          if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
+            window.location.href = '/login?expired=true';
+          }
+        }
         const errorData = await res.json().catch(() => ({ detail: res.statusText }));
         const err = new Error(errorData.detail || `HTTP ${res.status}`);
         err.status = res.status;

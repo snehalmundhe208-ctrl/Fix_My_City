@@ -1,75 +1,114 @@
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { TopBar } from './components/layout/TopBar';
-import { Header } from './components/layout/Header';
-import { Footer } from './components/layout/Footer';
-import { BackendOfflineBanner } from './components/common/BackendOfflineBanner';
 
-// Pages
+// Layouts
+import { PublicLayout } from './components/layout/PublicLayout';
+import { CitizenLayout } from './components/layout/CitizenLayout';
+import { AdminLayout } from './components/layout/AdminLayout';
+
+// Route Guards & Common
+import { RequireAuth, RequireCitizen, RequireAdmin, GuestOnly } from './components/common/RouteGuards';
+import { AccessDenied403 } from './components/common/AccessDenied403';
+
+// Public Pages
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { MfaPage } from './pages/MfaPage';
-import { CitizenDashboard } from './pages/CitizenDashboard';
-import { ReportIssuePage } from './pages/ReportIssuePage';
-import { ComplaintTrackingPage } from './pages/ComplaintTrackingPage';
-import { CommunityComplaintsPage } from './pages/CommunityComplaintsPage';
-import { CitizenRewardsPage } from './pages/CitizenRewardsPage';
-import { AdminDashboard } from './pages/AdminDashboard';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { CivicServicesPage } from './pages/CivicServicesPage';
+import { CommunityComplaintsPage } from './pages/CommunityComplaintsPage';
+import { ComplaintTrackingPage } from './pages/ComplaintTrackingPage';
 import { AboutUsPage } from './pages/AboutUsPage';
 import { ContactPage } from './pages/ContactPage';
 
-import { useAuth } from './context/AuthContext';
+// Citizen Pages
+import { CitizenDashboard } from './pages/CitizenDashboard';
+import { ReportIssuePage } from './pages/ReportIssuePage';
+import { MyComplaintsPage } from './pages/MyComplaintsPage';
+import { CitizenRewardsPage } from './pages/CitizenRewardsPage';
+import { ProfileSettingsPage } from './pages/ProfileSettingsPage';
+
+// Admin Pages
+import { AdminOverviewPage } from './pages/admin/AdminOverviewPage';
+import { AdminQueuePage } from './pages/admin/AdminQueuePage';
+import { AdminOfficersPage } from './pages/admin/AdminOfficersPage';
+import { AdminCompensationPage } from './pages/admin/AdminCompensationPage';
+import { AdminCitizensPage } from './pages/admin/AdminCitizensPage';
+import { AdminReportsPage } from './pages/admin/AdminReportsPage';
 
 function App() {
-  const { isAuthenticated, isAdmin } = useAuth();
-
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8F9FB] text-gray-900 font-sans selection:bg-amber-100 selection:text-navy-900">
-      {/* Real backend connectivity warning banner */}
-      <BackendOfflineBanner />
+    <Routes>
+      {/* 1. Public / Guest Layout */}
+      <Route element={<PublicLayout />}>
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/services" element={<CivicServicesPage />} />
+        <Route path="/community" element={<CommunityComplaintsPage />} />
+        <Route path="/track" element={<ComplaintTrackingPage />} />
+        <Route path="/about" element={<AboutUsPage />} />
+        <Route path="/contact" element={<ContactPage />} />
+        <Route path="/403" element={<AccessDenied403 />} />
 
-      {/* 1. Top Utility Bar */}
-      <TopBar />
+        {/* Guest-only Auth Pages */}
+        <Route
+          path="/login"
+          element={
+            <GuestOnly>
+              <LoginPage />
+            </GuestOnly>
+          }
+        />
+        <Route
+          path="/register"
+          element={
+            <GuestOnly>
+              <RegisterPage />
+            </GuestOnly>
+          }
+        />
+        <Route path="/mfa" element={<MfaPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      </Route>
 
-      {/* 2. Global Header */}
-      <Header />
+      {/* 2. Citizen Protected Layout */}
+      <Route
+        element={
+          <RequireCitizen>
+            <CitizenLayout />
+          </RequireCitizen>
+        }
+      >
+        <Route path="/dashboard" element={<CitizenDashboard />} />
+        <Route path="/report" element={<ReportIssuePage />} />
+        <Route path="/my-complaints" element={<MyComplaintsPage />} />
+        <Route path="/rewards" element={<CitizenRewardsPage />} />
+        <Route path="/profile" element={<ProfileSettingsPage />} />
 
-      {/* 3. Main Content Container */}
-      <main className="flex-1">
-        <Routes>
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/mfa" element={<MfaPage />} />
-          
-          {/* Citizen Routes */}
-          <Route path="/dashboard" element={<CitizenDashboard />} />
-          <Route path="/dashboard/complaints" element={<CommunityComplaintsPage />} />
-          <Route path="/dashboard/settings" element={<CitizenDashboard />} />
-          
-          <Route path="/report" element={<ReportIssuePage />} />
-          <Route path="/track" element={<ComplaintTrackingPage />} />
-          <Route path="/community" element={<CommunityComplaintsPage />} />
-          <Route path="/rewards" element={<CitizenRewardsPage />} />
-          
-          {/* Admin Routes */}
-          <Route path="/admin" element={<AdminDashboard />} />
+        {/* Aliases for citizen navigation */}
+        <Route path="/dashboard/complaints" element={<Navigate to="/my-complaints" replace />} />
+        <Route path="/dashboard/settings" element={<Navigate to="/profile" replace />} />
+      </Route>
 
-          {/* Directory & Info Routes */}
-          <Route path="/services" element={<CivicServicesPage />} />
-          <Route path="/about" element={<AboutUsPage />} />
-          <Route path="/contact" element={<ContactPage />} />
+      {/* 3. Admin Protected Layout (Completely separate dark navy console) */}
+      <Route
+        element={
+          <RequireAdmin>
+            <AdminLayout />
+          </RequireAdmin>
+        }
+      >
+        <Route path="/admin" element={<AdminOverviewPage />} />
+        <Route path="/admin/queue" element={<AdminQueuePage />} />
+        <Route path="/admin/officers" element={<AdminOfficersPage />} />
+        <Route path="/admin/compensation" element={<AdminCompensationPage />} />
+        <Route path="/admin/citizens" element={<AdminCitizensPage />} />
+        <Route path="/admin/reports" element={<AdminReportsPage />} />
+      </Route>
 
-          {/* Fallback */}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </main>
-
-      {/* 4. Global Navy Footer */}
-      <Footer />
-    </div>
+      {/* Fallback */}
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }
 

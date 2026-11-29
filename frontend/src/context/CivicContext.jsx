@@ -118,7 +118,7 @@ export const CivicProvider = ({ children }) => {
       slaDeadline: new Date(Date.now() + 48 * 3600 * 1000).toISOString().replace('T', ' ').substring(0, 16),
       isBreached: false,
       compensationCredited: null,
-      imageUrl: newComplaintData.imageUrl || "https://images.unsplash.com/photo-1530587191325-3db32d826c18?auto=format&fit=crop&w=800&q=80"
+      imageUrl: newComplaintData.imageUrl || "/images/pothole.svg"
     };
 
     try {

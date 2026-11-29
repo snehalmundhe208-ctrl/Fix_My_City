@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" width="100%" height="100%">
+  <defs>
+    <linearGradient id="skyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F1F3D"/>
+      <stop offset="60%" stop-color="#1E3A8A"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="glowGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#3B82F6" stop-opacity="0.1"/>
+    </linearGradient>
+    <linearGradient id="bldgGrad1" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="bldgGrad2" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <linearGradient id="roadGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <pattern id="windowGrid" width="16" height="20" patternUnits="userSpaceOnUse">
+      <rect x="3" y="3" width="10" height="14" rx="1.5" fill="#FDE68A" opacity="0.65"/>
+    </pattern>
+    <pattern id="windowGridTeal" width="16" height="20" patternUnits="userSpaceOnUse">
+      <rect x="3" y="3" width="10" height="14" rx="1.5" fill="#6EE7B7" opacity="0.7"/>
+    </pattern>
+  </defs>
+
+  <!-- Sky Background -->
+  <rect width="1200" height="600" fill="url(#skyGrad)"/>
+
+  <!-- Subtle ambient glow circle -->
+  <circle cx="950" cy="180" r="220" fill="url(#glowGrad)"/>
+
+  <!-- Distant Silhouette Layer -->
+  <path d="M 0 420 L 50 380 L 120 410 L 200 350 L 260 390 L 340 330 L 420 370 L 520 310 L 600 360 L 720 290 L 800 340 L 900 280 L 980 320 L 1080 300 L 1150 350 L 1200 330 L 1200 600 L 0 600 Z" fill="#091427" opacity="0.6"/>
+
+  <!-- Midground Skyline -->
+  <rect x="80" y="240" width="110" height="300" fill="url(#bldgGrad1)" rx="4"/>
+  <rect x="85" y="250" width="100" height="220" fill="url(#windowGrid)" opacity="0.5"/>
+
+  <rect x="230" y="180" width="130" height="360" fill="url(#bldgGrad2)" rx="4"/>
+  <rect x="240" y="200" width="110" height="270" fill="url(#windowGridTeal)" opacity="0.6"/>
+  <polygon points="295,140 230,180 360,180" fill="#3B82F6" opacity="0.5"/>
+
+  <rect x="420" y="220" width="140" height="320" fill="url(#bldgGrad1)" rx="4"/>
+  <rect x="430" y="240" width="120" height="230" fill="url(#windowGrid)" opacity="0.4"/>
+
+  <!-- Center Landmark Tower -->
+  <rect x="620" y="120" width="160" height="420" fill="url(#bldgGrad2)" rx="6"/>
+  <rect x="635" y="140" width="130" height="320" fill="url(#windowGrid)" opacity="0.75"/>
+  <line x1="700" y1="60" x2="700" y2="120" stroke="#10B981" stroke-width="4"/>
+  <circle cx="700" cy="56" r="6" fill="#F59E0B"/>
+
+  <rect x="840" y="200" width="130" height="340" fill="url(#bldgGrad1)" rx="4"/>
+  <rect x="850" y="220" width="110" height="250" fill="url(#windowGridTeal)" opacity="0.55"/>
+
+  <rect x="1010" y="260" width="120" height="280" fill="url(#bldgGrad2)" rx="4"/>
+  <rect x="1020" y="280" width="100" height="200" fill="url(#windowGrid)" opacity="0.45"/>
+
+  <!-- Foreground Trees and Green Canopy -->
+  <ellipse cx="60" cy="460" rx="45" ry="35" fill="#047857"/>
+  <ellipse cx="200" cy="465" rx="55" ry="40" fill="#059669"/>
+  <ellipse cx="400" cy="470" rx="50" ry="35" fill="#10B981"/>
+  <ellipse cx="600" cy="470" rx="60" ry="40" fill="#059669"/>
+  <ellipse cx="800" cy="465" rx="55" ry="38" fill="#10B981"/>
+  <ellipse cx="1000" cy="470" rx="50" ry="35" fill="#047857"/>
+  <ellipse cx="1160" cy="460" rx="65" ry="45" fill="#059669"/>
+
+  <!-- Clean Asphalt Road & Sidewalk -->
+  <rect x="0" y="480" width="1200" height="120" fill="url(#roadGrad)"/>
+  <line x1="0" y1="480" x2="1200" y2="480" stroke="#10B981" stroke-width="4"/>
+  <line x1="0" y1="486" x2="1200" y2="486" stroke="#94A3B8" stroke-width="2"/>
+
+  <!-- Road Dashed Centerlines -->
+  <line x1="0" y1="540" x2="1200" y2="540" stroke="#FBBF24" stroke-width="5" stroke-dasharray="40 30"/>
+
+  <!-- Smart Streetlights -->
+  <g stroke="#94A3B8" stroke-width="3" fill="none">
+    <path d="M 150 480 L 150 390 Q 150 370 170 370 L 180 370"/>
+    <ellipse cx="180" cy="374" rx="8" ry="4" fill="#FEF08A"/>
+    <circle cx="180" cy="382" r="14" fill="#FEF08A" opacity="0.25"/>
+
+    <path d="M 500 480 L 500 390 Q 500 370 520 370 L 530 370"/>
+    <ellipse cx="530" cy="374" rx="8" ry="4" fill="#FEF08A"/>
+    <circle cx="530" cy="382" r="14" fill="#FEF08A" opacity="0.25"/>
+
+    <path d="M 880 480 L 880 390 Q 880 370 900 370 L 910 370"/>
+    <ellipse cx="910" cy="374" rx="8" ry="4" fill="#FEF08A"/>
+    <circle cx="910" cy="382" r="14" fill="#FEF08A" opacity="0.25"/>
+  </g>
+
+  <!-- Clean City Badging Overlay Textures -->
+  <circle cx="1120" cy="80" r="40" fill="#10B981" opacity="0.15"/>
+  <circle cx="1120" cy="80" r="24" fill="#10B981" opacity="0.2"/>
+</svg>

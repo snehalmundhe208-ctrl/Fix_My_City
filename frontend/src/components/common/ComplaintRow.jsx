@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { StatusPill } from './StatusPill';
 import { Trash2, Truck, Waves, Lightbulb, Droplets, AlertCircle, ThumbsUp, MessageSquare, ChevronRight, MapPin } from 'lucide-react';
 import { useCivic } from '../../context/CivicContext';
+import { useAuth } from '../../context/AuthContext';
 
 export const getCategoryIcon = (category) => {
   const cat = (category || "").toLowerCase();
@@ -27,6 +28,7 @@ export const getCategoryColor = (category) => {
 export const ComplaintRow = ({ complaint, showActions = true, onSelect }) => {
   const navigate = useNavigate();
   const { toggleUpvote } = useCivic();
+  const { isAuthenticated, isCitizen } = useAuth();
   const Icon = getCategoryIcon(complaint.category);
   const colorClass = getCategoryColor(complaint.category);
 
@@ -40,6 +42,14 @@ export const ComplaintRow = ({ complaint, showActions = true, onSelect }) => {
 
   const handleUpvote = (e) => {
     e.stopPropagation();
+    if (!isAuthenticated) {
+      navigate('/login?redirect=/community');
+      return;
+    }
+    if (!isCitizen) {
+      alert('Only verified citizens can upvote community issues.');
+      return;
+    }
     toggleUpvote(complaint.id);
   };
 

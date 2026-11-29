@@ -3,7 +3,7 @@ import { apiClient } from '../api/client';
 
 const AuthContext = createContext();
 
-const CITIZEN_USER = {
+export const CITIZEN_DEMO_USER = {
   id: "usr-citizen-1",
   name: "Amit Sharma",
   email: "amit.sharma@example.com",
@@ -14,25 +14,36 @@ const CITIZEN_USER = {
   avatarBg: "bg-navy-800 text-white"
 };
 
-const ADMIN_USER = {
+export const ADMIN_DEMO_USER = {
   id: "usr-admin-1",
   name: "Sunil K. Verma",
   email: "admin@fixmycity.org",
   role: "Admin",
   phone: "+91 98110 55667",
+  ward: "Central Ward",
   designation: "Central Civic Command Administrator",
   initials: "SV",
   avatarBg: "bg-emerald-700 text-white"
 };
 
 export const AuthProvider = ({ children }) => {
+  // State: Guest by default unless an active token and user are saved
   const [currentUser, setCurrentUser] = useState(() => {
+    const token = localStorage.getItem('fixmycity_token');
     const saved = localStorage.getItem('fixmycity_user');
-    return saved ? JSON.parse(saved) : CITIZEN_USER;
+    if (token && saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {
+        return null;
+      }
+    }
+    return null;
   });
 
   const [pendingMfaUser, setPendingMfaUser] = useState(null);
 
+  // Sync user state to localStorage
   useEffect(() => {
     if (currentUser) {
       localStorage.setItem('fixmycity_user', JSON.stringify(currentUser));
@@ -40,6 +51,18 @@ export const AuthProvider = ({ children }) => {
       localStorage.removeItem('fixmycity_user');
     }
   }, [currentUser]);
+
+  // Handle global 401 session expiration
+  useEffect(() => {
+    const handleExpired = () => {
+      setCurrentUser(null);
+      setPendingMfaUser(null);
+      localStorage.removeItem('fixmycity_token');
+      localStorage.removeItem('fixmycity_user');
+    };
+    window.addEventListener('fixmycity_session_expired', handleExpired);
+    return () => window.removeEventListener('fixmycity_session_expired', handleExpired);
+  }, []);
 
   const initiateLogin = async (email, password, role = 'Citizen') => {
     let targetUser = {
@@ -60,9 +83,8 @@ export const AuthProvider = ({ children }) => {
         };
       }
     } catch (e) {
-      // Allow fallback only if offline mode enabled
       if (import.meta.env.VITE_OFFLINE_MODE === 'true' || localStorage.getItem('fixmycity_dev_offline_mode') === 'true') {
-        targetUser = role === 'Admin' ? ADMIN_USER : CITIZEN_USER;
+        targetUser = email.toLowerCase().includes('admin') ? ADMIN_DEMO_USER : CITIZEN_DEMO_USER;
       } else {
         throw e;
       }
@@ -97,12 +119,13 @@ export const AuthProvider = ({ children }) => {
       }
     } catch (e) {
       if (import.meta.env.VITE_OFFLINE_MODE === 'true' || localStorage.getItem('fixmycity_dev_offline_mode') === 'true') {
-        console.warn('Using offline MFA verification');
+        localStorage.setItem('fixmycity_token', 'mock-token-offline');
       } else {
         return { success: false, message: e.message || "Invalid or expired OTP code" };
       }
     }
 
+    localStorage.setItem('fixmycity_user', JSON.stringify(verifiedUser));
     setCurrentUser(verifiedUser);
     setPendingMfaUser(null);
     return { success: true, destination };
@@ -141,11 +164,61 @@ export const AuthProvider = ({ children }) => {
     return { success: true, requireMfa: true, user: newUser };
   };
 
+  // Profile update
+  const updateUserProfile = async ({ name, phone, ward }) => {
+    try {
+      const res = await apiClient.put('/auth/profile', { name, phone, ward });
+      if (res && res.user) {
+        const updated = {
+          ...currentUser,
+          ...res.user,
+          initials: (res.user.name || "User").split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2)
+        };
+        setCurrentUser(updated);
+        return { success: true, user: updated };
+      }
+    } catch (e) {
+      // Offline fallback
+      if (currentUser) {
+        const updated = {
+          ...currentUser,
+          name: name || currentUser.name,
+          phone: phone || currentUser.phone,
+          ward: ward || currentUser.ward,
+          initials: (name || currentUser.name).split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2)
+        };
+        setCurrentUser(updated);
+        return { success: true, user: updated };
+      }
+      throw e;
+    }
+  };
+
+  // Change password
+  const changeUserPassword = async (current_password, new_password) => {
+    return await apiClient.put('/auth/change-password', { current_password, new_password });
+  };
+
+  // Request password reset OTP
+  const requestPasswordReset = async (email) => {
+    return await apiClient.post('/auth/forgot-password', { email });
+  };
+
+  // Reset password using OTP
+  const resetPasswordWithOtp = async (email, otp, new_password) => {
+    return await apiClient.post('/auth/reset-password', { email, otp, new_password });
+  };
+
+  // Role switcher only for dev if explicitly configured
+  const allowDevRoleSwitch = import.meta.env.DEV && import.meta.env.VITE_SHOW_ROLE_SWITCH === 'true';
   const switchRole = async (newRole) => {
+    if (!allowDevRoleSwitch) return;
     if (newRole === 'Admin') {
-      setCurrentUser(ADMIN_USER);
+      setCurrentUser(ADMIN_DEMO_USER);
+      localStorage.setItem('fixmycity_token', 'dev-admin-token');
     } else {
-      setCurrentUser(CITIZEN_USER);
+      setCurrentUser(CITIZEN_DEMO_USER);
+      localStorage.setItem('fixmycity_token', 'dev-citizen-token');
     }
   };
 
@@ -165,11 +238,17 @@ export const AuthProvider = ({ children }) => {
         initiateLogin,
         verifyMfaOtp,
         registerCitizen,
+        updateUserProfile,
+        changeUserPassword,
+        requestPasswordReset,
+        resetPasswordWithOtp,
         switchRole,
+        allowDevRoleSwitch,
         logout,
         isAuthenticated: !!currentUser,
         isAdmin: currentUser?.role === 'Admin',
-        isCitizen: currentUser?.role === 'Citizen'
+        isCitizen: currentUser?.role === 'Citizen',
+        isGuest: !currentUser
       }}
     >
       {children}

@@ -42,7 +42,7 @@ export const INITIAL_COMPLAINTS = [
     slaDeadline: "2026-10-30 19:15",
     isBreached: false,
     compensationCredited: null,
-    imageUrl: "https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&w=800&q=80"
+    imageUrl: "/images/pothole.svg"
   },
   {
     id: "CM-8920",
@@ -79,7 +79,7 @@ export const INITIAL_COMPLAINTS = [
     slaDeadline: "2026-10-31 18:15",
     isBreached: false,
     compensationCredited: null,
-    imageUrl: "https://images.unsplash.com/photo-1530587191325-3db32d826c18?auto=format&fit=crop&w=800&q=80"
+    imageUrl: "/images/garbage.svg"
   },
   {
     id: "CM-8918",
@@ -113,7 +113,7 @@ export const INITIAL_COMPLAINTS = [
     slaDeadline: "2026-10-30 08:00",
     isBreached: true,
     compensationCredited: null,
-    imageUrl: "https://images.unsplash.com/photo-1517649763962-0c623266ddc0?auto=format&fit=crop&w=800&q=80"
+    imageUrl: "/images/drainage.svg"
   },
   {
     id: "CM-8915",
@@ -155,7 +155,7 @@ export const INITIAL_COMPLAINTS = [
     slaDeadline: "2026-10-30 14:00",
     isBreached: false,
     compensationCredited: null,
-    imageUrl: "https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=800&q=80"
+    imageUrl: "/images/streetlights.svg"
   },
   {
     id: "CM-8910",
@@ -199,7 +199,7 @@ export const INITIAL_COMPLAINTS = [
     slaDeadline: "2026-10-29 07:30",
     isBreached: false,
     compensationCredited: null,
-    imageUrl: "https://images.unsplash.com/photo-1541888946425-d0fbb186c5f7?auto=format&fit=crop&w=800&q=80"
+    imageUrl: "/images/water.svg"
   },
   {
     id: "CM-8890",
@@ -244,7 +244,7 @@ export const INITIAL_COMPLAINTS = [
       reason: "Statutory SLA delay of 18 hours on Critical Hazard",
       date: "2026-10-26"
     },
-    imageUrl: "https://images.unsplash.com/photo-1578328819058-b69f3a3b0f6b?auto=format&fit=crop&w=800&q=80"
+    imageUrl: "/images/drainage.svg"
   }
 ];
 

@@ -75,7 +75,13 @@ export const MfaPage = () => {
 
     const result = await verifyMfaOtp(code);
     if (result.success) {
-      navigate(result.destination);
+      const searchParams = new URLSearchParams(window.location.search);
+      const redirect = searchParams.get('redirect');
+      if (redirect && result.destination !== '/admin') {
+        navigate(redirect);
+      } else {
+        navigate(result.destination);
+      }
     } else {
       setError(result.message || 'Verification failed');
     }

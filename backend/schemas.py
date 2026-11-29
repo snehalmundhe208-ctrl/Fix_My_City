@@ -19,6 +19,23 @@ class MfaVerifyRequest(BaseModel):
     email: str
     otp: str
 
+class ForgotPasswordRequest(BaseModel):
+    email: str
+
+class ResetPasswordRequest(BaseModel):
+    email: str
+    otp: str
+    new_password: str
+
+class ProfileUpdateRequest(BaseModel):
+    name: Optional[str] = None
+    phone: Optional[str] = None
+    ward: Optional[str] = None
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str
+
 class UserResponse(BaseModel):
     id: str
     name: str
@@ -119,6 +136,9 @@ class AddCommentRequest(BaseModel):
     text: str
     user_name: Optional[str] = "Amit Sharma"
     is_official: Optional[bool] = False
+
+class AdminReplyRequest(BaseModel):
+    text: str
 
 # --- Rewards Schemas ---
 class RewardItemResponse(BaseModel):

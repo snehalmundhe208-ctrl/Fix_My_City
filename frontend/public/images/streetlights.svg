@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="100%" height="100%">
+  <defs>
+    <linearGradient id="lightBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0B132B"/>
+      <stop offset="100%" stop-color="#1C2541"/>
+    </linearGradient>
+    <radialGradient id="lampGlow" cx="50%" cy="30%" r="50%">
+      <stop offset="0%" stop-color="#FDE047" stop-opacity="0.8"/>
+      <stop offset="60%" stop-color="#FACC15" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#FACC15" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#lightBg)"/>
+  <!-- Streetlight pole -->
+  <path d="M 170 280 L 170 90 Q 170 50 210 50 L 240 50" fill="none" stroke="#64748B" stroke-width="8" stroke-linecap="round"/>
+  <!-- Lamp head -->
+  <polygon points="220,55 250,55 260,70 210,70" fill="#475569"/>
+  <!-- Light cone -->
+  <polygon points="220,70 250,70 330,280 140,280" fill="url(#lampGlow)"/>
+  <!-- Base mount -->
+  <rect x="155" y="270" width="30" height="20" rx="4" fill="#334155"/>
+</svg>

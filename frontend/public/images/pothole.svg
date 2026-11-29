@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="100%" height="100%">
+  <defs>
+    <linearGradient id="potholeBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#potholeBg)"/>
+  <!-- Road lines -->
+  <line x1="0" y1="150" x2="400" y2="150" stroke="#FBBF24" stroke-width="6" stroke-dasharray="25 20"/>
+  <!-- Pothole crater -->
+  <ellipse cx="200" cy="190" rx="90" ry="40" fill="#0F172A"/>
+  <ellipse cx="195" cy="188" rx="75" ry="32" fill="#020617"/>
+  <!-- Cracks -->
+  <path d="M 120 180 L 90 170 M 110 200 L 75 215 M 280 185 L 320 175 M 270 210 L 310 230" stroke="#475569" stroke-width="3" stroke-linecap="round"/>
+  <!-- Warning safety cone -->
+  <polygon points="200,60 175,130 225,130" fill="#F97316"/>
+  <rect x="170" y="130" width="60" height="10" rx="2" fill="#EA580C"/>
+  <polygon points="182,105 188,90 212,90 218,105" fill="#FFFFFF"/>
+</svg>
