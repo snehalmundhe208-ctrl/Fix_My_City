@@ -78,8 +78,7 @@ export const AuthProvider = ({ children }) => {
         targetUser = {
           ...targetUser,
           ...res.user,
-          initials: (res.user.name || "User").split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2),
-          demoOtp: res.demoOtp
+          initials: (res.user.name || "User").split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2)
         };
       }
     } catch (e) {
@@ -148,8 +147,7 @@ export const AuthProvider = ({ children }) => {
       if (res && res.user) {
         newUser = {
           ...newUser,
-          ...res.user,
-          demoOtp: res.demoOtp
+          ...res.user
         };
       }
     } catch (e) {
@@ -162,6 +160,14 @@ export const AuthProvider = ({ children }) => {
 
     setPendingMfaUser(newUser);
     return { success: true, requireMfa: true, user: newUser };
+  };
+
+  // Resend MFA OTP via backend email
+  const resendMfaOtp = async () => {
+    if (!pendingMfaUser?.email) {
+      throw new Error("No pending verification session found. Please sign in again.");
+    }
+    return await apiClient.post('/auth/resend-otp', { email: pendingMfaUser.email });
   };
 
   // Profile update
@@ -237,6 +243,7 @@ export const AuthProvider = ({ children }) => {
         pendingMfaUser,
         initiateLogin,
         verifyMfaOtp,
+        resendMfaOtp,
         registerCitizen,
         updateUserProfile,
         changeUserPassword,

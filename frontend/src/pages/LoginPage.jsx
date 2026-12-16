@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Building2, ShieldCheck, Mail, Lock, ArrowRight, UserCheck, ShieldAlert, AlertCircle } from 'lucide-react';
+import { Building2, ShieldCheck, Mail, Lock, ArrowRight, AlertCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export const LoginPage = () => {
@@ -11,8 +11,8 @@ export const LoginPage = () => {
   const isExpired = searchParams.get('expired') === 'true';
   const redirectPath = searchParams.get('redirect') || '';
 
-  const [email, setEmail] = useState('amit.sharma@example.com');
-  const [password, setPassword] = useState('citizenPass123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -34,16 +34,6 @@ export const LoginPage = () => {
     } finally {
       setLoading(false);
     }
-  };
-
-  const setDemoCitizen = () => {
-    setEmail('amit.sharma@example.com');
-    setPassword('citizenPass123');
-  };
-
-  const setDemoAdmin = () => {
-    setEmail('admin@fixmycity.org');
-    setPassword('adminSecure123');
   };
 
   return (
@@ -91,7 +81,7 @@ export const LoginPage = () => {
           <div className="mb-6">
             <h1 className="text-2xl font-bold text-gray-900">Sign in to your account</h1>
             <p className="text-xs text-gray-500 mt-1">
-              Select a quick demo credential or enter your civic account details
+              Enter your registered email and password. A 6-digit OTP will be sent to your email.
             </p>
           </div>
 
@@ -110,31 +100,6 @@ export const LoginPage = () => {
               <span>{error}</span>
             </div>
           )}
-
-          {/* Quick Demo Fillers */}
-          <div className="mb-6 p-3 bg-navy-50/80 rounded-xl border border-navy-100 space-y-2">
-            <p className="text-xs font-bold text-navy-800 uppercase tracking-wider">
-              Quick Demo Fillers:
-            </p>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={setDemoCitizen}
-                className="flex-1 py-1.5 px-2 bg-white hover:bg-navy-100 text-navy-800 border border-navy-200 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-2xs"
-              >
-                <UserCheck className="w-3.5 h-3.5 text-navy-800" />
-                <span>Citizen Demo</span>
-              </button>
-              <button
-                type="button"
-                onClick={setDemoAdmin}
-                className="flex-1 py-1.5 px-2 bg-white hover:bg-purple-100 text-purple-900 border border-purple-200 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-2xs"
-              >
-                <ShieldAlert className="w-3.5 h-3.5 text-purple-700" />
-                <span>Admin Demo</span>
-              </button>
-            </div>
-          </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>

@@ -14,6 +14,8 @@ class User(Base):
     ward = Column(String, default="Ward 12")
     role = Column(String, default="Citizen") # "Citizen" | "Admin"
     points_balance = Column(Integer, default=450)
+    otp_failed_attempts = Column(Integer, default=0)
+    otp_locked_until = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
 class OtpSession(Base):
@@ -24,6 +26,7 @@ class OtpSession(Base):
     otp_code = Column(String, nullable=False)
     expires_at = Column(DateTime, nullable=False)
     is_used = Column(Boolean, default=False)
+    attempts = Column(Integer, default=0)
     created_at = Column(DateTime, default=datetime.utcnow)
 
 class Officer(Base):

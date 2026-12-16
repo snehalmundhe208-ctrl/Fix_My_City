@@ -12,7 +12,6 @@ export const ForgotPasswordPage = () => {
   const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [demoOtp, setDemoOtp] = useState(null);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -26,10 +25,7 @@ export const ForgotPasswordPage = () => {
     setError(null);
 
     try {
-      const res = await requestPasswordReset(email.trim());
-      if (res && res.demoOtp) {
-        setDemoOtp(res.demoOtp);
-      }
+      await requestPasswordReset(email.trim());
       setStep(2);
     } catch (err) {
       setError(err.message || 'Unable to request password reset. Please check your email.');
@@ -98,17 +94,9 @@ export const ForgotPasswordPage = () => {
           </div>
         )}
 
-        {/* Demo OTP Banner if generated */}
-        {demoOtp && step === 2 && (
-          <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 flex items-center justify-between">
-            <span>Demo OTP Code: <strong className="font-mono text-sm tracking-widest">{demoOtp}</strong></span>
-            <button
-              type="button"
-              onClick={() => setOtp(demoOtp)}
-              className="text-[11px] underline font-bold text-amber-800 hover:text-amber-950"
-            >
-              Auto-fill
-            </button>
+        {step === 2 && (
+          <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-900">
+            Check your email inbox for the 6-digit verification code. Single-use only, valid for 3 minutes.
           </div>
         )}
 

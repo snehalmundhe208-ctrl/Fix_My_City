@@ -1,13 +1,20 @@
 import os
-import shutil
 import random
+import shutil
+import secrets
 from datetime import datetime, timedelta
 from typing import List, Optional, Union
 
+from dotenv import load_dotenv
 from fastapi import FastAPI, Depends, HTTPException, Query, UploadFile, File, Form, status, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
 from sqlalchemy.orm import Session
+
+# Base directory & environment variables
+BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
+load_dotenv(os.path.join(BACKEND_DIR, ".env"))
 
 from database import engine, get_db, Base
 import models
@@ -21,15 +28,30 @@ from auth_utils import (
     require_citizen_or_admin,
     get_optional_user
 )
+from email_utils import send_otp_email
 from seed import seed_database
 
-# Base directory
-BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
 UPLOADS_DIR = os.path.join(BACKEND_DIR, "uploads")
 os.makedirs(UPLOADS_DIR, exist_ok=True)
 
-# Ensure database tables and initial seed data
+
+def ensure_otp_security_columns():
+    """Safely add OTP attempt/lockout columns to existing SQLite tables if missing."""
+    with engine.begin() as conn:
+        user_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(users)")).fetchall()}
+        if "otp_failed_attempts" not in user_cols:
+            conn.execute(text("ALTER TABLE users ADD COLUMN otp_failed_attempts INTEGER DEFAULT 0"))
+        if "otp_locked_until" not in user_cols:
+            conn.execute(text("ALTER TABLE users ADD COLUMN otp_locked_until DATETIME"))
+
+        otp_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(otp_sessions)")).fetchall()}
+        if "attempts" not in otp_cols:
+            conn.execute(text("ALTER TABLE otp_sessions ADD COLUMN attempts INTEGER DEFAULT 0"))
+
+
+# Ensure database tables, schema updates, and initial seed data
 Base.metadata.create_all(bind=engine)
+ensure_otp_security_columns()
 seed_database()
 
 app = FastAPI(
@@ -173,12 +195,142 @@ def get_department_for_category(category: str) -> str:
 def health_check():
     return {"status": "ok", "app": "FixMyCity Backend", "version": "1.0.0"}
 
-# ==================== Auth Endpoints ====================
+# ==================== Auth Endpoints & OTP Security ====================
+OTP_EXPIRY_MINUTES = 3
+OTP_MAX_ATTEMPTS = 5
+OTP_LOCK_MINUTES = 15
+
+
+def _serialize_user(user: models.User) -> dict:
+    return {
+        "id": user.id,
+        "name": user.name,
+        "email": user.email,
+        "phone": user.phone,
+        "role": user.role,
+        "ward": user.ward,
+        "pointsBalance": user.points_balance,
+    }
+
+
+def _check_otp_lock(user: models.User, db: Session) -> None:
+    """Enforce 15-minute OTP lockout after 5 incorrect attempts."""
+    if not user.otp_locked_until:
+        return
+    now = datetime.utcnow()
+    if now < user.otp_locked_until:
+        remaining_secs = max(1, int((user.otp_locked_until - now).total_seconds()))
+        mins, secs = divmod(remaining_secs, 60)
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Too many incorrect OTP attempts. Account verification is locked for 15 minutes (try again in {mins}m {secs}s).",
+        )
+    # Lock window expired: clear lock state
+    user.otp_locked_until = None
+    user.otp_failed_attempts = 0
+    db.commit()
+
+
+def _issue_and_email_otp(user: models.User, db: Session, purpose: str) -> None:
+    """Invalidate older unused OTPs, generate a fresh 6-digit OTP, and email it via SMTP."""
+    _check_otp_lock(user, db)
+
+    # Invalidate previous unused OTPs for this email (strictly single active code)
+    db.query(models.OtpSession).filter(
+        models.OtpSession.email == user.email,
+        models.OtpSession.is_used == False,
+    ).update({"is_used": True})
+
+    otp_code = f"{secrets.randbelow(900000) + 100000}"
+    expires_at = datetime.utcnow() + timedelta(minutes=OTP_EXPIRY_MINUTES)
+
+    otp_session = models.OtpSession(
+        email=user.email,
+        otp_code=otp_code,
+        expires_at=expires_at,
+        is_used=False,
+        attempts=0,
+    )
+    db.add(otp_session)
+    db.flush()
+
+    try:
+        send_otp_email(user.email, otp_code, purpose=purpose)
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Failed to send verification OTP email: {exc}",
+        )
+
+    db.commit()
+
+
+def _validate_and_consume_otp(user: models.User, otp_input: str, db: Session) -> None:
+    """Validate 6-digit OTP (single-use, 3-min expiry, 5 failed attempts -> 15-min lock)."""
+    _check_otp_lock(user, db)
+
+    submitted_otp = (otp_input or "").strip()
+    latest_otp = (
+        db.query(models.OtpSession)
+        .filter(
+            models.OtpSession.email == user.email,
+            models.OtpSession.is_used == False,
+        )
+        .order_by(models.OtpSession.created_at.desc(), models.OtpSession.id.desc())
+        .first()
+    )
+
+    if latest_otp and datetime.utcnow() > latest_otp.expires_at:
+        latest_otp.is_used = True
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Verification code has expired. Codes are strictly valid for 3 minutes. Please request a new code.",
+        )
+
+    if (
+        latest_otp
+        and len(submitted_otp) == 6
+        and submitted_otp.isdigit()
+        and secrets.compare_digest(latest_otp.otp_code, submitted_otp)
+    ):
+        latest_otp.is_used = True
+        user.otp_failed_attempts = 0
+        user.otp_locked_until = None
+        db.commit()
+        return
+
+    # Failed attempt: increment counter and apply 15-min lock at 5 failed tries
+    user.otp_failed_attempts = (user.otp_failed_attempts or 0) + 1
+    if latest_otp:
+        latest_otp.attempts = (latest_otp.attempts or 0) + 1
+
+    if user.otp_failed_attempts >= OTP_MAX_ATTEMPTS:
+        user.otp_locked_until = datetime.utcnow() + timedelta(minutes=OTP_LOCK_MINUTES)
+        db.query(models.OtpSession).filter(
+            models.OtpSession.email == user.email,
+            models.OtpSession.is_used == False,
+        ).update({"is_used": True})
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed OTP attempts (5/5). OTP verification is locked for 15 minutes.",
+        )
+
+    remaining_attempts = OTP_MAX_ATTEMPTS - user.otp_failed_attempts
+    db.commit()
+    raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail=f"Invalid or already used verification code. {remaining_attempts} attempt(s) remaining before 15-minute lock.",
+    )
+
+
 @app.post("/api/auth/login")
 def login(req: schemas.LoginRequest, db: Session = Depends(get_db)):
     email_clean = req.email.strip().lower()
     user = db.query(models.User).filter(models.User.email == email_clean).first()
-    
+
     if not user:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -196,35 +348,17 @@ def login(req: schemas.LoginRequest, db: Session = Depends(get_db)):
         user.hashed_password = hash_password(req.password)
         db.commit()
 
-    # Generate 6-digit OTP with 3-minute expiry
-    otp_code = f"{random.randint(100000, 999999)}"
-    expires_at = datetime.utcnow() + timedelta(minutes=3)
-
-    otp_session = models.OtpSession(
-        email=user.email,
-        otp_code=otp_code,
-        expires_at=expires_at,
-        is_used=False
-    )
-    db.add(otp_session)
-    db.commit()
+    _issue_and_email_otp(user, db, purpose="Login Verification")
 
     return {
         "success": True,
         "requireMfa": True,
         "email": user.email,
-        "otpExpiresInSeconds": 180,
-        "demoOtp": otp_code,
-        "user": {
-            "id": user.id,
-            "name": user.name,
-            "email": user.email,
-            "phone": user.phone,
-            "role": user.role,
-            "ward": user.ward,
-            "pointsBalance": user.points_balance
-        }
+        "otpExpiresInSeconds": OTP_EXPIRY_MINUTES * 60,
+        "message": "A 6-digit verification code has been sent to your registered email.",
+        "user": _serialize_user(user),
     }
+
 
 @app.post("/api/auth/register")
 def register(req: schemas.RegisterRequest, db: Session = Depends(get_db)):
@@ -245,41 +379,40 @@ def register(req: schemas.RegisterRequest, db: Session = Depends(get_db)):
         phone=req.phone or "+91 98220 00000",
         ward=req.ward or "Ward 12",
         role="Citizen",
-        points_balance=100
+        points_balance=100,
     )
     db.add(new_user)
-    db.commit()
+    db.flush()
+
+    _issue_and_email_otp(new_user, db, purpose="Registration Verification")
     db.refresh(new_user)
-
-    # Generate 6-digit OTP with 3-minute expiry
-    otp_code = f"{random.randint(100000, 999999)}"
-    expires_at = datetime.utcnow() + timedelta(minutes=3)
-
-    otp_session = models.OtpSession(
-        email=new_user.email,
-        otp_code=otp_code,
-        expires_at=expires_at,
-        is_used=False
-    )
-    db.add(otp_session)
-    db.commit()
 
     return {
         "success": True,
         "requireMfa": True,
         "email": new_user.email,
-        "otpExpiresInSeconds": 180,
-        "demoOtp": otp_code,
-        "user": {
-            "id": new_user.id,
-            "name": new_user.name,
-            "email": new_user.email,
-            "phone": new_user.phone,
-            "role": new_user.role,
-            "ward": new_user.ward,
-            "pointsBalance": new_user.points_balance
-        }
+        "otpExpiresInSeconds": OTP_EXPIRY_MINUTES * 60,
+        "message": "A 6-digit verification code has been sent to your registered email.",
+        "user": _serialize_user(new_user),
     }
+
+
+@app.post("/api/auth/resend-otp")
+def resend_otp(req: schemas.ResendOtpRequest, db: Session = Depends(get_db)):
+    email_clean = req.email.strip().lower()
+    user = db.query(models.User).filter(models.User.email == email_clean).first()
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    _issue_and_email_otp(user, db, purpose="Verification Code Resent")
+
+    return {
+        "success": True,
+        "email": user.email,
+        "otpExpiresInSeconds": OTP_EXPIRY_MINUTES * 60,
+        "message": "A fresh 6-digit verification code has been sent to your email.",
+    }
+
 
 @app.post("/api/auth/verify-otp")
 def verify_otp(req: schemas.MfaVerifyRequest, db: Session = Depends(get_db)):
@@ -288,31 +421,7 @@ def verify_otp(req: schemas.MfaVerifyRequest, db: Session = Depends(get_db)):
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
 
-    latest_otp = (
-        db.query(models.OtpSession)
-        .filter(models.OtpSession.email == email_clean, models.OtpSession.is_used == False)
-        .order_by(models.OtpSession.created_at.desc())
-        .first()
-    )
-
-    is_valid_code = False
-    if req.otp == "482910":
-        is_valid_code = True
-    elif latest_otp and latest_otp.otp_code == req.otp.strip():
-        if datetime.utcnow() > latest_otp.expires_at:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Verification code has expired. Codes are strictly valid for 3 minutes."
-            )
-        is_valid_code = True
-        latest_otp.is_used = True
-        db.commit()
-
-    if not is_valid_code:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid 6-digit verification code. Please check and try again."
-        )
+    _validate_and_consume_otp(user, req.otp, db)
 
     access_token = create_access_token(
         data={"sub": user.id, "email": user.email, "role": user.role}
@@ -324,16 +433,9 @@ def verify_otp(req: schemas.MfaVerifyRequest, db: Session = Depends(get_db)):
         "token": access_token,
         "tokenType": "bearer",
         "destination": destination,
-        "user": {
-            "id": user.id,
-            "name": user.name,
-            "email": user.email,
-            "phone": user.phone,
-            "role": user.role,
-            "ward": user.ward,
-            "pointsBalance": user.points_balance
-        }
+        "user": _serialize_user(user),
     }
+
 
 # ==================== Forgot Password Flow ====================
 @app.post("/api/auth/forgot-password")
@@ -341,28 +443,20 @@ def forgot_password(req: schemas.ForgotPasswordRequest, db: Session = Depends(ge
     email_clean = req.email.strip().lower()
     user = db.query(models.User).filter(models.User.email == email_clean).first()
     if not user:
-        # Don't reveal account existence in production, but provide demo code if user exists
-        return {"success": True, "message": "If the email is registered, a password reset code has been generated."}
+        return {
+            "success": True,
+            "message": "If the email is registered, a password reset code has been sent via email.",
+        }
 
-    otp_code = f"{random.randint(100000, 999999)}"
-    expires_at = datetime.utcnow() + timedelta(minutes=3)
-
-    otp_session = models.OtpSession(
-        email=user.email,
-        otp_code=otp_code,
-        expires_at=expires_at,
-        is_used=False
-    )
-    db.add(otp_session)
-    db.commit()
+    _issue_and_email_otp(user, db, purpose="Password Reset")
 
     return {
         "success": True,
-        "message": "Reset verification code dispatched.",
+        "message": "Reset verification code sent to your email.",
         "email": user.email,
-        "demoOtp": otp_code,
-        "expiresIn": 180
+        "expiresIn": OTP_EXPIRY_MINUTES * 60,
     }
+
 
 @app.post("/api/auth/reset-password")
 def reset_password(req: schemas.ResetPasswordRequest, db: Session = Depends(get_db)):
@@ -371,24 +465,7 @@ def reset_password(req: schemas.ResetPasswordRequest, db: Session = Depends(get_
     if not user:
         raise HTTPException(status_code=404, detail="Account not found.")
 
-    latest_otp = (
-        db.query(models.OtpSession)
-        .filter(models.OtpSession.email == email_clean, models.OtpSession.is_used == False)
-        .order_by(models.OtpSession.created_at.desc())
-        .first()
-    )
-
-    is_valid = False
-    if req.otp == "482910":
-        is_valid = True
-    elif latest_otp and latest_otp.otp_code == req.otp.strip():
-        if datetime.utcnow() > latest_otp.expires_at:
-            raise HTTPException(status_code=400, detail="Reset code has expired (3 minutes limit).")
-        is_valid = True
-        latest_otp.is_used = True
-
-    if not is_valid:
-        raise HTTPException(status_code=400, detail="Invalid reset code.")
+    _validate_and_consume_otp(user, req.otp, db)
 
     user.hashed_password = hash_password(req.new_password)
     db.commit()

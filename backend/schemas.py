@@ -19,6 +19,9 @@ class MfaVerifyRequest(BaseModel):
     email: str
     otp: str
 
+class ResendOtpRequest(BaseModel):
+    email: str
+
 class ForgotPasswordRequest(BaseModel):
     email: str
 
