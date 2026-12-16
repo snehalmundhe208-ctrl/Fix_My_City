@@ -372,7 +372,7 @@ def register(req: schemas.RegisterRequest, db: Session = Depends(get_db)):
 
     # REGISTER CREATES CITIZEN ONLY
     new_user = models.User(
-        id=f"usr-{int(datetime.utcnow().timestamp())}",
+        id=f"usr-{int(datetime.utcnow().timestamp())}-{secrets.token_hex(4)}",
         name=req.name.strip(),
         email=email_clean,
         hashed_password=hash_password(req.password),

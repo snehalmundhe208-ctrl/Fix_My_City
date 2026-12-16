@@ -1,5 +1,6 @@
 import os
 import sys
+import smtplib
 from datetime import datetime, timedelta
 from unittest.mock import patch, MagicMock
 from fastapi.testclient import TestClient
@@ -27,7 +28,10 @@ def cleanup_test_user(email: str):
 def run_otp_security_tests():
     client = TestClient(main.app)
     test_email = "otp.security.test@example.com"
-    cleanup_test_user(test_email)
+    user_a_email = "alice.citizen@example.org"
+    user_b_email = "bob.resident@example.net"
+    for addr in (test_email, user_a_email, user_b_email):
+        cleanup_test_user(addr)
 
     captured_emails = []
 
@@ -37,6 +41,15 @@ def run_otp_security_tests():
             "otp": otp_code,
             "purpose": purpose,
         })
+
+    gmail_env_cfg = {
+        "SMTP_HOST": "smtp.gmail.com",
+        "SMTP_PORT": "587",
+        "SMTP_USER": "civic.mailer@gmail.com",
+        "SMTP_PASS": "abcd efgh ijkl mnop",
+        "SMTP_FROM": "civic.mailer@gmail.com",
+        "SMTP_USE_TLS": "true",
+    }
 
     try:
         with patch("main.send_otp_email", side_effect=fake_send_otp_email):
@@ -52,9 +65,10 @@ def run_otp_security_tests():
             reg_json = reg_res.json()
             assert "demoOtp" not in reg_json, f"demoOtp leaked in register: {reg_json}"
             assert len(captured_emails) == 1
+            assert captured_emails[-1]["to"] == test_email
             reg_otp = captured_emails[-1]["otp"]
             assert len(reg_otp) == 6 and reg_otp.isdigit()
-            print("[PASS] 1. Register omits demoOtp and sends 6-digit OTP via email.")
+            print("[PASS] 1. Register omits demoOtp and targets user's registered email.")
 
             # 2. Master OTP "482910" must be rejected
             master_res = client.post("/api/auth/verify-otp", json={
@@ -132,7 +146,6 @@ def run_otp_security_tests():
                 assert otp_row is not None
                 diff_secs = (otp_row.expires_at - otp_row.created_at).total_seconds()
                 assert 175 <= diff_secs <= 185, f"Expected ~180s expiry, got {diff_secs}"
-                # Simulate > 3 minutes elapsed
                 otp_row.expires_at = datetime.utcnow() - timedelta(seconds=5)
                 db.commit()
             finally:
@@ -148,7 +161,6 @@ def run_otp_security_tests():
             print("[PASS] 6. 3-minute OTP expiry enforced cleanly.")
 
             # 7. 5 wrong attempts -> 15-minute lockout
-            # Reset user attempts first to count cleanly from 0
             db = SessionLocal()
             try:
                 u = db.query(models.User).filter(models.User.email == test_email).first()
@@ -171,7 +183,6 @@ def run_otp_security_tests():
                 })
                 assert r.status_code == 400, f"Attempt {attempt} expected 400, got {r.status_code}"
 
-            # 5th wrong try triggers 15-minute lock (429)
             r5 = client.post("/api/auth/reset-password", json={
                 "email": test_email,
                 "otp": wrong_otp,
@@ -179,7 +190,6 @@ def run_otp_security_tests():
             })
             assert r5.status_code == 429, f"5th attempt expected 429 lock, got {r5.status_code}"
 
-            # Even submitting the correct OTP or requesting login/resend while locked must fail with 429
             locked_correct = client.post("/api/auth/reset-password", json={
                 "email": test_email,
                 "otp": fresh_otp,
@@ -190,7 +200,6 @@ def run_otp_security_tests():
             locked_resend = client.post("/api/auth/resend-otp", json={"email": test_email})
             assert locked_resend.status_code == 429, "Locked account must block OTP resend"
 
-            # Verify lock timestamp is ~15 minutes ahead
             db = SessionLocal()
             try:
                 u = db.query(models.User).filter(models.User.email == test_email).first()
@@ -202,52 +211,114 @@ def run_otp_security_tests():
 
             print("[PASS] 7. 5 failed attempts trigger a 15-minute lockout blocking further OTP checks/resends.")
 
-        # 8. Verify email_utils reads SMTP_* env vars and connects via SMTP_SSL
+            # 8. Multi-user isolation: different users receive OTPs at their own respective emails
+            reg_a = client.post("/api/auth/register", json={
+                "name": "Alice Citizen",
+                "email": user_a_email,
+                "password": "AlicePassword123!"
+            })
+            assert reg_a.status_code == 200
+            mail_a = captured_emails[-1]
+
+            reg_b = client.post("/api/auth/register", json={
+                "name": "Bob Resident",
+                "email": user_b_email,
+                "password": "BobPassword123!"
+            })
+            assert reg_b.status_code == 200
+            mail_b = captured_emails[-1]
+
+            assert mail_a["to"] == user_a_email
+            assert mail_b["to"] == user_b_email
+            assert len(mail_a["otp"]) == 6 and len(mail_b["otp"]) == 6
+
+            cross_try = client.post("/api/auth/verify-otp", json={
+                "email": user_a_email,
+                "otp": mail_b["otp"] if mail_b["otp"] != mail_a["otp"] else "999999"
+            })
+            assert cross_try.status_code == 400
+            assert client.post("/api/auth/verify-otp", json={"email": user_a_email, "otp": mail_a["otp"]}).status_code == 200
+            assert client.post("/api/auth/verify-otp", json={"email": user_b_email, "otp": mail_b["otp"]}).status_code == 200
+            print("[PASS] 8. Multi-user registration/login sends OTPs exclusively to each user's registered email.")
+
+        # 9. Verify Gmail SMTP (smtp.gmail.com:587 STARTTLS), exclusive backend/.env reading, and From=SMTP_USER
         mock_smtp_instance = MagicMock()
         mock_smtp_cm = MagicMock()
         mock_smtp_cm.__enter__.return_value = mock_smtp_instance
         mock_smtp_cm.__exit__.return_value = False
 
         with patch.dict(os.environ, {
-            "SMTP_HOST": "smtp.resend.com",
-            "SMTP_PORT": "465",
-            "SMTP_USER": "resend",
-            "SMTP_PASS": "re_test_key",
-            "SMTP_FROM": "FixMyCity <onboarding@resend.dev>",
-            "SMTP_USE_SSL": "true",
-            "SMTP_USE_TLS": "false",
-            "SMTP_OVERRIDE_TO": "",
-        }), patch("smtplib.SMTP_SSL", return_value=mock_smtp_cm) as mock_ssl_cls:
-            email_utils.send_otp_email("citizen@example.com", "654321", purpose="Test OTP")
-            mock_ssl_cls.assert_called_once()
-            mock_smtp_instance.login.assert_called_once_with("resend", "re_test_key")
-            mock_smtp_instance.send_message.assert_called_once()
-            sent_msg = mock_smtp_instance.send_message.call_args[0][0]
-            assert sent_msg["To"] == "citizen@example.com"
-            assert "654321" in sent_msg.get_body(preferencelist=("plain",)).get_content()
+            "SMTP_HOST": "stale.example.com",
+            "SMTP_USER": "stale@example.com",
+            "SMTP_PASS": "stale_secret",
+        }), patch("email_utils.dotenv_values", return_value=gmail_env_cfg), patch(
+            "smtplib.SMTP", return_value=mock_smtp_cm
+        ) as mock_smtp_cls:
+            for idx, (target, code) in enumerate([
+                ("alice.citizen@example.org", "135791"),
+                ("bob.resident@example.net", "246802"),
+            ]):
+                email_utils.send_otp_email(target, code, purpose="Login Verification")
+                mock_smtp_cls.assert_called_with("smtp.gmail.com", 587, timeout=15)
+                mock_smtp_instance.starttls.assert_called()
+                mock_smtp_instance.login.assert_called_with("civic.mailer@gmail.com", "abcd efgh ijkl mnop")
+                sent_msg = mock_smtp_instance.send_message.call_args_list[idx][0][0]
+                assert sent_msg["From"] == "civic.mailer@gmail.com"
+                assert sent_msg["To"] == target
+                assert code in sent_msg.get_body(preferencelist=("plain",)).get_content()
+            print("[PASS] 9. Gmail SMTP uses smtp.gmail.com:587 STARTTLS exclusively from backend/.env with From=SMTP_USER.")
 
-        # 9. Verify SMTP_OVERRIDE_TO routes sandbox emails cleanly and preserves account context
+        # 10. End-to-end FastAPI register -> Gmail SMTP spy for two separate users
         mock_smtp_instance.reset_mock()
-        with patch.dict(os.environ, {
-            "SMTP_HOST": "smtp.resend.com",
-            "SMTP_PORT": "465",
-            "SMTP_USER": "resend",
-            "SMTP_PASS": "re_test_key",
-            "SMTP_FROM": "FixMyCity <onboarding@resend.dev>",
-            "SMTP_USE_SSL": "true",
-            "SMTP_USE_TLS": "false",
-            "SMTP_OVERRIDE_TO": "snehalmundhe208@gmail.com",
-        }), patch("smtplib.SMTP_SSL", return_value=mock_smtp_cm):
-            email_utils.send_otp_email("amit.sharma@example.com", "987654", purpose="Login Verification")
-            sent_msg = mock_smtp_instance.send_message.call_args[0][0]
-            assert sent_msg["To"] == "snehalmundhe208@gmail.com"
-            assert "amit.sharma@example.com" in sent_msg["Subject"]
-            assert "987654" in sent_msg.get_body(preferencelist=("plain",)).get_content()
-            print("[PASS] 8. email_utils sends OTP via SMTP env vars & supports SMTP_OVERRIDE_TO.")
+        cleanup_test_user(user_a_email)
+        cleanup_test_user(user_b_email)
+        with patch("email_utils.dotenv_values", return_value=gmail_env_cfg), patch(
+            "smtplib.SMTP", return_value=mock_smtp_cm
+        ):
+            ra = client.post("/api/auth/register", json={"name": "Alice", "email": user_a_email, "password": "PasswordA123!"})
+            rb = client.post("/api/auth/register", json={"name": "Bob", "email": user_b_email, "password": "PasswordB123!"})
+            assert ra.status_code == 200 and rb.status_code == 200
+            sent_messages = [call[0][0] for call in mock_smtp_instance.send_message.call_args_list]
+            assert len(sent_messages) == 2
+            assert sent_messages[0]["From"] == "civic.mailer@gmail.com"
+            assert sent_messages[0]["To"] == user_a_email
+            assert sent_messages[1]["From"] == "civic.mailer@gmail.com"
+            assert sent_messages[1]["To"] == user_b_email
+            print("[PASS] 10. Full API flow sends Gmail SMTP emails directly to Alice and Bob respectively.")
 
-        print("\nALL 8 OTP SECURITY & EMAIL TESTS PASSED!")
+        # 11. Placeholder credentials and SMTPAuthenticationError fail safely without exposing secrets
+        with patch("email_utils.dotenv_values", return_value={
+            "SMTP_HOST": "smtp.gmail.com",
+            "SMTP_PORT": "587",
+            "SMTP_USER": "your-gmail@gmail.com",
+            "SMTP_PASS": "your-16-char-gmail-app-password",
+            "SMTP_USE_TLS": "true",
+        }):
+            try:
+                email_utils.send_otp_email("alice.citizen@example.org", "123456")
+                assert False, "Expected RuntimeError for placeholder credentials"
+            except RuntimeError as err:
+                assert "placeholder" in str(err).lower()
+                assert "123456" not in str(err)
+
+        mock_smtp_instance.reset_mock()
+        mock_smtp_instance.login.side_effect = smtplib.SMTPAuthenticationError(535, b"Username and Password not accepted")
+        with patch("email_utils.dotenv_values", return_value=gmail_env_cfg), patch(
+            "smtplib.SMTP", return_value=mock_smtp_cm
+        ):
+            try:
+                email_utils.send_otp_email("alice.citizen@example.org", "123456")
+                assert False, "Expected RuntimeError on SMTPAuthenticationError"
+            except RuntimeError as err:
+                assert "authentication failed" in str(err).lower()
+                assert "abcd efgh ijkl mnop" not in str(err)
+                assert "123456" not in str(err)
+                print("[PASS] 11. Placeholder credentials and auth errors fail cleanly without leaking secrets or OTP.")
+
+        print("\nALL 11 GMAIL SMTP & OTP SECURITY TESTS PASSED!")
     finally:
-        cleanup_test_user(test_email)
+        for addr in (test_email, user_a_email, user_b_email):
+            cleanup_test_user(addr)
 
 
 if __name__ == "__main__":
