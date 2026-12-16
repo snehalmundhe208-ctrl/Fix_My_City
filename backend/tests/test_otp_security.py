@@ -216,14 +216,34 @@ def run_otp_security_tests():
             "SMTP_FROM": "FixMyCity <onboarding@resend.dev>",
             "SMTP_USE_SSL": "true",
             "SMTP_USE_TLS": "false",
+            "SMTP_OVERRIDE_TO": "",
         }), patch("smtplib.SMTP_SSL", return_value=mock_smtp_cm) as mock_ssl_cls:
             email_utils.send_otp_email("citizen@example.com", "654321", purpose="Test OTP")
             mock_ssl_cls.assert_called_once()
             mock_smtp_instance.login.assert_called_once_with("resend", "re_test_key")
             mock_smtp_instance.send_message.assert_called_once()
             sent_msg = mock_smtp_instance.send_message.call_args[0][0]
+            assert sent_msg["To"] == "citizen@example.com"
             assert "654321" in sent_msg.get_body(preferencelist=("plain",)).get_content()
-            print("[PASS] 8. email_utils sends OTP email using SMTP environment variables.")
+
+        # 9. Verify SMTP_OVERRIDE_TO routes sandbox emails cleanly and preserves account context
+        mock_smtp_instance.reset_mock()
+        with patch.dict(os.environ, {
+            "SMTP_HOST": "smtp.resend.com",
+            "SMTP_PORT": "465",
+            "SMTP_USER": "resend",
+            "SMTP_PASS": "re_test_key",
+            "SMTP_FROM": "FixMyCity <onboarding@resend.dev>",
+            "SMTP_USE_SSL": "true",
+            "SMTP_USE_TLS": "false",
+            "SMTP_OVERRIDE_TO": "snehalmundhe208@gmail.com",
+        }), patch("smtplib.SMTP_SSL", return_value=mock_smtp_cm):
+            email_utils.send_otp_email("amit.sharma@example.com", "987654", purpose="Login Verification")
+            sent_msg = mock_smtp_instance.send_message.call_args[0][0]
+            assert sent_msg["To"] == "snehalmundhe208@gmail.com"
+            assert "amit.sharma@example.com" in sent_msg["Subject"]
+            assert "987654" in sent_msg.get_body(preferencelist=("plain",)).get_content()
+            print("[PASS] 8. email_utils sends OTP via SMTP env vars & supports SMTP_OVERRIDE_TO.")
 
         print("\nALL 8 OTP SECURITY & EMAIL TESTS PASSED!")
     finally:
