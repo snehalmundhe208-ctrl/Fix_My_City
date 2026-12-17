@@ -55,8 +55,8 @@ class Complaint(Base):
     urgency = Column(String, default="Medium")
     reported_at = Column(String, default="Recently")
     reported_date = Column(String, default="")
-    citizen_name = Column(String, default="Amit Sharma")
-    citizen_email = Column(String, default="amit.sharma@example.com")
+    citizen_name = Column(String, nullable=False)
+    citizen_email = Column(String, nullable=False)
     department = Column(String, default="Public Works")
     
     assigned_officer_id = Column(String, ForeignKey("officers.id"), nullable=True)

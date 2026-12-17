@@ -35,7 +35,7 @@ export const CitizenLayout = () => {
     { name: "Report Issue", path: "/report", icon: PlusCircle, highlight: true },
     { name: "My Complaints", path: "/my-complaints", icon: FileText },
     { name: "Community", path: "/community", icon: Users },
-    { name: "Rewards", path: "/rewards", icon: Gift, badge: `${rewardPoints || 100} pts` },
+    { name: "Rewards", path: "/rewards", icon: Gift, badge: `${rewardPoints} pts` },
     { name: "Profile & Settings", path: "/profile", icon: Settings },
   ];
 
@@ -72,7 +72,7 @@ export const CitizenLayout = () => {
                 title="Your Civic Reward Points"
               >
                 <Award className="w-3.5 h-3.5 text-amber-500" />
-                <span>{rewardPoints || 100} Points</span>
+                <span>{rewardPoints} Points</span>
               </Link>
 
               {/* User Dropdown */}
@@ -83,14 +83,14 @@ export const CitizenLayout = () => {
                   className="flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-gray-100 transition-colors"
                 >
                   <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs ${currentUser?.avatarBg || 'bg-navy-800 text-white'} shadow-xs`}>
-                    {currentUser?.initials || 'AS'}
+                    {currentUser?.initials || 'U'}
                   </div>
                   <div className="text-left hidden md:block">
                     <span className="text-sm font-bold text-gray-900 block leading-tight">
-                      {currentUser?.name || 'Amit Sharma'}
+                      {currentUser?.name || ''}
                     </span>
                     <span className="text-xs text-gray-500 block leading-none">
-                      {currentUser?.ward || 'Ward 12'}
+                      {currentUser?.ward || ''}
                     </span>
                   </div>
                   <ChevronDown className="w-4 h-4 text-gray-500" />
@@ -100,7 +100,7 @@ export const CitizenLayout = () => {
                   <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-gray-200 py-1.5 z-50 animate-in fade-in slide-in-from-top-1 duration-150">
                     <div className="px-4 py-2.5 border-b border-gray-100">
                       <p className="text-xs text-gray-500">Signed in as Citizen</p>
-                      <p className="text-sm font-bold text-navy-900 truncate">{currentUser?.email || 'amit.sharma@example.com'}</p>
+                      <p className="text-sm font-bold text-navy-900 truncate">{currentUser?.email || ''}</p>
                       <span className="inline-block mt-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
                         Verified Citizen
                       </span>
@@ -166,21 +166,21 @@ export const CitizenLayout = () => {
                 </p>
                 <div className="flex items-center gap-3.5">
                   <div className="w-13 h-13 rounded-full bg-navy-800 text-white flex items-center justify-center font-bold text-base shadow-xs">
-                    {currentUser?.initials || "AS"}
+                    {currentUser?.initials || "U"}
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <h3 className="font-bold text-gray-900 text-base truncate">
-                        {currentUser?.name || "Amit Sharma"}
+                        {currentUser?.name || ""}
                       </h3>
                       <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" title="Verified Citizen" />
                     </div>
                     <p className="text-xs text-gray-500 truncate">
-                      {currentUser?.email || "amit.sharma@example.com"}
+                      {currentUser?.email || ""}
                     </p>
                     <div className="flex items-center gap-1 text-xs text-gray-500 mt-1">
                       <MapPin className="w-3.5 h-3.5 text-gray-400" />
-                      <span>{currentUser?.ward || "Ward 12"}</span>
+                      <span>{currentUser?.ward || ""}</span>
                     </div>
                   </div>
                 </div>

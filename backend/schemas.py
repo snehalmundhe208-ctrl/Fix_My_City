@@ -82,34 +82,38 @@ class CompensationSchema(BaseModel):
     reason: str
     date: str
 
+class PublicOfficerInfo(BaseModel):
+    name: str
+    designation: Optional[str] = None
+    assignedAt: Optional[str] = None
+
+class OfficerInfo(PublicOfficerInfo):
+    phone: Optional[str] = None
+
 class ComplaintCreate(BaseModel):
     title: Optional[str] = None
     category: str
     description: str
     location: str
-    ward: Optional[str] = "Ward 12"
-    contact: str
+    ward: Optional[str] = None
+    contact: Optional[str] = ""
     urgency: Optional[str] = "Medium"
-    citizenName: Optional[str] = "Amit Sharma"
-    citizenEmail: Optional[str] = "amit.sharma@example.com"
     imageUrl: Optional[str] = None
 
-class ComplaintResponse(BaseModel):
+class PublicComplaintResponse(BaseModel):
     id: str
     title: str
     category: str
     description: str
     location: str
     ward: str
-    contact: str
     status: str
     urgency: str
     reportedAt: str
     reportedDate: str
     citizenName: str
-    citizenEmail: str
     department: str
-    assignedOfficer: Optional[Any] = None
+    assignedOfficer: Optional[PublicOfficerInfo] = None
     upvotes: int
     hasUpvoted: Optional[bool] = False
     commentsCount: int
@@ -120,6 +124,11 @@ class ComplaintResponse(BaseModel):
     isBreached: bool
     compensationCredited: Optional[CompensationSchema] = None
     imageUrl: Optional[str] = None
+
+class ComplaintResponse(PublicComplaintResponse):
+    contact: str
+    citizenEmail: str
+    assignedOfficer: Optional[OfficerInfo] = None
 
 # --- Admin Action Schemas ---
 class AssignOfficerRequest(BaseModel):
@@ -137,7 +146,7 @@ class TriggerCompensationRequest(BaseModel):
 
 class AddCommentRequest(BaseModel):
     text: str
-    user_name: Optional[str] = "Amit Sharma"
+    user_name: Optional[str] = None
     is_official: Optional[bool] = False
 
 class AdminReplyRequest(BaseModel):
@@ -155,4 +164,4 @@ class RewardItemResponse(BaseModel):
 
 class RedeemRequest(BaseModel):
     reward_id: str
-    user_email: Optional[str] = "amit.sharma@example.com"
+    user_email: Optional[str] = None

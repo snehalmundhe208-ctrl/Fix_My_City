@@ -28,13 +28,14 @@ export const ReportIssuePage = () => {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState('');
-  const [ward, setWard] = useState('Ward 12');
-  const [contact, setContact] = useState(currentUser?.phone || '+91 98220 12345');
+  const [ward, setWard] = useState(currentUser?.ward || 'Ward 12');
+  const [contact, setContact] = useState(currentUser?.phone || '');
   const [urgency, setUrgency] = useState('Medium');
   const [uploadedFile, setUploadedFile] = useState(null);
   const [detectingGps, setDetectingGps] = useState(false);
   const [gpsSuccess, setGpsSuccess] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   const categories = [
     { label: 'Garbage', icon: Trash2 },
@@ -69,8 +70,14 @@ export const ReportIssuePage = () => {
 
   const handleFileDrop = (e) => {
     e.preventDefault();
+    setSubmitError('');
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
+      const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+      if (!allowedTypes.includes(file.type)) {
+        setSubmitError('Only JPG, PNG, and WEBP images are allowed.');
+        return;
+      }
       setUploadedFile({
         name: file.name,
         size: `${(file.size / 1024).toFixed(1)} KB`,
@@ -83,23 +90,21 @@ export const ReportIssuePage = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!description.trim()) {
-      alert("Please provide an issue description.");
+      setSubmitError('Please provide an issue description.');
       return;
     }
 
+    setSubmitError('');
     setIsSubmitting(true);
     try {
       const created = await addComplaint({
         title: title || `${category} issue at ${location || ward}`,
         category,
         description,
-        location: location || "Central Ward 12",
+        location: location || ward,
         ward,
         contact,
         urgency,
-        citizenName: currentUser?.name || "Amit Sharma",
-        citizenEmail: currentUser?.email || "amit.sharma@example.com",
-        imageUrl: uploadedFile?.previewUrl || undefined,
         file: uploadedFile?.rawFile || undefined
       });
 
@@ -107,7 +112,7 @@ export const ReportIssuePage = () => {
       navigate(`/track?id=${created.id}&new=true`);
     } catch (err) {
       setIsSubmitting(false);
-      alert(`Submission error: ${err.message}`);
+      setSubmitError(err.message || 'Failed to submit complaint.');
     }
   };
 
@@ -135,6 +140,12 @@ export const ReportIssuePage = () => {
 
       {/* Single Large White Card */}
       <div className="bg-white rounded-card border border-gray-200/90 shadow-card p-6 sm:p-10">
+        {submitError && (
+          <div className="mb-6 p-3.5 bg-red-50 border border-red-200 rounded-xl text-xs sm:text-sm text-red-700 flex items-center gap-2 font-medium">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{submitError}</span>
+          </div>
+        )}
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* 1. Issue Category Toggle Chips */}
           <div>
@@ -358,11 +369,11 @@ export const ReportIssuePage = () => {
                   Click to upload or drag & drop photo proof
                 </p>
                 <p className="text-[11px] text-gray-500 mt-1">
-                  Supports JPG, PNG, MP4 up to 15MB. Geotagged camera photos preferred.
+                  Supports JPG, PNG, WEBP up to 5MB (EXIF metadata automatically removed).
                 </p>
                 <input
                   type="file"
-                  accept="image/*,video/*"
+                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                   onChange={handleFileDrop}
                   className="hidden"
                 />

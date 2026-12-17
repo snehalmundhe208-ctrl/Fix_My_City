@@ -14,11 +14,9 @@ export const CitizenDashboard = () => {
   const { complaints, rewardPoints, recentActivities, refreshComplaints } = useCivic();
   const { currentUser } = useAuth();
 
-  // Filter complaints reported by citizen
+  // Filter complaints belonging strictly to the authenticated citizen (citizenEmail is returned by API only to owner/admin)
   const citizenComplaints = complaints.filter(
-    c => c.citizenEmail?.toLowerCase() === currentUser?.email?.toLowerCase() ||
-         c.citizenEmail?.toLowerCase() === "amit.sharma@example.com" ||
-         c.id === "CM-8921" || c.id === "CM-8920" || c.id === "CM-8910" || c.id === "CM-8890"
+    c => Boolean(c.citizenEmail && currentUser?.email && c.citizenEmail.toLowerCase() === currentUser.email.toLowerCase())
   );
 
   const activeCount = citizenComplaints.filter(c => c.status !== 'Resolved').length;
@@ -70,7 +68,7 @@ export const CitizenDashboard = () => {
         <StatCard
           icon={Award}
           label="Reward Points"
-          value={(rewardPoints || 100).toString()}
+          value={rewardPoints.toString()}
           subtext="Redeemable for transit passes"
           iconBg="bg-amber-50 text-amber-500"
           valueColor="text-amber-500"

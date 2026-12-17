@@ -53,7 +53,7 @@ export const CommunityComplaintsPage = () => {
     addComment(
       activeDiscussionComplaint.id,
       newCommentText.trim(),
-      currentUser?.name || "Amit Sharma",
+      currentUser?.name || "",
       false
     );
     setNewCommentText('');

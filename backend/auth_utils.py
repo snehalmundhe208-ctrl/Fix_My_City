@@ -1,22 +1,42 @@
+import os
 import bcrypt
 import jwt
 from datetime import datetime, timedelta
 from typing import Optional
+from dotenv import load_dotenv
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from database import get_db
 import models
 
-SECRET_KEY = "fixmycity-civic-secret-key-production-ready-2026"
+BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
+load_dotenv(os.path.join(BACKEND_DIR, ".env"))
+
+_JWT_PLACEHOLDERS = {
+    "",
+    "your-strong-random-jwt-secret-key",
+    "change-me",
+    "secret",
+}
+
+SECRET_KEY = (os.getenv("JWT_SECRET") or "").strip()
+if SECRET_KEY.lower() in _JWT_PLACEHOLDERS:
+    raise RuntimeError(
+        "JWT_SECRET environment variable is required and must not be a placeholder. "
+        "Set JWT_SECRET in backend/.env before starting the server."
+    )
+
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 # 24 hours
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("JWT_EXPIRE_MINUTES", str(60 * 24)))
 
 security = HTTPBearer(auto_error=False)
+
 
 def hash_password(password: str) -> str:
     salt = bcrypt.gensalt(rounds=12)
     return bcrypt.hashpw(password.encode('utf-8'), salt).decode('utf-8')
+
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     if not hashed_password:
@@ -25,6 +45,7 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         return bcrypt.checkpw(plain_password.encode('utf-8'), hashed_password.encode('utf-8'))
     except Exception:
         return False
+
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
     to_encode = data.copy()
@@ -36,12 +57,14 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
 
+
 def decode_access_token(token: str) -> Optional[dict]:
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         return payload
     except jwt.PyJWTError:
         return None
+
 
 def get_current_user(
     auth: Optional[HTTPAuthorizationCredentials] = Depends(security),
@@ -75,6 +98,7 @@ def get_current_user(
         )
     return user
 
+
 def require_admin(current_user: models.User = Depends(get_current_user)) -> models.User:
     if current_user.role != "Admin":
         raise HTTPException(
@@ -83,6 +107,7 @@ def require_admin(current_user: models.User = Depends(get_current_user)) -> mode
         )
     return current_user
 
+
 def require_citizen_or_admin(current_user: models.User = Depends(get_current_user)) -> models.User:
     if current_user.role not in ["Citizen", "Admin"]:
         raise HTTPException(
@@ -90,6 +115,7 @@ def require_citizen_or_admin(current_user: models.User = Depends(get_current_use
             detail="Forbidden: Access denied"
         )
     return current_user
+
 
 def get_optional_user(
     auth: Optional[HTTPAuthorizationCredentials] = Depends(security),

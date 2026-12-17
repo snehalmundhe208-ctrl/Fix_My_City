@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import {
   Search, RefreshCw, UserCheck, Phone, MapPin, Calendar,
@@ -9,20 +9,36 @@ import { Timeline } from '../components/common/Timeline';
 import { StatusPill } from '../components/common/StatusPill';
 import { getCategoryIcon } from '../components/common/ComplaintRow';
 import { useCivic } from '../context/CivicContext';
+import { apiClient } from '../api/client';
 
 export const ComplaintTrackingPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { complaints } = useCivic();
-  
-  const queryId = searchParams.get('id') || 'CM-8921';
+  const { complaints, refreshComplaints } = useCivic();
+
+  const queryId = searchParams.get('id') || (complaints[0]?.id || '');
   const isNew = searchParams.get('new') === 'true';
 
   const [inputTicketId, setInputTicketId] = useState(queryId);
+  const [fetchedComplaint, setFetchedComplaint] = useState(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [feedbackGiven, setFeedbackGiven] = useState(false);
 
-  const activeComplaint = complaints.find(c => c.id.toLowerCase() === queryId.toLowerCase()) || complaints[0];
+  const listMatch = queryId
+    ? complaints.find(c => c.id.toLowerCase() === queryId.toLowerCase())
+    : complaints[0];
+  const activeComplaint = fetchedComplaint && (!queryId || fetchedComplaint.id.toLowerCase() === queryId.toLowerCase())
+    ? fetchedComplaint
+    : listMatch;
   const CategoryIcon = getCategoryIcon(activeComplaint?.category);
+
+  useEffect(() => {
+    if (queryId) {
+      setInputTicketId(queryId);
+      apiClient.get(`/complaints/${encodeURIComponent(queryId)}`)
+        .then((res) => setFetchedComplaint(res))
+        .catch(() => setFetchedComplaint(null));
+    }
+  }, [queryId]);
 
   const handleSearchTicket = (e) => {
     e.preventDefault();
@@ -30,12 +46,44 @@ export const ComplaintTrackingPage = () => {
     setSearchParams({ id: inputTicketId.trim().toUpperCase() });
   };
 
-  const handleRefresh = () => {
+  const handleRefresh = async () => {
     setIsRefreshing(true);
-    setTimeout(() => {
+    try {
+      await refreshComplaints();
+      if (queryId) {
+        const res = await apiClient.get(`/complaints/${encodeURIComponent(queryId)}`);
+        setFetchedComplaint(res);
+      }
+    } finally {
       setIsRefreshing(false);
-    }, 600);
+    }
   };
+
+  if (!activeComplaint) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 text-center space-y-4">
+        <div className="bg-white rounded-card border border-gray-200 p-8 max-w-xl mx-auto shadow-card space-y-4">
+          <h2 className="text-xl font-bold text-gray-900">Track Civic Grievance</h2>
+          <p className="text-sm text-gray-500">Enter a complaint ticket ID to inspect live resolution progress.</p>
+          <form onSubmit={handleSearchTicket} className="flex items-center gap-2 justify-center">
+            <input
+              type="text"
+              value={inputTicketId}
+              onChange={(e) => setInputTicketId(e.target.value)}
+              placeholder="Enter ticket ID (e.g. CM-...)"
+              className="w-64 text-sm px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-navy-800"
+            />
+            <button
+              type="submit"
+              className="px-4 py-2 bg-navy-800 hover:bg-navy-900 text-white text-xs font-bold rounded-lg transition-colors"
+            >
+              Track
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
@@ -136,6 +184,20 @@ export const ComplaintTrackingPage = () => {
                 {activeComplaint.slaDeadline || "Within 48 Hours"}
               </span>
             </div>
+
+            {activeComplaint.citizenEmail && (
+              <div className="flex items-center justify-between py-1.5 border-b border-gray-50">
+                <span className="text-gray-500 font-medium">Registered Email</span>
+                <span className="font-semibold text-gray-900">{activeComplaint.citizenEmail}</span>
+              </div>
+            )}
+
+            {activeComplaint.contact && (
+              <div className="flex items-center justify-between py-1.5 border-b border-gray-50">
+                <span className="text-gray-500 font-medium">Contact Number</span>
+                <span className="font-semibold text-gray-900">{activeComplaint.contact}</span>
+              </div>
+            )}
           </div>
 
           {/* Assigned Officer Tile */}
@@ -149,13 +211,15 @@ export const ComplaintTrackingPage = () => {
                   <p className="text-sm font-bold text-gray-900">{activeComplaint.assignedOfficer.name}</p>
                   <p className="text-xs text-gray-500">{activeComplaint.assignedOfficer.designation}</p>
                 </div>
-                <a
-                  href={`tel:${activeComplaint.assignedOfficer.phone}`}
-                  className="w-8 h-8 rounded-lg bg-navy-800 text-white flex items-center justify-center hover:bg-navy-700 transition-colors shadow-sm"
-                  title="Call Officer"
-                >
-                  <Phone className="w-4 h-4" />
-                </a>
+                {activeComplaint.assignedOfficer.phone && (
+                  <a
+                    href={`tel:${activeComplaint.assignedOfficer.phone}`}
+                    className="w-8 h-8 rounded-lg bg-navy-800 text-white flex items-center justify-center hover:bg-navy-700 transition-colors shadow-sm"
+                    title="Call Officer"
+                  >
+                    <Phone className="w-4 h-4" />
+                  </a>
+                )}
               </div>
             ) : (
               <p className="text-xs text-gray-500 italic">Officer assignment pending triage queue.</p>
