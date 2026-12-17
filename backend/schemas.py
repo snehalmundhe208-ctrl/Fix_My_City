@@ -95,8 +95,15 @@ class ComplaintCreate(BaseModel):
     category: str
     description: str
     location: str
+<<<<<<< HEAD
     ward: Optional[str] = None
     contact: Optional[str] = ""
+=======
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    ward: Optional[str] = "Ward 12"
+    contact: str
+>>>>>>> origin/master
     urgency: Optional[str] = "Medium"
     imageUrl: Optional[str] = None
 
@@ -106,6 +113,8 @@ class PublicComplaintResponse(BaseModel):
     category: str
     description: str
     location: str
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
     ward: str
     status: str
     urgency: str

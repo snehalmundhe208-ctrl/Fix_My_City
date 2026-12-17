@@ -5,8 +5,29 @@ import {
   AlertCircle, Trash2, Truck, Waves, Lightbulb, Droplets,
   Crosshair, Image, X, Sparkles
 } from 'lucide-react';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
+import markerIcon from 'leaflet/dist/images/marker-icon.png';
+import markerShadow from 'leaflet/dist/images/marker-shadow.png';
+import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import { useCivic } from '../context/CivicContext';
 import { useAuth } from '../context/AuthContext';
+
+delete L.Icon.Default.prototype._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: markerIcon2x,
+  iconUrl: markerIcon,
+  shadowUrl: markerShadow,
+});
+
+const RecenterMap = ({ lat, lng }) => {
+  const map = useMap();
+  useEffect(() => {
+    map.setView([lat, lng], map.getZoom());
+  }, [lat, lng, map]);
+  return null;
+};
 
 export const ReportIssuePage = () => {
   const navigate = useNavigate();
@@ -34,6 +55,8 @@ export const ReportIssuePage = () => {
   const [uploadedFile, setUploadedFile] = useState(null);
   const [detectingGps, setDetectingGps] = useState(false);
   const [gpsSuccess, setGpsSuccess] = useState(false);
+  const [gpsCoords, setGpsCoords] = useState(null);
+  const [gpsError, setGpsError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
@@ -46,26 +69,44 @@ export const ReportIssuePage = () => {
   ];
 
   const handleGpsDetect = () => {
-    setDetectingGps(true);
-    if ('geolocation' in navigator) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          setDetectingGps(false);
-          setGpsSuccess(true);
-          setLocation(`18.5204° N, 73.8567° E (Near Market Yard Road, Ward 12)`);
-        },
-        (err) => {
-          setDetectingGps(false);
-          // fallback simulation
-          setGpsSuccess(true);
-          setLocation(`GPS Detected: Junction of 4th Main & Subhash Chowk, Ward 12`);
-        },
-        { timeout: 4000 }
-      );
-    } else {
+    setGpsError('');
+    setGpsSuccess(false);
+
+    if (!('geolocation' in navigator)) {
       setDetectingGps(false);
-      setLocation(`GPS Detected: Ward 12 Central Avenue`);
+      setGpsCoords(null);
+      setGpsError('Geolocation is not supported by your browser. Please enter your location manually.');
+      return;
     }
+
+    setDetectingGps(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        setDetectingGps(false);
+        setGpsCoords({ lat, lng });
+        setGpsSuccess(true);
+        setGpsError('');
+        setLocation(`${lat.toFixed(6)}, ${lng.toFixed(6)}`);
+      },
+      (err) => {
+        setDetectingGps(false);
+        setGpsSuccess(false);
+        setGpsCoords(null);
+        const code = err?.code;
+        if (code === 1 || code === err?.PERMISSION_DENIED) {
+          setGpsError('Location permission denied. Please enable location access in your browser or enter your location manually.');
+        } else if (code === 2 || code === err?.POSITION_UNAVAILABLE) {
+          setGpsError('Unable to detect your GPS location right now. Please check device location services or enter it manually.');
+        } else if (code === 3 || code === err?.TIMEOUT) {
+          setGpsError('GPS request timed out. Please try again or enter your location manually.');
+        } else {
+          setGpsError('Failed to retrieve GPS coordinates. Please enter your location manually.');
+        }
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
   };
 
   const handleFileDrop = (e) => {
@@ -101,7 +142,13 @@ export const ReportIssuePage = () => {
         title: title || `${category} issue at ${location || ward}`,
         category,
         description,
+<<<<<<< HEAD
         location: location || ward,
+=======
+        location: location || "Central Ward 12",
+        latitude: gpsCoords ? gpsCoords.lat : null,
+        longitude: gpsCoords ? gpsCoords.lng : null,
+>>>>>>> origin/master
         ward,
         contact,
         urgency,
@@ -270,10 +317,18 @@ export const ReportIssuePage = () => {
                   required
                 />
               </div>
-              {gpsSuccess && (
+              {gpsSuccess && gpsCoords && (
                 <p className="text-[11px] text-emerald-600 font-medium mt-1 flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3" />
-                  <span>GPS Coordinates captured accurately</span>
+                  <CheckCircle2 className="w-3 h-3 shrink-0" />
+                  <span>
+                    GPS captured: {gpsCoords.lat.toFixed(6)}, {gpsCoords.lng.toFixed(6)}
+                  </span>
+                </p>
+              )}
+              {gpsError && (
+                <p role="alert" className="text-[11px] text-red-600 font-medium mt-1 flex items-start gap-1">
+                  <AlertCircle className="w-3 h-3 shrink-0 mt-0.5" />
+                  <span>{gpsError}</span>
                 </p>
               )}
             </div>
@@ -298,6 +353,41 @@ export const ReportIssuePage = () => {
               </p>
             </div>
           </div>
+
+          {/* Live OpenStreetMap GPS Preview */}
+          {gpsCoords && (
+            <div className="rounded-xl border border-gray-200 overflow-hidden bg-gray-50">
+              <div className="px-3.5 py-2 bg-gray-50 border-b border-gray-200 flex items-center justify-between text-xs">
+                <span className="font-semibold text-gray-700 flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Detected Location Map Preview</span>
+                </span>
+                <span className="text-[11px] text-gray-500 font-mono">
+                  {gpsCoords.lat.toFixed(6)}, {gpsCoords.lng.toFixed(6)}
+                </span>
+              </div>
+              <div className="h-56 w-full">
+                <MapContainer
+                  center={[gpsCoords.lat, gpsCoords.lng]}
+                  zoom={16}
+                  scrollWheelZoom={false}
+                  className="h-full w-full z-0"
+                >
+                  <TileLayer
+                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                  />
+                  <Marker position={[gpsCoords.lat, gpsCoords.lng]}>
+                    <Popup>
+                      Detected GPS Location<br />
+                      {gpsCoords.lat.toFixed(6)}, {gpsCoords.lng.toFixed(6)}
+                    </Popup>
+                  </Marker>
+                  <RecenterMap lat={gpsCoords.lat} lng={gpsCoords.lng} />
+                </MapContainer>
+              </div>
+            </div>
+          )}
 
           {/* Ward and Urgency selectors */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
