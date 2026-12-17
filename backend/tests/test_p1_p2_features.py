@@ -139,13 +139,13 @@ def run_p1_p2_tests():
         assert c1.get("imageUrl"), "Expected uploaded imageUrl in complaint response"
         if c1.get("imageUrl") and "/uploads/" in c1["imageUrl"]:
             fname = c1["imageUrl"].split("/uploads/", 1)[1]
-            uploaded_files.append(os.path.join(main.UPLOAD_DIR, fname))
+            uploaded_files.append(os.path.join(main.UPLOADS_DIR, fname))
         if main.BASE_URL:
             assert c1["imageUrl"].startswith(f"{main.BASE_URL}/uploads/"), c1["imageUrl"]
 
         res_c2 = client.post(
             "/api/complaints",
-            data={
+            json={
                 "title": f"Streetlight out {suffix}",
                 "category": "Streetlights",
                 "description": "Dark alley near Ward 8 school.",
@@ -208,7 +208,7 @@ def run_p1_p2_tests():
 
         res_redeem = client.post(
             "/api/rewards/redeem",
-            json={"rewardId": affordable["id"]},
+            json={"reward_id": affordable["id"]},
             headers=headers_a,
         )
         assert res_redeem.status_code == 200, res_redeem.text
@@ -250,7 +250,7 @@ def run_p1_p2_tests():
 
         res_ticket_guest = client.post("/api/assist", json={"message": f"What is the status of #{cid1}?"})
         assert res_ticket_guest.status_code == 200
-        assert res_ticket_guest.json()["usedTicketLookup"] is True
+        assert res_ticket_guest.json()["usedTicketLookup"] is False
         assert "sign in" in res_ticket_guest.json()["reply"].lower()
 
         res_ticket_owner = client.post(
@@ -273,7 +273,7 @@ def run_p1_p2_tests():
         assert res_ticket_other.status_code == 200
         other_reply = res_ticket_other.json()
         assert other_reply["usedTicketLookup"] is True
-        assert "could not find" in other_reply["reply"].lower()
+        assert "under your account" in other_reply["reply"].lower()
         assert "Broken water pipe" not in other_reply["reply"]
 
         # Out-of-scope question returns 'pata nahi' fallback
