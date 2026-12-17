@@ -1,52 +1,54 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bot, ArrowRight, PhoneCall, Send, Sparkles, X, MessageSquare } from 'lucide-react';
-import { useLanguage } from '../../context/LanguageContext';
+import { Bot, ArrowRight, PhoneCall, Send, Sparkles, AlertCircle } from 'lucide-react';
+import { apiClient } from '../../api/client';
 
-export const CityAssistChat = ({ isFloating = false }) => {
+export const CityAssistChat = () => {
   const navigate = useNavigate();
-  const { t } = useLanguage();
   const [messages, setMessages] = useState([
-    { sender: 'bot', text: 'Hi there! How can I help you today with your civic complaints, tracking, or services?' }
+    { sender: 'bot', text: 'Hi there! Ask me about civic SLA timelines, reporting, rewards, or check your complaint status.', sources: [] }
   ]);
   const [inputValue, setInputValue] = useState('');
-  const [isOpen, setIsOpen] = useState(!isFloating);
+  const [isSending, setIsSending] = useState(false);
 
   const quickActions = [
     { label: "Report an issue", link: "/report", hint: "Potholes, garbage, water leaks" },
-    { label: "Track complaint", link: "/track", hint: "Check status using CM-XXXX" },
-    { label: "Find civic services", link: "/services", hint: "Ward offices & helplines" }
+    { label: "Track complaint", link: "/track", hint: "Check status using ticket ID" },
+    { label: "Find civic services", link: "/services", hint: "Ward services & SLA deadlines" }
   ];
 
-  const handleSend = (e) => {
+  const handleSend = async (e) => {
     e?.preventDefault();
-    if (!inputValue.trim()) return;
+    if (!inputValue.trim() || isSending) return;
 
     const userText = inputValue.trim();
     setMessages(prev => [...prev, { sender: 'user', text: userText }]);
     setInputValue('');
+    setIsSending(true);
 
-    // Simulated smart civic AI response
-    setTimeout(() => {
-      const lower = userText.toLowerCase();
-      let botReply = "I can assist you with that! You can log this issue directly through our Report page, or contact your Ward Officer.";
-
-      if (lower.includes('track') || lower.includes('cm-') || lower.includes('status')) {
-        botReply = "To track any complaint, enter your ID (e.g. CM-8921) on our Complaint Tracking page. Most issues are assigned within 2 hours!";
-      } else if (lower.includes('pothole') || lower.includes('road') || lower.includes('garbage') || lower.includes('report')) {
-        botReply = "You can report this in 3 easy steps on our 'Report an Issue' page: choose category, add your location, and upload a photo!";
-      } else if (lower.includes('reward') || lower.includes('point')) {
-        botReply = "Citizens earn +15 points for every valid complaint and +10 for community participation! Redeem them for bus passes or local vouchers.";
-      } else if (lower.includes('compensation') || lower.includes('delay') || lower.includes('sla')) {
-        botReply = "Under our Civic Service Guarantee, if a critical complaint breaches its statutory deadline (SLA), citizen compensation is credited!";
-      }
-
-      setMessages(prev => [...prev, { sender: 'bot', text: botReply }]);
-    }, 500);
-  };
-
-  const handleActionClick = (link) => {
-    navigate(link);
+    try {
+      const res = await apiClient.post('/assist', { message: userText });
+      setMessages(prev => [
+        ...prev,
+        {
+          sender: 'bot',
+          text: res?.reply || 'No response received.',
+          sources: Array.isArray(res?.sources) ? res.sources : []
+        }
+      ]);
+    } catch (err) {
+      setMessages(prev => [
+        ...prev,
+        {
+          sender: 'bot',
+          isError: true,
+          text: err.message || 'Unable to reach CityAssist backend right now.',
+          sources: []
+        }
+      ]);
+    } finally {
+      setIsSending(false);
+    }
   };
 
   return (
@@ -62,13 +64,11 @@ export const CityAssistChat = ({ isFloating = false }) => {
               CityAssist AI Assistant
             </h3>
             <div className="flex items-center gap-1.5 mt-0.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-              <span className="w-2 h-2 rounded-full bg-emerald-500 -ml-3.5"></span>
-              <span className="text-[11px] font-semibold text-emerald-600 uppercase tracking-wider">ONLINE</span>
+              <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+              <span className="text-xs font-semibold text-emerald-600 uppercase tracking-wider">RAG & DB Grounded</span>
             </div>
           </div>
         </div>
-        <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full font-medium">v2.4</span>
       </div>
 
       {/* Body: Chat & Quick Actions */}
@@ -82,37 +82,47 @@ export const CityAssistChat = ({ isFloating = false }) => {
             >
               {m.sender === 'bot' && (
                 <div className="w-7 h-7 rounded-full bg-navy-50 text-navy-800 flex items-center justify-center shrink-0 border border-navy-100 text-xs">
-                  <Sparkles className="w-3.5 h-3.5 text-navy-800" />
+                  {m.isError ? <AlertCircle className="w-3.5 h-3.5 text-red-600" /> : <Sparkles className="w-3.5 h-3.5 text-navy-800" />}
                 </div>
               )}
               <div
                 className={`p-3 rounded-xl text-xs sm:text-sm leading-relaxed max-w-[85%] ${
                   m.sender === 'user'
                     ? 'bg-navy-800 text-white rounded-br-none'
-                    : 'bg-gray-50 text-gray-800 border border-gray-100 rounded-bl-none'
+                    : m.isError
+                      ? 'bg-red-50 text-red-700 border border-red-200 rounded-bl-none'
+                      : 'bg-gray-50 text-gray-800 border border-gray-100 rounded-bl-none'
                 }`}
               >
-                {m.text}
+                <p>{m.text}</p>
+                {m.sources && m.sources.length > 0 && (
+                  <p className="text-xs text-gray-500 mt-1.5 pt-1 border-t border-gray-200/70">
+                    Sources: {m.sources.join(' • ')}
+                  </p>
+                )}
               </div>
             </div>
           ))}
+          {isSending && (
+            <div className="text-xs text-gray-400 italic pl-9">Searching civic knowledge base...</div>
+          )}
         </div>
 
         {/* 3 Quick-Action Rows with Arrows */}
         <div className="space-y-2 pt-2 border-t border-gray-100">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Quick Actions</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">Quick Actions</p>
           {quickActions.map((action, i) => (
             <button
               key={i}
               type="button"
-              onClick={() => handleActionClick(action.link)}
+              onClick={() => navigate(action.link)}
               className="w-full flex items-center justify-between p-2.5 rounded-lg border border-gray-200 hover:border-navy-800 hover:bg-navy-50/50 transition-all text-left group"
             >
               <div>
                 <span className="text-xs sm:text-sm font-semibold text-gray-800 group-hover:text-navy-800 block">
                   {action.label}
                 </span>
-                <span className="text-[11px] text-gray-500 block">
+                <span className="text-xs text-gray-500 block">
                   {action.hint}
                 </span>
               </div>
@@ -129,12 +139,14 @@ export const CityAssistChat = ({ isFloating = false }) => {
             type="text"
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
-            placeholder="Ask AI: e.g. Track CM-8921..."
+            placeholder="Ask about SLA hours, rewards, or your ticket..."
+            disabled={isSending}
             className="w-full pl-3 pr-10 py-2 text-xs border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-navy-800 focus:border-transparent"
           />
           <button
             type="submit"
-            className="absolute right-1.5 top-1.5 p-1 rounded-md bg-navy-800 text-white hover:bg-navy-700 transition-colors"
+            disabled={isSending || !inputValue.trim()}
+            className="absolute right-1.5 top-1.5 p-1 rounded-md bg-navy-800 text-white hover:bg-navy-700 transition-colors disabled:opacity-50"
           >
             <Send className="w-3.5 h-3.5" />
           </button>
@@ -150,7 +162,7 @@ export const CityAssistChat = ({ isFloating = false }) => {
           <div>
             <p className="text-xs font-semibold text-gray-200">Need help right away?</p>
             <p className="text-xs text-amber-400 font-bold tracking-wide">1800-120-2255 (Toll Free)</p>
-            <p className="text-[10px] text-gray-400">24x7 Citizen Helpline</p>
+            <p className="text-xs text-gray-400">24x7 Citizen Helpline</p>
           </div>
         </div>
       </div>

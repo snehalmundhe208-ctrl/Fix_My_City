@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Text, Boolean, ForeignKey, DateTime
+from sqlalchemy import Column, Integer, String, Text, Boolean, ForeignKey, DateTime, UniqueConstraint
 from sqlalchemy.orm import relationship
 from datetime import datetime
 from database import Base
@@ -145,3 +145,62 @@ class CompensationRecord(Base):
     date_credited = Column(String, default="")
 
     complaint = relationship("Complaint", back_populates="compensation")
+
+
+class ComplaintUpvote(Base):
+    __tablename__ = "complaint_upvotes"
+    __table_args__ = (
+        UniqueConstraint("user_id", "complaint_id", name="uq_complaint_upvotes_user_complaint"),
+    )
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    complaint_id = Column(String, ForeignKey("complaints.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class TicketCounter(Base):
+    __tablename__ = "ticket_counters"
+
+    name = Column(String, primary_key=True)
+    last_number = Column(Integer, nullable=False, default=0)
+
+
+class KnowledgeDoc(Base):
+    __tablename__ = "knowledge_docs"
+
+    id = Column(String, primary_key=True)
+    doc_type = Column(String, nullable=False)  # "FAQ" | "SLA"
+    title = Column(String, nullable=False)
+    content = Column(Text, nullable=False)
+    tags = Column(String, default="")
+
+
+class ServiceCategory(Base):
+    __tablename__ = "service_categories"
+
+    id = Column(String, primary_key=True)
+    name = Column(String, nullable=False)
+    desc = Column(Text, nullable=False)
+    icon = Column(String, nullable=False)
+    sla_hours = Column(Integer, nullable=False)
+
+
+class Announcement(Base):
+    __tablename__ = "announcements"
+
+    id = Column(String, primary_key=True)
+    title = Column(String, nullable=False)
+    date = Column(String, nullable=False)
+    tag = Column(String, nullable=False)
+
+
+class Testimonial(Base):
+    __tablename__ = "testimonials"
+
+    id = Column(String, primary_key=True)
+    name = Column(String, nullable=False)
+    locality = Column(String, nullable=False)
+    initials = Column(String, nullable=False)
+    stars = Column(Integer, default=5)
+    quote = Column(Text, nullable=False)

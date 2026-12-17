@@ -16,6 +16,10 @@ FixMyCity is a modern, transparent civic complaint management and redressal web 
   - Strict public/private schema separation: `PublicComplaintResponse` omits `citizenEmail`, `contact`, and officer `phone` on public endpoints (`GET /api/complaints`, `GET /api/complaints/{id}`); `ComplaintResponse` exposes private fields only to the complaint owner or an Admin.
   - Email-only MFA OTP verification via Gmail SMTP (`smtp.gmail.com:587` STARTTLS): single-use 6-digit OTPs, 3-minute expiry, and 15-minute lockout after 5 failed attempts.
   - Hardened evidence upload validation: accepts only `JPG`/`PNG`/`WEBP`, enforces `MAX_UPLOAD_MB` (default `5` MB), verifies both declared `Content-Type` and actual binary image header/structure, assigns random UUID filenames, and strips all EXIF metadata.
+  - Strictly configured CORS via `ALLOWED_ORIGINS` (comma-separated origins).
+  - Persistent single-upvote-per-user toggle (`complaint_upvotes` table with unique constraint) and real per-user `hasUpvoted` flag.
+  - Sequential collision-free ticket IDs (`CM-0001` format via database counter) and `BASE_URL`-configured attachment URLs.
+  - Server-authoritative statistics (`GET /api/stats`), portal content (`GET /api/portal/content`), rewards (`GET /api/rewards`, `GET /api/rewards/claimed`), and DB-backed CityAssist RAG + owner-scoped ticket lookup (`POST /api/assist`).
 
 ---
 
@@ -41,7 +45,8 @@ FixMyCity is a modern, transparent civic complaint management and redressal web 
    Fill in `backend/.env`:
    - `JWT_SECRET`: Your generated random secret (required at startup).
    - `MAX_UPLOAD_MB`: Maximum evidence photo upload size in MB (default `5`).
-   - `PUBLIC_BASE_URL`: Public backend origin (e.g. `http://127.0.0.1:8000`).
+   - `BASE_URL`: Public backend origin for uploaded media URLs (e.g. `http://127.0.0.1:8000`).
+   - `ALLOWED_ORIGINS`: Comma-separated list of allowed CORS frontend origins (e.g. `http://127.0.0.1:5173,http://localhost:5173`).
    - `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USE_TLS=true`
    - `SMTP_USER` & `SMTP_FROM`: Your Gmail address.
    - `SMTP_PASS`: Your 16-character Google App Password (requires Google 2-Step Verification).
@@ -99,6 +104,7 @@ Run the OTP security & Gmail SMTP suite and the API/upload hardening suite:
 ```powershell
 python backend/tests/test_otp_security.py
 python backend/tests/test_security_hardening.py
+python backend/tests/test_p1_p2_features.py
 ```
 
 ---

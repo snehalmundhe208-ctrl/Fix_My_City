@@ -11,8 +11,18 @@ import { useAuth } from '../context/AuthContext';
 
 export const CitizenDashboard = () => {
   const navigate = useNavigate();
-  const { complaints, rewardPoints, recentActivities, refreshComplaints } = useCivic();
+  const { complaints, rewardPoints, recentActivities, refreshComplaints, loading, error } = useCivic();
   const { currentUser } = useAuth();
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await refreshComplaints();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   // Filter complaints belonging strictly to the authenticated citizen (citizenEmail is returned by API only to owner/admin)
   const citizenComplaints = complaints.filter(
@@ -37,6 +47,15 @@ export const CitizenDashboard = () => {
         </div>
 
         <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={refreshing || loading}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 text-sm font-semibold transition-colors disabled:opacity-50"
+          >
+            <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+            <span>{refreshing ? 'Refreshing...' : 'Refresh'}</span>
+          </button>
           <Link
             to="/report"
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-bold shadow-xs transition-all"
@@ -46,6 +65,22 @@ export const CitizenDashboard = () => {
           </Link>
         </div>
       </div>
+
+      {error && (
+        <div className="bg-red-50 border border-red-200 rounded-2xl p-4 flex items-center justify-between gap-3 text-sm text-red-800">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+            <span>Failed to load complaints: {error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleRefresh}
+            className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold shrink-0"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* 3 Stat Cards: Active Complaints, Resolved, Reward Points */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">

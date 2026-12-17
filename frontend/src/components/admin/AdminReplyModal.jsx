@@ -4,7 +4,7 @@ import { useCivic } from '../../context/CivicContext';
 import { apiClient } from '../../api/client';
 
 export const AdminReplyModal = ({ isOpen, onClose, complaint }) => {
-  const { addComment } = useCivic();
+  const { refreshComplaints } = useCivic();
   const [replyText, setReplyText] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
@@ -19,19 +19,14 @@ export const AdminReplyModal = ({ isOpen, onClose, complaint }) => {
     setError(null);
 
     try {
-      // Call backend admin reply endpoint
       await apiClient.post(`/admin/complaints/${complaint.id}/reply`, {
         text: replyText.trim()
       });
-      // Also update local civic state
-      addComment(complaint.id, replyText.trim(), true);
+      await refreshComplaints();
       setReplyText('');
       onClose();
     } catch (err) {
-      console.warn('Admin reply error, falling back to local state:', err);
-      addComment(complaint.id, replyText.trim(), true);
-      setReplyText('');
-      onClose();
+      setError(err.message || 'Failed to dispatch administrative reply.');
     } finally {
       setSubmitting(false);
     }

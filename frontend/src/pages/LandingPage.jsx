@@ -11,11 +11,19 @@ import { StatusPill } from '../components/common/StatusPill';
 import { useCivic } from '../context/CivicContext';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { ANNOUNCEMENTS, TESTIMONIALS, SERVICE_CATEGORIES } from '../data/mockData';
 
 export const LandingPage = () => {
   const navigate = useNavigate();
-  const { complaints, stats } = useCivic();
+  const {
+    complaints,
+    stats,
+    portalContent,
+    statsLoading,
+    statsError,
+    loading,
+    error,
+    refreshComplaints,
+  } = useCivic();
   const { isAuthenticated, isCitizen } = useAuth();
   const { t } = useLanguage();
   const [searchQuery, setSearchQuery] = useState('');
@@ -271,62 +279,98 @@ export const LandingPage = () => {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-          {SERVICE_CATEGORIES.map((cat) => {
-            const Icon = getCategoryIcon(cat.id);
-            return (
-              <div
-                key={cat.id}
-                onClick={handleReportClick}
-                className="bg-white rounded-xl border border-gray-200/90 p-5 shadow-xs hover:border-navy-800/40 transition-all flex flex-col justify-between group cursor-pointer"
-              >
-                <div>
-                  <div className="w-12 h-12 rounded-xl bg-navy-50 text-navy-800 flex items-center justify-center mb-3 group-hover:bg-navy-800 group-hover:text-emerald-400 transition-colors">
-                    <Icon className="w-6 h-6" />
+          {loading && (portalContent?.categories || []).length === 0 ? (
+            <div className="col-span-full bg-white rounded-xl border border-gray-200 p-6 text-center text-sm text-gray-500">
+              Loading civic service categories...
+            </div>
+          ) : (portalContent?.categories || []).length === 0 ? (
+            <div className="col-span-full bg-white rounded-xl border border-gray-200 p-6 text-center text-sm text-gray-500">
+              {error ? `Failed to load civic service categories: ${error}` : 'No service categories available.'}
+            </div>
+          ) : (
+            (portalContent?.categories || []).map((cat) => {
+              const Icon = getCategoryIcon(cat.id);
+              return (
+                <div
+                  key={cat.id}
+                  onClick={handleReportClick}
+                  className="bg-white rounded-xl border border-gray-200/90 p-5 shadow-xs hover:border-navy-800/40 transition-all flex flex-col justify-between group cursor-pointer"
+                >
+                  <div>
+                    <div className="w-12 h-12 rounded-xl bg-navy-50 text-navy-800 flex items-center justify-center mb-3 group-hover:bg-navy-800 group-hover:text-emerald-400 transition-colors">
+                      <Icon className="w-6 h-6" />
+                    </div>
+                    <h3 className="font-bold text-sm sm:text-base text-gray-900 group-hover:text-navy-800">
+                      {cat.name}
+                    </h3>
+                    <p className="text-xs text-gray-500 mt-1 line-clamp-2 leading-relaxed">
+                      {cat.desc}
+                    </p>
                   </div>
-                  <h3 className="font-bold text-sm sm:text-base text-gray-900 group-hover:text-navy-800">
-                    {cat.name}
-                  </h3>
-                  <p className="text-xs text-gray-500 mt-1 line-clamp-2 leading-relaxed">
-                    {cat.desc}
-                  </p>
+                  <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
+                    <span className="font-semibold text-emerald-600">{cat.slaHours}h SLA</span>
+                    <ArrowRight className="w-3.5 h-3.5 text-gray-400 group-hover:text-navy-800 group-hover:translate-x-1 transition-all" />
+                  </div>
                 </div>
-                <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
-                  <span className="font-semibold text-emerald-600">{cat.slaHours}h SLA</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-gray-400 group-hover:text-navy-800 group-hover:translate-x-1 transition-all" />
-                </div>
-              </div>
-            );
-          })}
+              );
+            })
+          )}
         </div>
       </section>
 
       {/* 5. Dynamic Stats Row (3 cards) */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <StatCard
-            icon={FileText}
-            label="Total Complaints"
-            value={(stats.total || complaints.length).toLocaleString()}
-            subtext="Real-time synchronized across 14 municipal wards"
-            iconBg="bg-blue-50 text-navy-800"
-          />
-          <StatCard
-            icon={CheckCircle2}
-            label="Resolved Complaints"
-            value={(stats.resolved || 0).toLocaleString()}
-            subtext="Verified with audit photographic proof"
-            iconBg="bg-emerald-50 text-emerald-700"
-            valueColor="text-emerald-700"
-          />
-          <StatCard
-            icon={Clock}
-            label="In Progress Redressal"
-            value={(stats.inProgress || 0).toLocaleString()}
-            subtext="Active field team mobilization underway"
-            iconBg="bg-amber-50 text-amber-700"
-            valueColor="text-amber-600"
-          />
-        </div>
+        {statsError ? (
+          <div className="bg-red-50 border border-red-200 rounded-2xl p-5 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 text-sm text-red-800">
+              <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
+              <span>Failed to load live grievance statistics: {statsError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={refreshComplaints}
+              className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold shrink-0"
+            >
+              Retry
+            </button>
+          </div>
+        ) : statsLoading && !stats ? (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {[1, 2, 3].map((idx) => (
+              <div key={idx} className="bg-white rounded-2xl border border-gray-200 p-6 animate-pulse space-y-3">
+                <div className="h-4 w-28 bg-gray-200 rounded" />
+                <div className="h-8 w-20 bg-gray-200 rounded" />
+                <div className="h-3 w-40 bg-gray-100 rounded" />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <StatCard
+              icon={FileText}
+              label="Total Complaints"
+              value={(stats?.total ?? 0).toLocaleString()}
+              subtext="Real-time synchronized across 14 municipal wards"
+              iconBg="bg-blue-50 text-navy-800"
+            />
+            <StatCard
+              icon={CheckCircle2}
+              label="Resolved Complaints"
+              value={(stats?.resolved ?? 0).toLocaleString()}
+              subtext="Verified with audit photographic proof"
+              iconBg="bg-emerald-50 text-emerald-700"
+              valueColor="text-emerald-700"
+            />
+            <StatCard
+              icon={Clock}
+              label="In Progress Redressal"
+              value={(stats?.inProgress ?? 0).toLocaleString()}
+              subtext="Active field team mobilization underway"
+              iconBg="bg-amber-50 text-amber-700"
+              valueColor="text-amber-600"
+            />
+          </div>
+        )}
       </section>
 
       {/* 6. Two Columns: Latest Announcements & Latest Civic Complaints */}
@@ -351,20 +395,26 @@ export const LandingPage = () => {
               </div>
 
               <div className="divide-y divide-gray-100 mt-2">
-                {ANNOUNCEMENTS.map((item) => (
-                  <div key={item.id} className="py-3.5 hover:bg-gray-50/60 transition-colors rounded-lg px-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-navy-700 bg-navy-50 px-2 py-0.5 rounded">
-                      {item.tag}
-                    </span>
-                    <h4 className="text-sm font-semibold text-gray-900 hover:text-navy-800 cursor-pointer transition-colors mt-1.5 leading-snug">
-                      {item.title}
-                    </h4>
-                    <p className="text-xs text-gray-500 mt-1 flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5" />
-                      <span>{item.date}</span>
-                    </p>
-                  </div>
-                ))}
+                {(portalContent?.announcements || []).length === 0 ? (
+                  <p className="text-xs text-gray-400 py-6 text-center">
+                    {loading ? 'Loading announcements...' : 'No official announcements found.'}
+                  </p>
+                ) : (
+                  (portalContent?.announcements || []).map((item) => (
+                    <div key={item.id} className="py-3.5 hover:bg-gray-50/60 transition-colors rounded-lg px-2">
+                      <span className="text-xs font-bold uppercase tracking-wider text-navy-700 bg-navy-50 px-2 py-0.5 rounded">
+                        {item.tag}
+                      </span>
+                      <h4 className="text-sm font-semibold text-gray-900 hover:text-navy-800 cursor-pointer transition-colors mt-1.5 leading-snug">
+                        {item.title}
+                      </h4>
+                      <p className="text-xs text-gray-500 mt-1 flex items-center gap-1">
+                        <Clock className="w-3.5 h-3.5" />
+                        <span>{item.date}</span>
+                      </p>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
 
@@ -454,7 +504,7 @@ export const LandingPage = () => {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {TESTIMONIALS.map((item) => (
+          {(portalContent?.testimonials || []).map((item) => (
             <div
               key={item.id}
               className="bg-white rounded-2xl border border-gray-200 p-6 shadow-xs flex flex-col justify-between"

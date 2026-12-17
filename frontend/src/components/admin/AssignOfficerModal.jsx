@@ -1,19 +1,37 @@
-import React, { useState } from 'react';
-import { X, UserCheck, Shield, Phone, Briefcase } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, UserCheck, AlertCircle } from 'lucide-react';
 import { useCivic } from '../../context/CivicContext';
 
 export const AssignOfficerModal = ({ isOpen, onClose, complaint }) => {
   const { officers, assignOfficerToComplaint } = useCivic();
-  const [selectedOfficerId, setSelectedOfficerId] = useState(officers[0]?.id || "");
+  const [selectedOfficerId, setSelectedOfficerId] = useState("");
   const [instructions, setInstructions] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (isOpen && officers.length > 0 && !selectedOfficerId) {
+      setSelectedOfficerId(officers[0].id);
+    }
+    if (isOpen) setError("");
+  }, [isOpen, officers, selectedOfficerId]);
 
   if (!isOpen || !complaint) return null;
 
-  const handleAssign = (e) => {
+  const handleAssign = async (e) => {
     e.preventDefault();
     if (!selectedOfficerId) return;
-    assignOfficerToComplaint(complaint.id, selectedOfficerId);
-    onClose();
+    setSubmitting(true);
+    setError("");
+    try {
+      await assignOfficerToComplaint(complaint.id, selectedOfficerId, instructions);
+      setInstructions("");
+      onClose();
+    } catch (err) {
+      setError(err.message || "Failed to assign officer.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -94,6 +112,13 @@ export const AssignOfficerModal = ({ isOpen, onClose, complaint }) => {
             />
           </div>
 
+          {error && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
           <div className="pt-3 border-t border-gray-100 flex items-center justify-end gap-2.5">
             <button
               type="button"
@@ -104,9 +129,10 @@ export const AssignOfficerModal = ({ isOpen, onClose, complaint }) => {
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-lg bg-navy-800 hover:bg-navy-900 text-xs font-semibold text-white shadow-sm transition-colors"
+              disabled={submitting || !selectedOfficerId}
+              className="px-4 py-2 rounded-lg bg-navy-800 hover:bg-navy-900 text-xs font-semibold text-white shadow-sm transition-colors disabled:opacity-50"
             >
-              Confirm Assignment
+              {submitting ? "Assigning..." : "Confirm Assignment"}
             </button>
           </div>
         </form>

@@ -165,3 +165,14 @@ class RewardItemResponse(BaseModel):
 class RedeemRequest(BaseModel):
     reward_id: str
     user_email: Optional[str] = None
+
+
+# --- CityAssist Chatbot Schemas ---
+class AssistRequest(BaseModel):
+    message: str
+
+
+class AssistResponse(BaseModel):
+    reply: str
+    sources: List[str] = []
+    usedTicketLookup: bool = False

@@ -11,7 +11,17 @@ import { AdminReplyModal } from '../../components/admin/AdminReplyModal';
 import { useCivic } from '../../context/CivicContext';
 
 export const AdminQueuePage = () => {
-  const { complaints, officers, refreshComplaints } = useCivic();
+  const { complaints, officers, refreshComplaints, loading, error } = useCivic();
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await refreshComplaints();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'Pending' | 'In Progress' | 'Resolved' | 'breached'
@@ -100,14 +110,31 @@ export const AdminQueuePage = () => {
             {/* Refresh Button */}
             <button
               type="button"
-              onClick={refreshComplaints}
-              className="p-2.5 rounded-xl border border-gray-300 hover:bg-gray-100 text-gray-600 transition-colors"
+              onClick={handleRefresh}
+              disabled={refreshing || loading}
+              className="p-2.5 rounded-xl border border-gray-300 hover:bg-gray-100 text-gray-600 transition-colors disabled:opacity-50"
               title="Refresh Queue"
             >
-              <RefreshCw className="w-4 h-4" />
+              <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
             </button>
           </div>
         </div>
+
+        {error && (
+          <div className="p-3 rounded-xl bg-red-50 border border-red-200 flex items-center justify-between gap-3 text-xs text-red-800">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+              <span>Failed to refresh complaint queue: {error}</span>
+            </div>
+            <button
+              type="button"
+              onClick={handleRefresh}
+              className="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold shrink-0"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
         {/* Quick Status Tabs */}
         <div className="flex items-center gap-2 overflow-x-auto text-xs font-semibold pt-1 border-t border-gray-100">

@@ -6,18 +6,28 @@ export const CompensationModal = ({ isOpen, onClose, complaint }) => {
   const { triggerCompensation } = useCivic();
   const [amount, setAmount] = useState("₹250");
   const [compensationType, setCompensationType] = useState("Cash DBT Bank Transfer");
-  const [reason, setReason] = useState("Statutory SLA turnaround time (48h) exceeded for hazardous civic issue.");
+  const [reason, setReason] = useState("Statutory SLA turnaround time exceeded for civic issue.");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
   if (!isOpen || !complaint) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    triggerCompensation(complaint.id, {
-      amount,
-      type: compensationType,
-      reason
-    });
-    onClose();
+    setSubmitting(true);
+    setError("");
+    try {
+      await triggerCompensation(complaint.id, {
+        amount,
+        type: compensationType,
+        reason
+      });
+      onClose();
+    } catch (err) {
+      setError(err.message || "Failed to credit compensation.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -113,6 +123,13 @@ export const CompensationModal = ({ isOpen, onClose, complaint }) => {
             />
           </div>
 
+          {error && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
           <div className="pt-3 border-t border-gray-100 flex items-center justify-end gap-2.5">
             <button
               type="button"
@@ -123,9 +140,10 @@ export const CompensationModal = ({ isOpen, onClose, complaint }) => {
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white shadow-sm transition-colors"
+              disabled={submitting}
+              className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white shadow-sm transition-colors disabled:opacity-50"
             >
-              Approve & Credit Compensation
+              {submitting ? "Processing..." : "Approve & Credit Compensation"}
             </button>
           </div>
         </form>

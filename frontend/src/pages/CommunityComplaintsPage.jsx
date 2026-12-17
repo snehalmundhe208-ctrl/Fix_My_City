@@ -22,6 +22,8 @@ export const CommunityComplaintsPage = () => {
   const [searchTerm, setSearchTerm] = useState(urlSearch || '');
   const [activeDiscussionComplaint, setActiveDiscussionComplaint] = useState(null);
   const [newCommentText, setNewCommentText] = useState('');
+  const [commentError, setCommentError] = useState('');
+  const [commentSubmitting, setCommentSubmitting] = useState(false);
 
   const wards = ['All', 'Ward 12', 'Ward 5', 'Ward 8', 'Ward 14', 'Ward 3'];
   const categories = ['All', 'Garbage', 'Roads', 'Drainage', 'Streetlights', 'Water Supply'];
@@ -37,6 +39,10 @@ export const CommunityComplaintsPage = () => {
     return matchesWard && matchesCategory && matchesSearch;
   });
 
+  const activeComplaint = activeDiscussionComplaint
+    ? (complaints.find((c) => c.id === activeDiscussionComplaint.id) || activeDiscussionComplaint)
+    : null;
+
   const handleReportClick = () => {
     if (!isAuthenticated) {
       navigate('/login?redirect=/report');
@@ -45,18 +51,26 @@ export const CommunityComplaintsPage = () => {
     }
   };
 
-  const handlePostComment = (e) => {
+  const handlePostComment = async (e) => {
     e.preventDefault();
-    if (!newCommentText.trim() || !activeDiscussionComplaint) return;
+    if (!newCommentText.trim() || !activeComplaint || commentSubmitting) return;
     if (!isCitizen) return;
 
-    addComment(
-      activeDiscussionComplaint.id,
-      newCommentText.trim(),
-      currentUser?.name || "",
-      false
-    );
-    setNewCommentText('');
+    setCommentError('');
+    setCommentSubmitting(true);
+    try {
+      await addComment(
+        activeComplaint.id,
+        newCommentText.trim(),
+        currentUser?.name || '',
+        false
+      );
+      setNewCommentText('');
+    } catch (err) {
+      setCommentError(err?.message || 'Failed to post comment.');
+    } finally {
+      setCommentSubmitting(false);
+    }
   };
 
   return (
@@ -193,7 +207,7 @@ export const CommunityComplaintsPage = () => {
       </div>
 
       {/* Community Comments Drawer / Modal */}
-      {activeDiscussionComplaint && (
+      {activeComplaint && (
         <div className="fixed inset-0 z-50 bg-navy-950/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-xl w-full p-6 sm:p-7 shadow-2xl border border-gray-200 max-h-[85vh] flex flex-col animate-in fade-in zoom-in-95 duration-150">
             {/* Header */}
@@ -201,18 +215,21 @@ export const CommunityComplaintsPage = () => {
               <div className="pr-4">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-bold text-navy-800 bg-navy-50 px-2.5 py-0.5 rounded">
-                    #{activeDiscussionComplaint.id}
+                    #{activeComplaint.id}
                   </span>
-                  <span className="text-xs text-gray-500">{activeDiscussionComplaint.ward}</span>
-                  <span className="text-xs font-semibold text-gray-500">• {activeDiscussionComplaint.category}</span>
+                  <span className="text-xs text-gray-500">{activeComplaint.ward}</span>
+                  <span className="text-xs font-semibold text-gray-500">• {activeComplaint.category}</span>
                 </div>
                 <h3 className="text-lg font-bold text-gray-900 mt-1.5 leading-snug">
-                  {activeDiscussionComplaint.title}
+                  {activeComplaint.title}
                 </h3>
               </div>
               <button
                 type="button"
-                onClick={() => setActiveDiscussionComplaint(null)}
+                onClick={() => {
+                  setActiveDiscussionComplaint(null);
+                  setCommentError('');
+                }}
                 className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100"
               >
                 <X className="w-5 h-5" />
@@ -221,21 +238,21 @@ export const CommunityComplaintsPage = () => {
 
             {/* Description quote */}
             <div className="p-4 bg-gray-50 rounded-xl my-3 text-xs sm:text-sm text-gray-700 leading-relaxed border border-gray-100">
-              {activeDiscussionComplaint.description}
+              {activeComplaint.description}
             </div>
 
             {/* Comments List */}
             <div className="flex-1 overflow-y-auto space-y-3 pr-1 my-2">
               <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">
-                Community Discussion ({(activeDiscussionComplaint.comments || []).length})
+                Community Discussion ({(activeComplaint.comments || []).length})
               </p>
 
-              {(activeDiscussionComplaint.comments || []).length === 0 ? (
+              {(activeComplaint.comments || []).length === 0 ? (
                 <p className="text-xs text-gray-400 italic py-6 text-center">
                   No comments yet on this complaint ticket.
                 </p>
               ) : (
-                activeDiscussionComplaint.comments.map((cm) => (
+                activeComplaint.comments.map((cm) => (
                   <div
                     key={cm.id}
                     className={`p-3.5 rounded-xl text-xs space-y-1.5 ${
@@ -285,23 +302,30 @@ export const CommunityComplaintsPage = () => {
                   </Link>
                 </div>
               ) : (
-                <form onSubmit={handlePostComment} className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={newCommentText}
-                    onChange={(e) => setNewCommentText(e.target.value)}
-                    placeholder="Write your input or endorse this issue..."
-                    className="flex-1 text-sm px-4 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-navy-800"
-                  />
-                  <button
-                    type="submit"
-                    disabled={!newCommentText.trim()}
-                    className="px-5 py-2.5 bg-navy-800 hover:bg-navy-900 text-white text-sm font-bold rounded-xl transition-colors flex items-center gap-1.5 shadow-xs disabled:opacity-50"
-                  >
-                    <Send className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Reply</span>
-                  </button>
-                </form>
+                <div className="space-y-2">
+                  {commentError && (
+                    <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+                      {commentError}
+                    </div>
+                  )}
+                  <form onSubmit={handlePostComment} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={newCommentText}
+                      onChange={(e) => setNewCommentText(e.target.value)}
+                      placeholder="Write your input or endorse this issue..."
+                      className="flex-1 text-sm px-4 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-navy-800"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!newCommentText.trim() || commentSubmitting}
+                      className="px-5 py-2.5 bg-navy-800 hover:bg-navy-900 text-white text-sm font-bold rounded-xl transition-colors flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+                    >
+                      <Send className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>{commentSubmitting ? 'Posting...' : 'Reply'}</span>
+                    </button>
+                  </form>
+                </div>
               )}
             </div>
 
