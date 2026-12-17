@@ -91,6 +91,8 @@ export const CivicProvider = ({ children }) => {
       category: newComplaintData.category || "Garbage",
       description: newComplaintData.description || "",
       location: newComplaintData.location || "Central Market Road",
+      latitude: newComplaintData.latitude ?? null,
+      longitude: newComplaintData.longitude ?? null,
       ward: newComplaintData.ward || "Ward 12",
       contact: newComplaintData.contact || "+91 98220 12345",
       status: "Pending",
@@ -128,6 +130,12 @@ export const CivicProvider = ({ children }) => {
         formData.append('category', newComplaintData.category || 'Roads');
         formData.append('description', newComplaintData.description || '');
         formData.append('location', newComplaintData.location || 'Central Ward');
+        if (newComplaintData.latitude !== null && newComplaintData.latitude !== undefined) {
+          formData.append('latitude', String(newComplaintData.latitude));
+        }
+        if (newComplaintData.longitude !== null && newComplaintData.longitude !== undefined) {
+          formData.append('longitude', String(newComplaintData.longitude));
+        }
         formData.append('ward', newComplaintData.ward || 'Ward 12');
         formData.append('contact', newComplaintData.contact || '+91 98220 12345');
         formData.append('urgency', newComplaintData.urgency || 'Medium');

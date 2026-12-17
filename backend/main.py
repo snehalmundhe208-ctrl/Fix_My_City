@@ -1,3 +1,4 @@
+import math
 import os
 import random
 import shutil
@@ -49,9 +50,20 @@ def ensure_otp_security_columns():
             conn.execute(text("ALTER TABLE otp_sessions ADD COLUMN attempts INTEGER DEFAULT 0"))
 
 
+def ensure_complaint_gps_columns():
+    """Safely add latitude and longitude columns to existing SQLite complaints table if missing."""
+    with engine.begin() as conn:
+        complaint_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(complaints)")).fetchall()}
+        if "latitude" not in complaint_cols:
+            conn.execute(text("ALTER TABLE complaints ADD COLUMN latitude FLOAT"))
+        if "longitude" not in complaint_cols:
+            conn.execute(text("ALTER TABLE complaints ADD COLUMN longitude FLOAT"))
+
+
 # Ensure database tables, schema updates, and initial seed data
 Base.metadata.create_all(bind=engine)
 ensure_otp_security_columns()
+ensure_complaint_gps_columns()
 seed_database()
 
 app = FastAPI(
@@ -133,6 +145,8 @@ def format_complaint(c: models.Complaint) -> dict:
         "category": c.category,
         "description": c.description,
         "location": c.location,
+        "latitude": c.latitude,
+        "longitude": c.longitude,
         "ward": c.ward,
         "contact": c.contact,
         "status": c.status,
@@ -560,6 +574,24 @@ def list_complaints(
     complaints = query.order_by(models.Complaint.created_at.desc()).all()
     return [format_complaint(c) for c in complaints]
 
+def _parse_optional_coordinate(value, min_val: float, max_val: float, label: str) -> Optional[float]:
+    if value is None or value == "":
+        return None
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Invalid {label} coordinate."
+        )
+    if not math.isfinite(parsed) or parsed < min_val or parsed > max_val:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"{label.capitalize()} must be between {min_val} and {max_val}."
+        )
+    return parsed
+
+
 # Multipart file upload + JSON fallback for creating complaints
 @app.post("/api/complaints")
 async def create_complaint(
@@ -571,6 +603,8 @@ async def create_complaint(
     category = "Roads"
     description = ""
     location = "Central Ward"
+    latitude = None
+    longitude = None
     ward = "Ward 12"
     contact = "+91 98220 12345"
     urgency = "Medium"
@@ -584,6 +618,8 @@ async def create_complaint(
         category = form.get("category", "Roads")
         description = form.get("description", "")
         location = form.get("location", "Central Ward")
+        latitude = _parse_optional_coordinate(form.get("latitude"), -90.0, 90.0, "latitude")
+        longitude = _parse_optional_coordinate(form.get("longitude"), -180.0, 180.0, "longitude")
         ward = form.get("ward", "Ward 12")
         contact = form.get("contact", "+91 98220 12345")
         urgency = form.get("urgency", "Medium")
@@ -604,11 +640,17 @@ async def create_complaint(
                 shutil.copyfileobj(upload_file.file, buffer)
             image_url = f"/uploads/{saved_filename}"
     else:
+        body = {}
         try:
             body = await request.json()
+        except Exception:
+            body = {}
+        if isinstance(body, dict):
             category = body.get("category", "Roads")
             description = body.get("description", "")
             location = body.get("location", "Central Ward")
+            latitude = _parse_optional_coordinate(body.get("latitude"), -90.0, 90.0, "latitude")
+            longitude = _parse_optional_coordinate(body.get("longitude"), -180.0, 180.0, "longitude")
             ward = body.get("ward", "Ward 12")
             contact = body.get("contact", "+91 98220 12345")
             urgency = body.get("urgency", "Medium")
@@ -618,8 +660,6 @@ async def create_complaint(
             if body.get("citizenEmail"):
                 citizen_email = body.get("citizenEmail")
             image_url = body.get("imageUrl")
-        except Exception:
-            pass
 
     ticket_num = random.randint(8930, 9999)
     complaint_id = f"CM-{ticket_num}"
@@ -637,6 +677,8 @@ async def create_complaint(
         category=category,
         description=description,
         location=location,
+        latitude=latitude,
+        longitude=longitude,
         ward=ward,
         contact=contact,
         status="Pending",
