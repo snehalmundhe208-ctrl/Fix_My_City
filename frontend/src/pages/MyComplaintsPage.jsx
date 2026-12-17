@@ -11,9 +11,7 @@ export const MyComplaintsPage = () => {
   const [statusFilter, setStatusFilter] = useState('all');
 
   const citizenComplaints = complaints.filter(
-    c => c.citizenEmail?.toLowerCase() === currentUser?.email?.toLowerCase() ||
-         c.citizenEmail?.toLowerCase() === "amit.sharma@example.com" ||
-         c.id === "CM-8921" || c.id === "CM-8920" || c.id === "CM-8910" || c.id === "CM-8890"
+    c => Boolean(c.citizenEmail && currentUser?.email && c.citizenEmail.toLowerCase() === currentUser.email.toLowerCase())
   );
 
   const filtered = citizenComplaints.filter(c => {

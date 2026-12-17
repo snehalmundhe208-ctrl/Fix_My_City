@@ -1,8 +1,14 @@
+<<<<<<< HEAD
+import io
+=======
+>>>>>>> origin/master
 import math
 import os
-import random
+import re
 import shutil
 import secrets
+import uuid
+from collections import Counter
 from datetime import datetime, timedelta
 from typing import List, Optional, Union
 
@@ -10,6 +16,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, Depends, HTTPException, Query, UploadFile, File, Form, status, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -72,10 +79,13 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# Enable CORS for frontend Vite dev server and production
+# Configure CORS strictly from ALLOWED_ORIGINS environment variable (comma-separated)
+_raw_allowed_origins = os.getenv("ALLOWED_ORIGINS") or ""
+ALLOWED_ORIGINS = [origin.strip() for origin in _raw_allowed_origins.split(",") if origin.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -102,30 +112,198 @@ def compute_sla_deadline(created_dt: datetime, category: str) -> str:
     deadline_dt = created_dt + timedelta(hours=hours)
     return deadline_dt.strftime("%Y-%m-%d %H:%M")
 
-def format_complaint(c: models.Complaint) -> dict:
+BASE_URL = (os.getenv("BASE_URL") or "").strip().rstrip("/")
+
+ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+ALLOWED_IMAGE_MIME_TO_FORMAT = {
+    "image/jpeg": "JPEG",
+    "image/jpg": "JPEG",
+    "image/png": "PNG",
+    "image/webp": "WEBP",
+}
+FORMAT_TO_EXTENSION = {
+    "JPEG": ".jpg",
+    "PNG": ".png",
+    "WEBP": ".webp",
+}
+
+
+def _get_max_upload_bytes() -> int:
+    raw_mb = (os.getenv("MAX_UPLOAD_MB") or "5").strip()
+    try:
+        mb = float(raw_mb)
+    except ValueError:
+        mb = 5.0
+    if mb <= 0:
+        mb = 5.0
+    return int(mb * 1024 * 1024)
+
+
+def _detect_image_magic_format(data: bytes) -> Optional[str]:
+    if data.startswith(b"\xff\xd8\xff"):
+        return "JPEG"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "PNG"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "WEBP"
+    return None
+
+
+async def _validate_and_save_evidence_image(upload_file: UploadFile) -> str:
+    """Validate JPG/PNG/WEBP upload size, MIME, magic header, decode image, strip EXIF, save with UUID name."""
+    ext = os.path.splitext(upload_file.filename or "")[1].lower()
+    if ext not in ALLOWED_IMAGE_EXTENSIONS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unsupported file extension. Only JPG, PNG, and WEBP images are allowed.",
+        )
+
+    declared_mime = (upload_file.content_type or "").split(";")[0].strip().lower()
+    expected_format = ALLOWED_IMAGE_MIME_TO_FORMAT.get(declared_mime)
+    if not expected_format:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unsupported file content-type. Only JPG, PNG, and WEBP images are allowed.",
+        )
+
+    max_bytes = _get_max_upload_bytes()
+    chunks = []
+    total_bytes = 0
+    while True:
+        chunk = await upload_file.read(1024 * 1024)
+        if not chunk:
+            break
+        total_bytes += len(chunk)
+        if total_bytes > max_bytes:
+            max_mb_display = max_bytes / (1024 * 1024)
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Image file too large. Maximum allowed size is {max_mb_display:g} MB.",
+            )
+        chunks.append(chunk)
+
+    raw_bytes = b"".join(chunks)
+    if not raw_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded image file is empty.",
+        )
+
+    magic_format = _detect_image_magic_format(raw_bytes)
+    if not magic_format or magic_format != expected_format:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid image file header. File signature does not match declared JPG/PNG/WEBP content-type.",
+        )
+
+    try:
+        with Image.open(io.BytesIO(raw_bytes)) as verify_img:
+            verify_img.verify()
+            verified_format = verify_img.format
+    except (UnidentifiedImageError, Exception) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Corrupted or invalid image file.",
+        ) from exc
+
+    if verified_format != magic_format or verified_format not in FORMAT_TO_EXTENSION:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unsupported image format. Only valid JPG, PNG, and WEBP images are allowed.",
+        )
+
+    # Re-open image, apply orientation, copy pixels without EXIF/metadata, and save under UUID filename
+    try:
+        with Image.open(io.BytesIO(raw_bytes)) as img:
+            transposed = ImageOps.exif_transpose(img)
+            if verified_format == "JPEG" and transposed.mode in ("RGBA", "LA", "P"):
+                transposed = transposed.convert("RGB")
+            elif transposed.mode == "P":
+                transposed = transposed.convert("RGBA")
+
+            clean_img = Image.new(transposed.mode, transposed.size)
+            clean_img.putdata(list(transposed.getdata()))
+
+            saved_filename = f"{uuid.uuid4().hex}{FORMAT_TO_EXTENSION[verified_format]}"
+            file_path = os.path.join(UPLOADS_DIR, saved_filename)
+            if verified_format == "JPEG":
+                clean_img.save(file_path, format="JPEG", quality=90)
+            elif verified_format == "PNG":
+                clean_img.save(file_path, format="PNG")
+            else:
+                clean_img.save(file_path, format="WEBP", quality=90)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Failed to process uploaded image.",
+        ) from exc
+
+    return f"/uploads/{saved_filename}"
+
+
+def _can_view_private_fields(c: models.Complaint, current_user: Optional[models.User]) -> bool:
+    if not current_user:
+        return False
+    if current_user.role == "Admin":
+        return True
+    return bool(
+        c.citizen_email
+        and current_user.email
+        and c.citizen_email.strip().lower() == current_user.email.strip().lower()
+    )
+
+
+def format_complaint(
+    c: models.Complaint,
+    current_user: Optional[models.User] = None,
+    has_upvoted: Optional[bool] = None,
+    db: Optional[Session] = None,
+) -> dict:
+    include_private = _can_view_private_fields(c, current_user)
+
+    if has_upvoted is None:
+        if current_user and db is not None:
+            has_upvoted = (
+                db.query(models.ComplaintUpvote)
+                .filter(
+                    models.ComplaintUpvote.user_id == current_user.id,
+                    models.ComplaintUpvote.complaint_id == c.id,
+                )
+                .first()
+                is not None
+            )
+        else:
+            has_upvoted = False
+
     assigned_officer_dict = None
     if c.officer:
-        assigned_officer_dict = {
+        officer_payload = {
             "name": c.officer.name,
-            "phone": c.officer.phone,
             "designation": c.officer.department,
-            "assignedAt": "Recently"
+            "assignedAt": "Recently",
         }
+        if include_private:
+            officer_payload["phone"] = c.officer.phone
+            assigned_officer_dict = schemas.OfficerInfo(**officer_payload)
+        else:
+            assigned_officer_dict = schemas.PublicOfficerInfo(**officer_payload)
 
     compensation_dict = None
     if c.compensation:
-        compensation_dict = {
-            "amount": c.compensation.amount,
-            "type": c.compensation.comp_type,
-            "reason": c.compensation.reason,
-            "date": c.compensation.date_credited or "2026-10-26"
-        }
+        compensation_dict = schemas.CompensationSchema(
+            amount=c.compensation.amount,
+            type=c.compensation.comp_type,
+            reason=c.compensation.reason,
+            date=c.compensation.date_credited or (c.created_at.strftime("%Y-%m-%d") if c.created_at else "")
+        )
 
     sorted_timeline = sorted(c.timeline_events, key=lambda t: t.order_idx)
 
     img = c.image_url
-    if img and img.startswith("/uploads/"):
-        img = f"http://127.0.0.1:8000{img}"
+    if img and img.startswith("/uploads/") and BASE_URL:
+        img = f"{BASE_URL}{img}"
 
     # Calculate dynamic SLA deadline if not set or ensure proper calculation
     sla_deadline_display = c.sla_deadline
@@ -139,7 +317,7 @@ def format_complaint(c: models.Complaint) -> dict:
         if datetime.utcnow() > sla_limit:
             is_breached_dynamic = True
 
-    return {
+    base_data = {
         "id": c.id,
         "title": c.title,
         "category": c.category,
@@ -148,47 +326,54 @@ def format_complaint(c: models.Complaint) -> dict:
         "latitude": c.latitude,
         "longitude": c.longitude,
         "ward": c.ward,
-        "contact": c.contact,
         "status": c.status,
         "urgency": c.urgency,
         "reportedAt": c.reported_at,
-        "reportedDate": c.reported_date or (c.created_at.strftime("%Y-%m-%d %H:%M") if c.created_at else "Recently"),
+        "reportedDate": c.reported_date or (c.created_at.strftime("%Y-%m-%d %H:%M") if c.created_at else ""),
         "citizenName": c.citizen_name,
-        "citizenEmail": c.citizen_email,
         "department": c.department,
         "assignedOfficer": assigned_officer_dict,
         "upvotes": c.upvotes,
-        "hasUpvoted": False,
+        "hasUpvoted": bool(has_upvoted),
         "commentsCount": len(c.comments),
         "comments": [
-            {
-                "id": cm.id,
-                "user": cm.user_name,
-                "text": cm.text,
-                "time": cm.time_str,
-                "isOfficial": cm.is_official
-            } for cm in c.comments
+            schemas.CommentSchema(
+                id=cm.id,
+                user=cm.user_name,
+                text=cm.text,
+                time=cm.time_str,
+                isOfficial=cm.is_official,
+            ) for cm in c.comments
         ],
         "timeline": [
-            {
-                "step": t.step,
-                "status": t.status,
-                "time": t.time_str,
-                "desc": t.description
-            } for t in sorted_timeline
+            schemas.TimelineEventSchema(
+                step=t.step,
+                status=t.status,
+                time=t.time_str,
+                desc=t.description,
+            ) for t in sorted_timeline
         ],
         "updates": [
-            {
-                "title": u.title,
-                "time": u.time_str,
-                "icon": u.icon
-            } for u in c.updates
+            schemas.ComplaintUpdateSchema(
+                title=u.title,
+                time=u.time_str,
+                icon=u.icon,
+            ) for u in c.updates
         ],
         "slaDeadline": sla_deadline_display,
         "isBreached": is_breached_dynamic,
         "compensationCredited": compensation_dict,
-        "imageUrl": img
+        "imageUrl": img,
     }
+
+    if include_private:
+        return schemas.ComplaintResponse(
+            **base_data,
+            contact=c.contact or "",
+            citizenEmail=c.citizen_email or "",
+        ).model_dump()
+
+    return schemas.PublicComplaintResponse(**base_data).model_dump()
 
 def get_department_for_category(category: str) -> str:
     cat = (category or "").lower()
@@ -390,8 +575,8 @@ def register(req: schemas.RegisterRequest, db: Session = Depends(get_db)):
         name=req.name.strip(),
         email=email_clean,
         hashed_password=hash_password(req.password),
-        phone=req.phone or "+91 98220 00000",
-        ward=req.ward or "Ward 12",
+        phone=(req.phone or "").strip(),
+        ward=(req.ward or "").strip() or "Ward 12",
         role="Citizen",
         points_balance=100,
     )
@@ -552,7 +737,8 @@ def list_complaints(
     ward: Optional[str] = None,
     status: Optional[str] = None,
     search: Optional[str] = None,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: Optional[models.User] = Depends(get_optional_user),
 ):
     query = db.query(models.Complaint)
 
@@ -572,8 +758,35 @@ def list_complaints(
         )
 
     complaints = query.order_by(models.Complaint.created_at.desc()).all()
-    return [format_complaint(c) for c in complaints]
+    upvoted_ids = set()
+    if current_user:
+        upvoted_ids = {
+            row[0]
+            for row in db.query(models.ComplaintUpvote.complaint_id)
+            .filter(models.ComplaintUpvote.user_id == current_user.id)
+            .all()
+        }
+    return [format_complaint(c, current_user, has_upvoted=(c.id in upvoted_ids), db=db) for c in complaints]
 
+<<<<<<< HEAD
+
+def _next_complaint_id(db: Session) -> str:
+    """Generate unique sequential complaint ID in CM-0001 format backed by ticket_counters table."""
+    counter = db.query(models.TicketCounter).filter(models.TicketCounter.name == "complaint").first()
+    if not counter:
+        counter = models.TicketCounter(name="complaint", last_number=0)
+        db.add(counter)
+        db.flush()
+
+    while True:
+        counter.last_number += 1
+        candidate = f"CM-{counter.last_number:04d}"
+        if not db.query(models.Complaint).filter(models.Complaint.id == candidate).first():
+            return candidate
+
+
+# Authenticated complaint submission with strict image upload validation
+=======
 def _parse_optional_coordinate(value, min_val: float, max_val: float, label: str) -> Optional[float]:
     if value is None or value == "":
         return None
@@ -593,28 +806,43 @@ def _parse_optional_coordinate(value, min_val: float, max_val: float, label: str
 
 
 # Multipart file upload + JSON fallback for creating complaints
+>>>>>>> origin/master
 @app.post("/api/complaints")
 async def create_complaint(
     request: Request,
     db: Session = Depends(get_db),
-    current_user: Optional[models.User] = Depends(get_optional_user)
+    current_user: models.User = Depends(get_current_user),
 ):
     title = None
     category = "Roads"
     description = ""
+<<<<<<< HEAD
+    location = ""
+    ward = current_user.ward or ""
+    contact = current_user.phone or ""
+=======
     location = "Central Ward"
     latitude = None
     longitude = None
     ward = "Ward 12"
     contact = "+91 98220 12345"
+>>>>>>> origin/master
     urgency = "Medium"
-    citizen_name = current_user.name if current_user else "Amit Sharma"
-    citizen_email = current_user.email if current_user else "amit.sharma@example.com"
+    citizen_name = current_user.name
+    citizen_email = current_user.email
     image_url = None
 
     content_type = request.headers.get("content-type", "")
     if "multipart/form-data" in content_type:
         form = await request.form()
+<<<<<<< HEAD
+        category = (form.get("category") or "Roads").strip()
+        description = (form.get("description") or "").strip()
+        location = (form.get("location") or "").strip()
+        ward = (form.get("ward") or current_user.ward or "").strip()
+        contact = (form.get("contact") or current_user.phone or "").strip()
+        urgency = (form.get("urgency") or "Medium").strip()
+=======
         category = form.get("category", "Roads")
         description = form.get("description", "")
         location = form.get("location", "Central Ward")
@@ -623,26 +851,26 @@ async def create_complaint(
         ward = form.get("ward", "Ward 12")
         contact = form.get("contact", "+91 98220 12345")
         urgency = form.get("urgency", "Medium")
+>>>>>>> origin/master
         title = form.get("title")
-        if form.get("citizenName"):
-            citizen_name = form.get("citizenName")
-        if form.get("citizenEmail"):
-            citizen_email = form.get("citizenEmail")
         if form.get("imageUrl"):
             image_url = form.get("imageUrl")
 
         upload_file = form.get("file")
         if upload_file and hasattr(upload_file, "filename") and upload_file.filename:
-            file_ext = os.path.splitext(upload_file.filename)[1] or ".jpg"
-            saved_filename = f"evidence_{int(datetime.utcnow().timestamp())}_{random.randint(100, 999)}{file_ext}"
-            file_path = os.path.join(UPLOADS_DIR, saved_filename)
-            with open(file_path, "wb") as buffer:
-                shutil.copyfileobj(upload_file.file, buffer)
-            image_url = f"/uploads/{saved_filename}"
+            image_url = await _validate_and_save_evidence_image(upload_file)
     else:
         body = {}
         try:
             body = await request.json()
+<<<<<<< HEAD
+            category = (body.get("category") or "Roads").strip()
+            description = (body.get("description") or "").strip()
+            location = (body.get("location") or "").strip()
+            ward = (body.get("ward") or current_user.ward or "").strip()
+            contact = (body.get("contact") or current_user.phone or "").strip()
+            urgency = (body.get("urgency") or "Medium").strip()
+=======
         except Exception:
             body = {}
         if isinstance(body, dict):
@@ -654,20 +882,28 @@ async def create_complaint(
             ward = body.get("ward", "Ward 12")
             contact = body.get("contact", "+91 98220 12345")
             urgency = body.get("urgency", "Medium")
+>>>>>>> origin/master
             title = body.get("title")
-            if body.get("citizenName"):
-                citizen_name = body.get("citizenName")
-            if body.get("citizenEmail"):
-                citizen_email = body.get("citizenEmail")
             image_url = body.get("imageUrl")
+<<<<<<< HEAD
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="Invalid JSON request payload.") from exc
+=======
+>>>>>>> origin/master
 
-    ticket_num = random.randint(8930, 9999)
-    complaint_id = f"CM-{ticket_num}"
-    target_title = title or f"{category} issue at {location}"
+    if not description:
+        raise HTTPException(status_code=400, detail="Issue description is required.")
+    if not location:
+        location = ward or "Reported Location"
+    if not ward:
+        ward = "Unassigned Ward"
+
+    complaint_id = _next_complaint_id(db)
+    target_title = (title or "").strip() or f"{category} issue at {location}"
     department = get_department_for_category(category)
     now_dt = datetime.now()
     now_str = now_dt.strftime("%Y-%m-%d %H:%M")
-    
+
     # Calculate SLA Deadline dynamically: created_at + SLA hours
     sla_time = compute_sla_deadline(now_dt, category)
 
@@ -692,7 +928,7 @@ async def create_complaint(
         upvotes=1,
         sla_deadline=sla_time,
         is_breached=False,
-        image_url=image_url or "/images/pothole.svg"
+        image_url=image_url,
     )
     db.add(new_c)
     db.flush()
@@ -702,39 +938,64 @@ async def create_complaint(
     t3 = models.TimelineEvent(complaint_id=complaint_id, step="Field Inspection Completed", status="pending", time_str="Pending", description="Inspection pending.", order_idx=3)
     t4 = models.TimelineEvent(complaint_id=complaint_id, step="Work in Progress", status="pending", time_str="Pending", description="On-site execution pending.", order_idx=4)
     t5 = models.TimelineEvent(complaint_id=complaint_id, step="Resolved & Verified", status="pending", time_str="Pending", description="Final photo proof & citizen sign-off pending.", order_idx=5)
-    
+
     update1 = models.ComplaintUpdate(complaint_id=complaint_id, title="Complaint logged via FixMyCity Civic Portal", time_str="Just now", icon="file-text")
     db.add_all([t1, t2, t3, t4, t5, update1])
 
-    # Reward reporting citizen with +15 civic points
-    citizen = db.query(models.User).filter(models.User.email == citizen_email.lower()).first()
-    if citizen:
-        citizen.points_balance += 15
+    # Record creator's initial upvote in complaint_upvotes table
+    db.add(models.ComplaintUpvote(user_id=current_user.id, complaint_id=complaint_id))
+
+    # Reward authenticated reporting citizen with +15 civic points
+    current_user.points_balance += 15
 
     db.commit()
     db.refresh(new_c)
 
-    return format_complaint(new_c)
+    return format_complaint(new_c, current_user, has_upvoted=True, db=db)
+
 
 @app.get("/api/complaints/{complaint_id}")
-def get_complaint(complaint_id: str, db: Session = Depends(get_db)):
+def get_complaint(
+    complaint_id: str,
+    db: Session = Depends(get_db),
+    current_user: Optional[models.User] = Depends(get_optional_user),
+):
     c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
     if not c:
         raise HTTPException(status_code=404, detail="Complaint ticket not found")
-    return format_complaint(c)
+    return format_complaint(c, current_user, db=db)
+
 
 @app.post("/api/complaints/{complaint_id}/upvote")
 def upvote_complaint(
     complaint_id: str,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user) # Must be authenticated to upvote
+    current_user: models.User = Depends(get_current_user)
 ):
     c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
     if not c:
         raise HTTPException(status_code=404, detail="Complaint not found")
-    c.upvotes += 1
+
+    existing = (
+        db.query(models.ComplaintUpvote)
+        .filter(
+            models.ComplaintUpvote.user_id == current_user.id,
+            models.ComplaintUpvote.complaint_id == c.id,
+        )
+        .first()
+    )
+
+    if existing:
+        db.delete(existing)
+        c.upvotes = max(0, (c.upvotes or 0) - 1)
+        has_upvoted = False
+    else:
+        db.add(models.ComplaintUpvote(user_id=current_user.id, complaint_id=c.id))
+        c.upvotes = (c.upvotes or 0) + 1
+        has_upvoted = True
+
     db.commit()
-    return {"id": c.id, "upvotes": c.upvotes, "hasUpvoted": True}
+    return {"id": c.id, "upvotes": c.upvotes, "hasUpvoted": has_upvoted}
 
 @app.post("/api/complaints/{complaint_id}/comments")
 def add_comment(
@@ -769,21 +1030,28 @@ def add_comment(
 # ==================== Protected Admin Endpoints ====================
 # Citizen cannot call these endpoints -> 403 Forbidden
 @app.get("/api/officers")
-def list_officers(db: Session = Depends(get_db)):
+def list_officers(
+    db: Session = Depends(get_db),
+    current_user: Optional[models.User] = Depends(get_optional_user),
+):
+    is_admin = bool(current_user and current_user.role == "Admin")
     officers = db.query(models.Officer).all()
-    return [
-        {
+    results = []
+    for off in officers:
+        item = {
             "id": off.id,
             "name": off.name,
             "department": off.department,
             "ward": off.ward,
-            "phone": off.phone,
             "activeCases": db.query(models.Complaint).filter(
                 models.Complaint.assigned_officer_id == off.id,
                 models.Complaint.status != "Resolved"
             ).count()
-        } for off in officers
-    ]
+        }
+        if is_admin:
+            item["phone"] = off.phone
+        results.append(item)
+    return results
 
 @app.post("/api/complaints/{complaint_id}/assign-officer")
 def assign_officer(
@@ -824,7 +1092,7 @@ def assign_officer(
 
     db.commit()
     db.refresh(c)
-    return format_complaint(c)
+    return format_complaint(c, admin_user, db=db)
 
 @app.put("/api/complaints/{complaint_id}/status")
 def update_status(
@@ -863,7 +1131,7 @@ def update_status(
 
     db.commit()
     db.refresh(c)
-    return format_complaint(c)
+    return format_complaint(c, admin_user, db=db)
 
 @app.post("/api/complaints/{complaint_id}/compensate")
 def trigger_compensation(
@@ -908,7 +1176,7 @@ def trigger_compensation(
 
     db.commit()
     db.refresh(c)
-    return format_complaint(c)
+    return format_complaint(c, admin_user, db=db)
 
 # Admin can reply to complaints from admin panel
 @app.post("/api/admin/complaints/{complaint_id}/reply")
@@ -986,9 +1254,9 @@ def redeem_reward(
 
     current_user.points_balance -= reward.points
 
-    voucher_code = reward.code or f"FMC-{random.randint(1000, 9999)}"
+    voucher_code = reward.code or f"FMC-{secrets.token_hex(2).upper()}"
     claimed = models.ClaimedReward(
-        id=f"claim-{int(datetime.utcnow().timestamp())}",
+        id=f"claim-{int(datetime.utcnow().timestamp())}-{secrets.token_hex(2)}",
         user_email=current_user.email,
         reward_id=reward.id,
         title=reward.title,
@@ -1011,35 +1279,261 @@ def redeem_reward(
         }
     }
 
+
+@app.get("/api/rewards/claimed")
+def list_claimed_rewards(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    claims = (
+        db.query(models.ClaimedReward)
+        .filter(models.ClaimedReward.user_email == current_user.email)
+        .order_by(models.ClaimedReward.id.desc())
+        .all()
+    )
+    return [
+        {
+            "id": cl.id,
+            "rewardId": cl.reward_id,
+            "title": cl.title,
+            "code": cl.code,
+            "pointsSpent": cl.points_spent,
+            "claimedAt": cl.claimed_at,
+        }
+        for cl in claims
+    ]
+
+
+# ==================== Portal Content Endpoint (Database-Backed) ====================
+@app.get("/api/portal/content")
+def get_portal_content(db: Session = Depends(get_db)):
+    categories = db.query(models.ServiceCategory).all()
+    announcements = db.query(models.Announcement).all()
+    testimonials = db.query(models.Testimonial).all()
+    return {
+        "categories": [
+            {
+                "id": cat.id,
+                "name": cat.name,
+                "desc": cat.desc,
+                "icon": cat.icon,
+                "slaHours": cat.sla_hours,
+            }
+            for cat in categories
+        ],
+        "announcements": [
+            {"id": a.id, "title": a.title, "date": a.date, "tag": a.tag}
+            for a in announcements
+        ],
+        "testimonials": [
+            {
+                "id": tm.id,
+                "name": tm.name,
+                "locality": tm.locality,
+                "initials": tm.initials,
+                "stars": tm.stars,
+                "quote": tm.quote,
+            }
+            for tm in testimonials
+        ],
+    }
+
+
+# ==================== CityAssist RAG + DB Ticket Lookup Endpoint ====================
+_ASSIST_STOPWORDS = {
+    "a", "an", "the", "is", "are", "was", "were", "am", "be", "to", "of", "for",
+    "in", "on", "at", "by", "with", "and", "or", "can", "i", "my", "me", "we",
+    "you", "your", "how", "what", "when", "where", "who", "do", "does", "kya",
+    "hai", "ka", "ki", "ke", "ko", "mein", "se", "aur", "please", "tell", "about",
+}
+
+
+def _tokenize_assist(text_val: str) -> list:
+    tokens = re.findall(r"[a-z0-9]+", (text_val or "").lower())
+    return [t for t in tokens if len(t) > 1 and t not in _ASSIST_STOPWORDS]
+
+
+def _retrieve_rag_docs(query: str, db: Session, top_k: int = 2) -> list:
+    docs = db.query(models.KnowledgeDoc).all()
+    q_tokens = _tokenize_assist(query)
+    if not docs or not q_tokens:
+        return []
+
+    doc_tokens_list = [_tokenize_assist(f"{d.title} {d.tags} {d.content}") for d in docs]
+    n_docs = len(docs)
+    df = Counter()
+    for dtoks in doc_tokens_list:
+        for tok in set(dtoks):
+            df[tok] += 1
+
+    def idf(tok: str) -> float:
+        return math.log((1 + n_docs) / (1 + df.get(tok, 0))) + 1.0
+
+    q_tf = Counter(q_tokens)
+    q_vec = {tok: (cnt / len(q_tokens)) * idf(tok) for tok, cnt in q_tf.items()}
+    q_norm = math.sqrt(sum(v * v for v in q_vec.values())) or 1.0
+
+    scored = []
+    for doc, dtoks in zip(docs, doc_tokens_list):
+        if not dtoks:
+            continue
+        d_tf = Counter(dtoks)
+        overlap = set(q_tf.keys()) & set(d_tf.keys())
+        if not overlap:
+            continue
+        d_vec = {tok: (cnt / len(dtoks)) * idf(tok) for tok, cnt in d_tf.items()}
+        d_norm = math.sqrt(sum(v * v for v in d_vec.values())) or 1.0
+        dot = sum(q_vec[tok] * d_vec[tok] for tok in overlap)
+        score = dot / (q_norm * d_norm)
+        if score >= 0.12:
+            scored.append((score, doc))
+
+    scored.sort(key=lambda item: item[0], reverse=True)
+    return scored[:top_k]
+
+
+def _lookup_user_ticket_for_assist(
+    message: str,
+    current_user: Optional[models.User],
+    db: Session,
+) -> Optional[schemas.AssistResponse]:
+    ticket_match = re.search(r"\b(CM-\d+)\b", message, re.IGNORECASE)
+    lower = message.lower()
+    asks_status = bool(
+        ticket_match
+        or "my complaint" in lower
+        or "my ticket" in lower
+        or "complaint status" in lower
+        or "ticket status" in lower
+        or "mera complaint" in lower
+        or "status of cm" in lower
+    )
+    if not asks_status:
+        return None
+
+    if not current_user:
+        return schemas.AssistResponse(
+            reply="Please sign in first to check your complaint status. For privacy, ticket status lookups are restricted to the logged-in complaint owner.",
+            sources=[],
+            usedTicketLookup=False,
+        )
+
+    if ticket_match:
+        ticket_id = ticket_match.group(1).upper()
+        complaint = (
+            db.query(models.Complaint)
+            .filter(
+                models.Complaint.id == ticket_id,
+                models.Complaint.citizen_email == current_user.email,
+            )
+            .first()
+        )
+        if not complaint:
+            return schemas.AssistResponse(
+                reply=f"No complaint with ID {ticket_id} was found under your account ({current_user.email}). I can only show complaints you submitted.",
+                sources=[],
+                usedTicketLookup=True,
+            )
+        officer_info = f" Assigned officer: {complaint.officer.name}." if complaint.officer else " Officer assignment is pending."
+        sla_info = f" SLA target: {complaint.sla_deadline}." if complaint.sla_deadline else ""
+        return schemas.AssistResponse(
+            reply=f"Ticket #{complaint.id} ({complaint.category} - {complaint.title}) is currently '{complaint.status}' under {complaint.department}.{officer_info}{sla_info}",
+            sources=[f"Complaint DB: #{complaint.id}"],
+            usedTicketLookup=True,
+        )
+
+    # No specific ticket ID: look up latest own complaints from DB
+    my_complaints = (
+        db.query(models.Complaint)
+        .filter(models.Complaint.citizen_email == current_user.email)
+        .order_by(models.Complaint.created_at.desc())
+        .limit(3)
+        .all()
+    )
+    if not my_complaints:
+        return schemas.AssistResponse(
+            reply="You do not have any submitted complaints in the database yet.",
+            sources=["Complaint DB"],
+            usedTicketLookup=True,
+        )
+
+    summaries = [f"#{c.id}: {c.status} ({c.category})" for c in my_complaints]
+    return schemas.AssistResponse(
+        reply=f"Your recent complaints: {'; '.join(summaries)}.",
+        sources=[f"Complaint DB: #{c.id}" for c in my_complaints],
+        usedTicketLookup=True,
+    )
+
+
+@app.post("/api/assist", response_model=schemas.AssistResponse)
+def assist_chat(
+    req: schemas.AssistRequest,
+    db: Session = Depends(get_db),
+    current_user: Optional[models.User] = Depends(get_optional_user),
+):
+    message = (req.message or "").strip()
+    if not message:
+        raise HTTPException(status_code=400, detail="Message cannot be empty.")
+
+    # 1. Deterministic database lookup for ticket status (never guessed by an LLM)
+    ticket_response = _lookup_user_ticket_for_assist(message, current_user, db)
+    if ticket_response is not None:
+        return ticket_response
+
+    # 2. RAG retrieval over database FAQ & SLA documents
+    matched_docs = _retrieve_rag_docs(message, db, top_k=2)
+    if not matched_docs:
+        return schemas.AssistResponse(
+            reply="Mujhe iska jawab pata nahi hai (I don't know). I can only answer questions found in FixMyCity's FAQ and SLA documents, or check your own complaint status when signed in.",
+            sources=[],
+            usedTicketLookup=False,
+        )
+
+    top_docs = [doc for _, doc in matched_docs]
+    answer_text = " ".join(doc.content for doc in top_docs)
+    return schemas.AssistResponse(
+        reply=answer_text,
+        sources=[f"{doc.doc_type}: {doc.title}" for doc in top_docs],
+        usedTicketLookup=False,
+    )
+
 # ==================== Fully Dynamic Stats Endpoint ====================
 @app.get("/api/stats")
-def get_stats(db: Session = Depends(get_db)):
+def get_stats(
+    db: Session = Depends(get_db),
+    current_user: Optional[models.User] = Depends(get_optional_user),
+):
+    is_admin = bool(current_user and current_user.role == "Admin")
     total = db.query(models.Complaint).count()
     resolved = db.query(models.Complaint).filter(models.Complaint.status == "Resolved").count()
     in_progress = db.query(models.Complaint).filter(models.Complaint.status == "In Progress").count()
     pending = db.query(models.Complaint).filter(models.Complaint.status == "Pending").count()
     sla_breached = db.query(models.Complaint).filter(models.Complaint.is_breached == True).count()
 
-    categories = ["Garbage", "Roads", "Drainage", "Streetlights", "Water Supply"]
+    distinct_categories = [
+        cat for (cat,) in db.query(models.Complaint.category).distinct().all() if cat
+    ]
     by_category = {
         cat: db.query(models.Complaint).filter(models.Complaint.category == cat).count()
-        for cat in categories
+        for cat in distinct_categories
     }
 
     officers = db.query(models.Officer).all()
-    officer_workload = [
-        {
+    officer_workload = []
+    for off in officers:
+        entry = {
             "id": off.id,
             "name": off.name,
             "department": off.department,
             "ward": off.ward,
-            "phone": off.phone,
             "activeCases": db.query(models.Complaint).filter(
                 models.Complaint.assigned_officer_id == off.id,
                 models.Complaint.status != "Resolved"
             ).count()
-        } for off in officers
-    ]
+        }
+        if is_admin:
+            entry["phone"] = off.phone
+        officer_workload.append(entry)
 
     return {
         "total": total,

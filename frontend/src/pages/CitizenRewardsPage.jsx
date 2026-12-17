@@ -5,29 +5,37 @@ import {
   Fuel, HelpCircle, Trophy
 } from 'lucide-react';
 import { useCivic } from '../context/CivicContext';
-import { REWARDS_CATALOG } from '../data/mockData';
+import { useAuth } from '../context/AuthContext';
 
 export const CitizenRewardsPage = () => {
-  const { rewardPoints, redeemedRewards, redeemReward } = useCivic();
+  const { complaints, rewardsCatalog, rewardPoints, redeemedRewards, redeemReward } = useCivic();
+  const { currentUser } = useAuth();
   const [activeModalVoucher, setActiveModalVoucher] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
 
+  const myComplaintsCount = complaints.filter(
+    c => c.citizenEmail && currentUser?.email && c.citizenEmail.toLowerCase() === currentUser.email.toLowerCase()
+  ).length;
+  const resolvedCount = complaints.filter(
+    c => c.citizenEmail && currentUser?.email && c.citizenEmail.toLowerCase() === currentUser.email.toLowerCase() && c.status === 'Resolved'
+  ).length;
+
   const earningTiles = [
-    { title: "Reported 12 valid issues", points: "+120 pts", desc: "Verified by municipal inspection", icon: Award },
-    { title: "Participated in 3 community polls", points: "+50 pts", desc: "Ward development priorities", icon: CheckCircle2 },
-    { title: "Completed civic awareness quiz", points: "+100 pts", desc: "Waste segregation & hygiene score 100%", icon: Sparkles }
+    { title: `Reported ${myComplaintsCount} verified issues`, points: `+${myComplaintsCount * 15} pts`, desc: "Verified through your registered citizen account", icon: Award },
+    { title: `${resolvedCount} resolved civic tickets`, points: "SLA Tracked", desc: "Tracked to completion by municipal officers", icon: CheckCircle2 },
+    { title: `Current redeemable balance`, points: `${rewardPoints} pts`, desc: "Earned from civic reporting & delay redressal", icon: Sparkles }
   ];
 
   const badges = [
-    { name: "Clean City Guardian", level: "Tier 1", icon: "🛡️", desc: "Reported 10+ verified sanitation issues", unlocked: true },
-    { name: "Civic Reporter Level 3", level: "Tier 3", icon: "🥇", desc: "Active in 3 different wards with 95% accuracy", unlocked: true },
-    { name: "Community Champion", level: "Master", icon: "🌟", desc: "50+ upvotes received on local solutions", unlocked: false },
-    { name: "Zero Waste Hero", level: "Eco", icon: "🌱", desc: "Completed all residential composting milestones", unlocked: true }
+    { name: "Clean City Guardian", level: "Tier 1", icon: "🛡️", desc: "Reported 1+ verified civic issues", unlocked: myComplaintsCount >= 1 },
+    { name: "Active Reporter", level: "Tier 2", icon: "🥇", desc: "Reported 3+ civic issues", unlocked: myComplaintsCount >= 3 },
+    { name: "Resolution Partner", level: "Tier 3", icon: "🌟", desc: "2+ reported issues marked resolved", unlocked: resolvedCount >= 2 },
+    { name: "Reward Achiever", level: "Bonus", icon: "🌱", desc: "Accumulated 200+ civic points", unlocked: rewardPoints >= 200 }
   ];
 
-  const handleRedeem = (reward) => {
+  const handleRedeem = async (reward) => {
     setErrorMessage('');
-    const result = redeemReward(reward);
+    const result = await redeemReward(reward);
     if (result.success) {
       setActiveModalVoucher(result.voucher);
     } else {
@@ -62,7 +70,7 @@ export const CitizenRewardsPage = () => {
         <button
           type="button"
           onClick={() => {
-            const firstAffordable = REWARDS_CATALOG.find(r => r.points <= rewardPoints);
+            const firstAffordable = rewardsCatalog.find(r => r.points <= rewardPoints);
             if (firstAffordable) handleRedeem(firstAffordable);
             else alert("Keep participating to earn more points!");
           }}
@@ -146,7 +154,7 @@ export const CitizenRewardsPage = () => {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {REWARDS_CATALOG.map((reward) => {
+          {rewardsCatalog.map((reward) => {
             const Icon = getRewardIcon(reward.icon);
             const canAfford = rewardPoints >= reward.points;
 

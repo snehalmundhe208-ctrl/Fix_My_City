@@ -13,7 +13,7 @@ import { CompensationModal } from '../../components/admin/CompensationModal';
 import { useCivic } from '../../context/CivicContext';
 
 export const AdminOverviewPage = () => {
-  const { complaints, officers, stats } = useCivic();
+  const { complaints, officers, stats, statsLoading, statsError, refreshComplaints } = useCivic();
 
   // Modals state
   const [selectedComplaint, setSelectedComplaint] = useState(null);
@@ -24,14 +24,8 @@ export const AdminOverviewPage = () => {
   // Breached or high-risk complaints
   const breachedTickets = complaints.filter(c => c.isBreached || (c.status !== 'Resolved' && c.urgency === 'Critical'));
 
-  // Category counts
-  const categoryCounts = stats.byCategory || {
-    Garbage: complaints.filter(c => c.category === 'Garbage').length,
-    Roads: complaints.filter(c => c.category === 'Roads').length,
-    Drainage: complaints.filter(c => c.category === 'Drainage').length,
-    Streetlights: complaints.filter(c => c.category === 'Streetlights').length,
-    "Water Supply": complaints.filter(c => c.category === 'Water Supply').length,
-  };
+  // Category counts directly from /api/stats
+  const categoryCounts = stats?.byCategory || {};
 
   const totalCatSum = Object.values(categoryCounts).reduce((a, b) => a + b, 0) || 1;
 
@@ -82,39 +76,65 @@ export const AdminOverviewPage = () => {
       </div>
 
       {/* 2. Dynamic 4 Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <StatCard
-          icon={Layers}
-          label="Total Grievances"
-          value={(stats.total || complaints.length).toLocaleString()}
-          subtext="Central citywide registry"
-          iconBg="bg-blue-50 text-navy-800"
-        />
-        <StatCard
-          icon={CheckCircle2}
-          label="Resolved on Time"
-          value={(stats.resolved || 0).toLocaleString()}
-          subtext="Verified with audit photo"
-          iconBg="bg-emerald-50 text-emerald-700"
-          valueColor="text-emerald-700"
-        />
-        <StatCard
-          icon={Clock}
-          label="Active / In Progress"
-          value={(stats.inProgress || 0).toLocaleString()}
-          subtext="Field teams deployed"
-          iconBg="bg-amber-50 text-amber-700"
-          valueColor="text-amber-600"
-        />
-        <StatCard
-          icon={AlertTriangle}
-          label="SLA Breached"
-          value={(stats.slaBreached || breachedTickets.length).toLocaleString()}
-          subtext="Eligible for statutory compensation"
-          iconBg="bg-red-50 text-red-700"
-          valueColor="text-red-600"
-        />
-      </div>
+      {statsError ? (
+        <div className="bg-red-50 border border-red-200 rounded-2xl p-5 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 text-sm text-red-800">
+            <AlertTriangle className="w-5 h-5 text-red-600 shrink-0" />
+            <span>Failed to load live dashboard metrics: {statsError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={refreshComplaints}
+            className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold shrink-0"
+          >
+            Retry
+          </button>
+        </div>
+      ) : statsLoading && !stats ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {[1, 2, 3, 4].map((idx) => (
+            <div key={idx} className="bg-white rounded-2xl border border-gray-200 p-6 animate-pulse space-y-3">
+              <div className="h-4 w-24 bg-gray-200 rounded" />
+              <div className="h-8 w-16 bg-gray-200 rounded" />
+              <div className="h-3 w-32 bg-gray-100 rounded" />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <StatCard
+            icon={Layers}
+            label="Total Grievances"
+            value={(stats?.total ?? 0).toLocaleString()}
+            subtext="Central citywide registry"
+            iconBg="bg-blue-50 text-navy-800"
+          />
+          <StatCard
+            icon={CheckCircle2}
+            label="Resolved on Time"
+            value={(stats?.resolved ?? 0).toLocaleString()}
+            subtext="Verified with audit photo"
+            iconBg="bg-emerald-50 text-emerald-700"
+            valueColor="text-emerald-700"
+          />
+          <StatCard
+            icon={Clock}
+            label="Active / In Progress"
+            value={(stats?.inProgress ?? 0).toLocaleString()}
+            subtext="Field teams deployed"
+            iconBg="bg-amber-50 text-amber-700"
+            valueColor="text-amber-600"
+          />
+          <StatCard
+            icon={AlertTriangle}
+            label="SLA Breached"
+            value={(stats?.slaBreached ?? 0).toLocaleString()}
+            subtext="Eligible for statutory compensation"
+            iconBg="bg-red-50 text-red-700"
+            valueColor="text-red-600"
+          />
+        </div>
+      )}
 
       {/* 3. Middle Grid: Category Breakdown Chart + SLA Breached Tickets */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -131,12 +151,16 @@ export const AdminOverviewPage = () => {
               </h3>
             </div>
             <span className="text-xs text-gray-500 font-medium">
-              {stats.total || complaints.length} Total
+              {stats?.total ?? 0} Total
             </span>
           </div>
 
           <div className="space-y-4 pt-1">
-            {Object.entries(categoryCounts).map(([cat, count]) => {
+            {Object.keys(categoryCounts).length === 0 ? (
+              <p className="text-xs text-gray-400 py-6 text-center">
+                {statsLoading ? 'Loading category breakdown...' : 'No category statistics available.'}
+              </p>
+            ) : Object.entries(categoryCounts).map(([cat, count]) => {
               const pct = Math.round((count / totalCatSum) * 100);
               const colorClass =
                 cat === 'Garbage' ? 'bg-emerald-500' :

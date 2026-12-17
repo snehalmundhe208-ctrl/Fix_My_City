@@ -84,11 +84,11 @@ export const AdminLayout = () => {
         <div className="p-4 border-t border-navy-700/60 bg-navy-900/50">
           <div className="flex items-center gap-3 mb-3">
             <div className="w-10 h-10 rounded-full bg-emerald-700 text-white flex items-center justify-center font-bold text-sm shadow-inner">
-              {currentUser?.initials || 'SV'}
+              {currentUser?.initials || 'AD'}
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-white truncate">
-                {currentUser?.name || 'Sunil K. Verma'}
+                {currentUser?.name || 'Administrator'}
               </p>
               <p className="text-xs text-gray-400 truncate">
                 Central Administrator

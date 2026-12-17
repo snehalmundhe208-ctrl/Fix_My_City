@@ -5,27 +5,17 @@ import { useCivic } from '../../context/CivicContext';
 export const AdminCitizensPage = () => {
   const { complaints } = useCivic();
 
-  // Extract unique citizens who reported complaints
+  // Extract unique citizens from database-backed complaints (visible to Admin via ComplaintResponse)
   const citizensMap = new Map();
-  citizensMap.set("amit.sharma@example.com", {
-    name: "Amit Sharma",
-    email: "amit.sharma@example.com",
-    phone: "+91 98220 12345",
-    ward: "Ward 12",
-    tickets: 0,
-    points: 120,
-    status: "Active Citizen"
-  });
 
   complaints.forEach(c => {
     if (c.citizenEmail) {
       const existing = citizensMap.get(c.citizenEmail) || {
         name: c.citizenName || "Citizen",
         email: c.citizenEmail,
-        phone: c.contact || "+91 98220 00000",
-        ward: c.ward || "Ward 12",
+        phone: c.contact || "Not provided",
+        ward: c.ward || "N/A",
         tickets: 0,
-        points: 75,
         status: "Active Citizen"
       };
       existing.tickets += 1;
@@ -78,7 +68,7 @@ export const AdminCitizensPage = () => {
                 <td className="py-4 px-5 font-bold text-navy-900">{cit.tickets} Tickets</td>
                 <td className="py-4 px-5">
                   <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-                    {cit.points} pts
+                    {cit.tickets * 15} pts earned
                   </span>
                 </td>
                 <td className="py-4 px-5 text-right">

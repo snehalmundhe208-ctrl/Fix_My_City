@@ -2,9 +2,127 @@ from database import SessionLocal, engine, Base
 import models
 from auth_utils import hash_password
 
+
+def ensure_reference_data(db):
+    """Idempotently seed reference tables (ticket counter, FAQ/SLA docs, portal categories, announcements, testimonials)."""
+    if not db.query(models.TicketCounter).filter(models.TicketCounter.name == "complaint").first():
+        db.add(models.TicketCounter(name="complaint", last_number=0))
+
+    if db.query(models.KnowledgeDoc).count() == 0:
+        db.add_all([
+            models.KnowledgeDoc(
+                id="sla-water",
+                doc_type="SLA",
+                title="Water Supply SLA Policy",
+                tags="water supply pipe leak pressure contamination hours sla deadline",
+                content="Water Supply emergencies including pipe bursts, contaminated or muddy water, and zero pressure have a statutory SLA resolution deadline of 12 hours from complaint registration."
+            ),
+            models.KnowledgeDoc(
+                id="sla-garbage",
+                doc_type="SLA",
+                title="Garbage & Solid Waste SLA Policy",
+                tags="garbage waste bin dump sweeping sanitation hours sla deadline",
+                content="Garbage, overflowing municipal bins, and uncollected solid waste complaints have a statutory SLA resolution deadline of 24 hours."
+            ),
+            models.KnowledgeDoc(
+                id="sla-drainage",
+                doc_type="SLA",
+                title="Drainage & Stormwater SLA Policy",
+                tags="drainage drain sewer manhole waterlogging flood hours sla deadline",
+                content="Stormwater drainage blockages, open manholes, and sewage leaks have a statutory SLA resolution deadline of 24 hours."
+            ),
+            models.KnowledgeDoc(
+                id="sla-streetlights",
+                doc_type="SLA",
+                title="Streetlights Maintenance SLA Policy",
+                tags="streetlight pole dark electrical light hours sla deadline",
+                content="Non-functional streetlights, feeder faults, and hanging electrical cables have a statutory SLA resolution deadline of 24 hours."
+            ),
+            models.KnowledgeDoc(
+                id="sla-roads",
+                doc_type="SLA",
+                title="Roads & Potholes SLA Policy",
+                tags="road pothole asphalt pavement speed breaker hours sla deadline",
+                content="Road potholes, damaged pavements, and resurfacing grievances have a statutory SLA resolution deadline of 48 hours."
+            ),
+            models.KnowledgeDoc(
+                id="faq-report",
+                doc_type="FAQ",
+                title="How to Report a Civic Issue",
+                tags="report submit complaint photo upload jpg png webp login",
+                content="To report a civic issue, sign in to your Citizen account and open Report an Issue. Select a category, describe the issue, enter your location and ward, and optionally attach a JPG, PNG, or WEBP photo up to 5 MB."
+            ),
+            models.KnowledgeDoc(
+                id="faq-rewards",
+                doc_type="FAQ",
+                title="Citizen Reward Points & Vouchers",
+                tags="reward points redeem bus pass voucher tree property tax",
+                content="Verified citizens earn +15 reward points when they submit a valid complaint, and +50 points if statutory SLA delay compensation is approved. Points can be redeemed in Citizen Rewards for City Bus Passes (100 pts), Tree Plantation (150 pts), Local Market Vouchers (200 pts), Property Tax Rebates (300 pts), or Civic Champion Badges (500 pts)."
+            ),
+            models.KnowledgeDoc(
+                id="faq-compensation",
+                doc_type="FAQ",
+                title="SLA Delay Compensation Policy",
+                tags="compensation delay sla breached cash dbt fuel ration",
+                content="Under the Citizen Service Guarantee Charter, if a civic complaint misses its statutory SLA deadline without resolution, administrators can approve compensation via Cash DBT Bank Transfer, Fuel Discount Voucher, or Community Ration Credit."
+            ),
+            models.KnowledgeDoc(
+                id="faq-tracking",
+                doc_type="FAQ",
+                title="How to Track a Complaint & Privacy",
+                tags="track status timeline cm- ticket id privacy email phone",
+                content="You can track any complaint status and workflow timeline on the Track Complaint page using its ticket ID (e.g. CM-0001). For privacy, citizen contact numbers, email addresses, and officer phone numbers are hidden from public feeds and shown only to the complaint owner or an Administrator."
+            ),
+            models.KnowledgeDoc(
+                id="faq-helpline",
+                doc_type="FAQ",
+                title="24x7 Civic Helpline & Contact",
+                tags="helpline phone call emergency support email contact",
+                content="For urgent civic assistance call the 24x7 toll-free helpline at 1800-120-2255 or email help@fixmycity.org."
+            ),
+        ])
+
+    if db.query(models.ServiceCategory).count() == 0:
+        db.add_all([
+            models.ServiceCategory(id="garbage", name="Garbage", desc="Door-to-door collection, overflowing bins, bulk waste disposal", icon="Trash2", sla_hours=24),
+            models.ServiceCategory(id="roads", name="Roads", desc="Pothole repair, damaged pavements, resurfacing & speed breakers", icon="Truck", sla_hours=48),
+            models.ServiceCategory(id="drainage", name="Drainage", desc="Desilting, open manholes, stormwater blocks & sewage leaks", icon="Waves", sla_hours=24),
+            models.ServiceCategory(id="streetlights", name="Streetlights", desc="Non-functional lights, loose hanging cables, timer fixes", icon="Lightbulb", sla_hours=24),
+            models.ServiceCategory(id="water", name="Water Supply", desc="Pipeline burst, low pressure, water quality & contaminated supply", icon="Droplets", sla_hours=12),
+        ])
+
+    if db.query(models.Announcement).count() == 0:
+        db.add_all([
+            models.Announcement(id="a1", title="Ward 12 Stormwater Drain Desilting Pre-Monsoon Drive starts Friday", date="29 Oct 2026", tag="Public Works"),
+            models.Announcement(id="a2", title="New Automated Waste Segregation Facility inaugurated in South Zone", date="28 Oct 2026", tag="Sanitation"),
+            models.Announcement(id="a3", title="Pothole Reporting Campaign: Earn 2x Reward Points throughout this week", date="27 Oct 2026", tag="Rewards"),
+            models.Announcement(id="a4", title="Special Citizen Grievance Camp at Ward 5 Office on Saturday 10 AM", date="25 Oct 2026", tag="Civic Meet"),
+        ])
+
+    if db.query(models.Testimonial).count() == 0:
+        db.add_all([
+            models.Testimonial(
+                id="t1", name="Priya Nair", locality="Ward 14, Kalyani Nagar", initials="PN", stars=5,
+                quote="Reported an overflowing garbage dump in the morning. By 3 PM, municipal workers cleared the site. The photo verification gave total transparency!"
+            ),
+            models.Testimonial(
+                id="t2", name="Rajesh Kulkarni", locality="Ward 8, Kothrud", initials="RK", stars=5,
+                quote="The open manhole on our street was fixed within 24 hours. Seeing real-time updates and direct visibility into field progress was amazing."
+            ),
+            models.Testimonial(
+                id="t3", name="Sneha Shinde", locality="Ward 12, Swargate", initials="SS", stars=5,
+                quote="Earned points by reporting civic issues and redeemed a municipal transit voucher seamlessly!"
+            ),
+        ])
+
+    db.commit()
+
+
 def seed_database():
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
+
+    ensure_reference_data(db)
 
     # Check if users have hashed passwords or table is empty
     citizen_check = db.query(models.User).filter(models.User.id == "usr-citizen-1").first()
@@ -21,7 +139,6 @@ def seed_database():
 
     print("Seeding database with FixMyCity initial records...")
 
-    # Users with Bcrypt Hashed Passwords
     citizen = models.User(
         id="usr-citizen-1",
         name="Amit Sharma",
@@ -44,7 +161,6 @@ def seed_database():
     )
     db.add_all([citizen, admin])
 
-    # Officers
     officers = [
         models.Officer(id="off-1", name="Mr. R. Kumar", department="Roads & Civil Infrastructure", ward="Ward 12", phone="+91 98450 78901", active_cases=4),
         models.Officer(id="off-2", name="Ms. S. Patil", department="Water Supply & Sewage Board", ward="Ward 3", phone="+91 94223 11223", active_cases=2),
@@ -54,7 +170,6 @@ def seed_database():
     ]
     db.add_all(officers)
 
-    # Reward Items
     rewards = [
         models.RewardItem(id="r1", title="City Bus Daily / Monthly Pass", points=100, category="Transit", icon="Bus", description="Unlimited rides on municipal transport buses for a full day.", code="BUS-PASS-7729"),
         models.RewardItem(id="r2", title="Local Market / Kirana Voucher ₹150", points=200, category="Shopping", icon="ShoppingBag", description="Redeemable at 80+ affiliated local grocery stores.", code="MKT-SAVE-150X"),
@@ -64,8 +179,7 @@ def seed_database():
     ]
     db.add_all(rewards)
 
-    # Complaints
-    # 1. CM-8921
+    # Initial complaints
     c1 = models.Complaint(
         id="CM-8921",
         title="Deep pothole causing traffic slowdown near Market Yard",
@@ -85,7 +199,7 @@ def seed_database():
         upvotes=42,
         sla_deadline="2026-10-30 19:15",
         is_breached=False,
-        image_url="https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&w=800&q=80"
+        image_url="/images/pothole.svg"
     )
     db.add(c1)
     db.flush()
@@ -94,15 +208,14 @@ def seed_database():
         models.TimelineEvent(complaint_id="CM-8921", step="Complaint Registered", status="completed", time_str="Today, 19:15", description="Digital ticket generated & auto-triaged.", order_idx=1),
         models.TimelineEvent(complaint_id="CM-8921", step="Assigned to Ward Officer", status="completed", time_str="Today, 19:40", description="Assigned to Mr. R. Kumar (Junior Engineer).", order_idx=2),
         models.TimelineEvent(complaint_id="CM-8921", step="Field Inspection Completed", status="completed", time_str="Today, 20:30", description="Inspection done. Crew mobilized.", order_idx=3),
-        models.TimelineEvent(complaint_id="CM-8921", step="Work in Progress", status="current", time_str="Today, 21:00", description="Asphalt compaction underway. Expected resolution: Tonight 11:30 PM.", order_idx=4),
-        models.TimelineEvent(complaint_id="CM-8921", step="Resolved & Verified", status="pending", time_str="Expected: 23:30", description="Site photo verification and citizen sign-off.", order_idx=5),
+        models.TimelineEvent(complaint_id="CM-8921", step="Work in Progress", status="current", time_str="Today, 21:00", description="Asphalt compaction underway.", order_idx=4),
+        models.TimelineEvent(complaint_id="CM-8921", step="Resolved & Verified", status="pending", time_str="Pending", description="Site photo verification and citizen sign-off.", order_idx=5),
         models.ComplaintUpdate(complaint_id="CM-8921", title="Field crew mobilized on site", time_str="25m ago", icon="truck"),
         models.ComplaintUpdate(complaint_id="CM-8921", title="Officer assigned: Mr. R. Kumar", time_str="2h ago", icon="user-check"),
         models.Comment(id="c1", complaint_id="CM-8921", user_name="Vikram Mehta", text="I commute here daily. Extremely dangerous at night!", time_str="1h ago", is_official=False),
         models.Comment(id="c2", complaint_id="CM-8921", user_name="Officer R. Kumar", text="Patchwork vehicle dispatched. Will be repaired tonight.", time_str="45m ago", is_official=True)
     ])
 
-    # 2. CM-8920
     c2 = models.Complaint(
         id="CM-8920",
         title="Overflowing commercial garbage dump opposite Central Park Gate 2",
@@ -122,7 +235,7 @@ def seed_database():
         upvotes=28,
         sla_deadline="2026-10-31 18:15",
         is_breached=False,
-        image_url="https://images.unsplash.com/photo-1530587191325-3db32d826c18?auto=format&fit=crop&w=800&q=80"
+        image_url="/images/garbage.svg"
     )
     db.add(c2)
     db.flush()
@@ -136,7 +249,6 @@ def seed_database():
         models.Comment(id="c3", complaint_id="CM-8920", user_name="Sunita Roy", text="Morning walkers having tough time. Please clear urgently.", time_str="2h ago", is_official=False)
     ])
 
-    # 3. CM-8890 with Compensation
     c3 = models.Complaint(
         id="CM-8890",
         title="Hazardous broken sewer lid at crowded vegetable market",
@@ -156,7 +268,7 @@ def seed_database():
         upvotes=68,
         sla_deadline="2026-10-25 10:00",
         is_breached=True,
-        image_url="https://images.unsplash.com/photo-1578328819058-b69f3a3b0f6b?auto=format&fit=crop&w=800&q=80"
+        image_url="/images/drainage.svg"
     )
     db.add(c3)
     db.flush()
@@ -173,6 +285,7 @@ def seed_database():
     db.commit()
     db.close()
     print("Database seeded successfully.")
+
 
 if __name__ == "__main__":
     seed_database()

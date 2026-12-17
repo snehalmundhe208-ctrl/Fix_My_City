@@ -40,7 +40,7 @@ export const ComplaintRow = ({ complaint, showActions = true, onSelect }) => {
     }
   };
 
-  const handleUpvote = (e) => {
+  const handleUpvote = async (e) => {
     e.stopPropagation();
     if (!isAuthenticated) {
       navigate('/login?redirect=/community');
@@ -50,7 +50,11 @@ export const ComplaintRow = ({ complaint, showActions = true, onSelect }) => {
       alert('Only verified citizens can upvote community issues.');
       return;
     }
-    toggleUpvote(complaint.id);
+    try {
+      await toggleUpvote(complaint.id);
+    } catch (err) {
+      alert(err.message || 'Unable to update upvote.');
+    }
   };
 
   return (

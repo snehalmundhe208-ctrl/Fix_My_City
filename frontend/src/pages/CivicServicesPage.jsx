@@ -1,9 +1,12 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Trash2, Truck, Waves, Lightbulb, Droplets, ArrowRight, ShieldCheck, Clock, FileCheck } from 'lucide-react';
-import { SERVICE_CATEGORIES } from '../data/mockData';
+import { Trash2, Truck, Waves, Lightbulb, Droplets, ArrowRight, ShieldCheck, Clock, FileCheck, AlertCircle } from 'lucide-react';
+import { useCivic } from '../context/CivicContext';
 
 export const CivicServicesPage = () => {
+  const { portalContent, loading, error, refreshComplaints } = useCivic();
+  const serviceCategories = portalContent?.categories || [];
+
   const getCategoryIcon = (id) => {
     switch (id) {
       case 'garbage': return Trash2;
@@ -31,8 +34,20 @@ export const CivicServicesPage = () => {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {SERVICE_CATEGORIES.map((cat) => {
+      {error && (
+        <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700 flex items-center justify-between">
+          <span className="flex items-center gap-2"><AlertCircle className="w-4 h-4" />{error}</span>
+          <button type="button" onClick={refreshComplaints} className="px-3 py-1 bg-red-600 text-white rounded-lg text-xs font-bold">Retry</button>
+        </div>
+      )}
+
+      {loading && serviceCategories.length === 0 ? (
+        <div className="p-12 text-center text-gray-500 text-sm bg-white rounded-card border border-gray-200">
+          Loading civic services from database...
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {serviceCategories.map((cat) => {
           const Icon = getCategoryIcon(cat.id);
           return (
             <div
@@ -78,8 +93,9 @@ export const CivicServicesPage = () => {
               </div>
             </div>
           );
-        })}
-      </div>
+          })}
+        </div>
+      )}
     </div>
   );
 };

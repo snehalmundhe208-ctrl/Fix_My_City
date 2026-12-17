@@ -1,18 +1,36 @@
-import React, { useState } from 'react';
-import { X, CheckCircle2, Clock, AlertTriangle } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useCivic } from '../../context/CivicContext';
 
 export const UpdateStatusModal = ({ isOpen, onClose, complaint }) => {
   const { updateComplaintStatus } = useCivic();
   const [newStatus, setNewStatus] = useState(complaint?.status || "In Progress");
   const [resolutionNote, setResolutionNote] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (isOpen && complaint) {
+      setNewStatus(complaint.status || "In Progress");
+      setError("");
+    }
+  }, [isOpen, complaint]);
 
   if (!isOpen || !complaint) return null;
 
-  const handleUpdate = (e) => {
+  const handleUpdate = async (e) => {
     e.preventDefault();
-    updateComplaintStatus(complaint.id, newStatus, resolutionNote);
-    onClose();
+    setSubmitting(true);
+    setError("");
+    try {
+      await updateComplaintStatus(complaint.id, newStatus, resolutionNote);
+      setResolutionNote("");
+      onClose();
+    } catch (err) {
+      setError(err.message || "Failed to update complaint status.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -78,6 +96,13 @@ export const UpdateStatusModal = ({ isOpen, onClose, complaint }) => {
             />
           </div>
 
+          {error && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
           <div className="pt-3 border-t border-gray-100 flex items-center justify-end gap-2.5">
             <button
               type="button"
@@ -88,9 +113,10 @@ export const UpdateStatusModal = ({ isOpen, onClose, complaint }) => {
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-lg bg-navy-800 hover:bg-navy-900 text-xs font-semibold text-white shadow-sm transition-colors"
+              disabled={submitting}
+              className="px-4 py-2 rounded-lg bg-navy-800 hover:bg-navy-900 text-xs font-semibold text-white shadow-sm transition-colors disabled:opacity-50"
             >
-              Save Update
+              {submitting ? "Saving..." : "Save Update"}
             </button>
           </div>
         </form>

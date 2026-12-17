@@ -11,8 +11,8 @@ export const ProfileSettingsPage = () => {
   const { rewardPoints } = useCivic();
 
   // Profile Form State
-  const [name, setName] = useState(currentUser?.name || 'Amit Sharma');
-  const [phone, setPhone] = useState(currentUser?.phone || '+91 98220 12345');
+  const [name, setName] = useState(currentUser?.name || '');
+  const [phone, setPhone] = useState(currentUser?.phone || '');
   const [ward, setWard] = useState(currentUser?.ward || 'Ward 12');
 
   const [profileSaving, setProfileSaving] = useState(false);
@@ -81,12 +81,12 @@ export const ProfileSettingsPage = () => {
       <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <div className="w-14 h-14 rounded-2xl bg-navy-800 text-white flex items-center justify-center font-bold text-xl shadow-xs">
-            {currentUser?.initials || 'AS'}
+            {currentUser?.initials || 'U'}
           </div>
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-xl sm:text-2xl font-bold text-gray-900">
-                {currentUser?.name || 'Amit Sharma'}
+                {currentUser?.name || ''}
               </h1>
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                 <ShieldCheck className="w-3.5 h-3.5" />
@@ -94,7 +94,7 @@ export const ProfileSettingsPage = () => {
               </span>
             </div>
             <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
-              {currentUser?.email} • {currentUser?.ward || 'Ward 12'}
+              {currentUser?.email} • {currentUser?.ward || ''}
             </p>
           </div>
         </div>
@@ -102,7 +102,7 @@ export const ProfileSettingsPage = () => {
         <div className="flex items-center gap-2">
           <div className="px-4 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-800 flex items-center gap-1.5">
             <Award className="w-4 h-4 text-amber-600" />
-            <span>{rewardPoints || 100} Civic Reward Points</span>
+            <span>{rewardPoints} Civic Reward Points</span>
           </div>
         </div>
       </div>
@@ -161,7 +161,7 @@ export const ProfileSettingsPage = () => {
                 <Mail className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="email"
-                  value={currentUser?.email || 'amit.sharma@example.com'}
+                  value={currentUser?.email || ''}
                   disabled
                   className="w-full text-sm pl-10 pr-3 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-gray-500 cursor-not-allowed"
                 />
