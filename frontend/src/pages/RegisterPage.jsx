@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Building2, ShieldCheck, Mail, Lock, User, Phone, MapPin, ArrowRight, AlertCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { Mascot } from '../components/common/Mascot';
 
 export const RegisterPage = () => {
   const navigate = useNavigate();
@@ -53,16 +54,21 @@ export const RegisterPage = () => {
           </Link>
         </div>
 
-        <div className="relative z-10 max-w-md my-8">
-          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-            Citizen Registration
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-extrabold mt-3 leading-snug">
-            Become an Active Citizen Guardian in Your Neighborhood.
-          </h2>
-          <p className="text-sm text-gray-300 mt-2 leading-relaxed">
-            Report civic bottlenecks, earn verified community badges, and receive statutory delay compensations if issues exceed turnaround deadlines.
-          </p>
+        <div className="relative z-10 flex items-end justify-between gap-4 my-8">
+          <div className="max-w-md">
+            <span className="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              Citizen Registration
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-extrabold mt-3 leading-snug">
+              Become an Active Citizen Guardian in Your Neighborhood.
+            </h2>
+            <p className="text-sm text-gray-300 mt-2 leading-relaxed">
+              Report civic bottlenecks, earn verified community badges, and receive statutory delay compensations if issues exceed turnaround deadlines.
+            </p>
+          </div>
+          <div className="hidden sm:flex items-center justify-center shrink-0 bg-white/95 rounded-2xl p-2 shadow-cardHover border border-navy-200">
+            <Mascot mood="wave" className="w-20 h-20" />
+          </div>
         </div>
 
         <div className="relative z-10 text-xs text-gray-400 flex items-center gap-2">

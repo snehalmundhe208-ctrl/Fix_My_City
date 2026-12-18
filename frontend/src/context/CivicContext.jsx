@@ -123,73 +123,22 @@ export const CivicProvider = ({ children }) => {
   const clearActionError = () => setActionError(null);
 
   const addComplaint = async (newComplaintData) => {
-<<<<<<< HEAD
     setActionError(null);
     let serverResponse;
-=======
-    // Optimistic / Local creation
-    const nextNum = Math.floor(8925 + Math.random() * 50);
-    const tempId = `CM-${nextNum}`;
-
-    let newComplaint = {
-      id: tempId,
-      title: newComplaintData.title || `${newComplaintData.category} Issue at ${newComplaintData.location}`,
-      category: newComplaintData.category || "Garbage",
-      description: newComplaintData.description || "",
-      location: newComplaintData.location || "Central Market Road",
-      latitude: newComplaintData.latitude ?? null,
-      longitude: newComplaintData.longitude ?? null,
-      ward: newComplaintData.ward || "Ward 12",
-      contact: newComplaintData.contact || "+91 98220 12345",
-      status: "Pending",
-      urgency: newComplaintData.urgency || "Medium",
-      reportedAt: "Just now",
-      reportedDate: new Date().toISOString().replace('T', ' ').substring(0, 16),
-      citizenName: newComplaintData.citizenName || "Amit Sharma",
-      citizenEmail: newComplaintData.citizenEmail || "amit.sharma@example.com",
-      department: getDepartmentForCategory(newComplaintData.category),
-      assignedOfficer: null,
-      upvotes: 1,
-      hasUpvoted: true,
-      commentsCount: 0,
-      comments: [],
-      timeline: [
-        { step: "Complaint Registered", status: "completed", time: "Just now", desc: "Ticket logged successfully. Auto-routed to department." },
-        { step: "Assigned to Ward Officer", status: "pending", time: "Pending", desc: "Awaiting triage." },
-        { step: "Field Inspection Completed", status: "pending", time: "Pending", desc: "Inspection pending." },
-        { step: "Work in Progress", status: "pending", time: "Pending", desc: "Ground work pending." },
-        { step: "Resolved & Verified", status: "pending", time: "Pending", desc: "Resolution pending." }
-      ],
-      updates: [
-        { title: "Complaint created via FixMyCity Portal", time: "Just now", icon: "file-text" }
-      ],
-      slaDeadline: new Date(Date.now() + 48 * 3600 * 1000).toISOString().replace('T', ' ').substring(0, 16),
-      isBreached: false,
-      compensationCredited: null,
-      imageUrl: newComplaintData.imageUrl || "/images/pothole.svg"
-    };
-
->>>>>>> origin/master
     try {
       if (newComplaintData.file) {
         const formData = new FormData();
         formData.append('category', newComplaintData.category || 'Roads');
         formData.append('description', newComplaintData.description || '');
-<<<<<<< HEAD
         formData.append('location', newComplaintData.location || '');
-        if (newComplaintData.ward) formData.append('ward', newComplaintData.ward);
-        if (newComplaintData.contact) formData.append('contact', newComplaintData.contact);
-=======
-        formData.append('location', newComplaintData.location || 'Central Ward');
         if (newComplaintData.latitude !== null && newComplaintData.latitude !== undefined) {
           formData.append('latitude', String(newComplaintData.latitude));
         }
         if (newComplaintData.longitude !== null && newComplaintData.longitude !== undefined) {
           formData.append('longitude', String(newComplaintData.longitude));
         }
-        formData.append('ward', newComplaintData.ward || 'Ward 12');
-        formData.append('contact', newComplaintData.contact || '+91 98220 12345');
->>>>>>> origin/master
+        if (newComplaintData.ward) formData.append('ward', newComplaintData.ward);
+        if (newComplaintData.contact) formData.append('contact', newComplaintData.contact);
         formData.append('urgency', newComplaintData.urgency || 'Medium');
         if (newComplaintData.title) formData.append('title', newComplaintData.title);
         formData.append('file', newComplaintData.file);

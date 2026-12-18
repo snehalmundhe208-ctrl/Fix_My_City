@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PlusCircle, Search, Filter } from 'lucide-react';
 import { ComplaintRow } from '../components/common/ComplaintRow';
+import { Mascot } from '../components/common/Mascot';
 import { useCivic } from '../context/CivicContext';
 import { useAuth } from '../context/AuthContext';
 
@@ -81,8 +82,9 @@ export const MyComplaintsPage = () => {
       {/* List */}
       <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
         {filtered.length === 0 ? (
-          <div className="p-16 text-center text-gray-500 text-sm">
-            No complaints found under this filter.
+          <div className="p-16 text-center text-gray-500 text-sm flex flex-col items-center gap-3">
+            <Mascot mood="confused" className="w-24 h-24" />
+            <p>No complaints found under this filter.</p>
           </div>
         ) : (
           <div className="divide-y divide-gray-100">

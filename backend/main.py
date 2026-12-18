@@ -1,7 +1,4 @@
-<<<<<<< HEAD
 import io
-=======
->>>>>>> origin/master
 import math
 import os
 import re
@@ -768,8 +765,6 @@ def list_complaints(
         }
     return [format_complaint(c, current_user, has_upvoted=(c.id in upvoted_ids), db=db) for c in complaints]
 
-<<<<<<< HEAD
-
 def _next_complaint_id(db: Session) -> str:
     """Generate unique sequential complaint ID in CM-0001 format backed by ticket_counters table."""
     counter = db.query(models.TicketCounter).filter(models.TicketCounter.name == "complaint").first()
@@ -785,8 +780,6 @@ def _next_complaint_id(db: Session) -> str:
             return candidate
 
 
-# Authenticated complaint submission with strict image upload validation
-=======
 def _parse_optional_coordinate(value, min_val: float, max_val: float, label: str) -> Optional[float]:
     if value is None or value == "":
         return None
@@ -805,8 +798,7 @@ def _parse_optional_coordinate(value, min_val: float, max_val: float, label: str
     return parsed
 
 
-# Multipart file upload + JSON fallback for creating complaints
->>>>>>> origin/master
+# Authenticated complaint submission with strict image upload validation and coordinate support
 @app.post("/api/complaints")
 async def create_complaint(
     request: Request,
@@ -816,17 +808,11 @@ async def create_complaint(
     title = None
     category = "Roads"
     description = ""
-<<<<<<< HEAD
     location = ""
-    ward = current_user.ward or ""
-    contact = current_user.phone or ""
-=======
-    location = "Central Ward"
     latitude = None
     longitude = None
-    ward = "Ward 12"
-    contact = "+91 98220 12345"
->>>>>>> origin/master
+    ward = current_user.ward or ""
+    contact = current_user.phone or ""
     urgency = "Medium"
     citizen_name = current_user.name
     citizen_email = current_user.email
@@ -835,23 +821,14 @@ async def create_complaint(
     content_type = request.headers.get("content-type", "")
     if "multipart/form-data" in content_type:
         form = await request.form()
-<<<<<<< HEAD
         category = (form.get("category") or "Roads").strip()
         description = (form.get("description") or "").strip()
         location = (form.get("location") or "").strip()
+        latitude = _parse_optional_coordinate(form.get("latitude"), -90.0, 90.0, "latitude")
+        longitude = _parse_optional_coordinate(form.get("longitude"), -180.0, 180.0, "longitude")
         ward = (form.get("ward") or current_user.ward or "").strip()
         contact = (form.get("contact") or current_user.phone or "").strip()
         urgency = (form.get("urgency") or "Medium").strip()
-=======
-        category = form.get("category", "Roads")
-        description = form.get("description", "")
-        location = form.get("location", "Central Ward")
-        latitude = _parse_optional_coordinate(form.get("latitude"), -90.0, 90.0, "latitude")
-        longitude = _parse_optional_coordinate(form.get("longitude"), -180.0, 180.0, "longitude")
-        ward = form.get("ward", "Ward 12")
-        contact = form.get("contact", "+91 98220 12345")
-        urgency = form.get("urgency", "Medium")
->>>>>>> origin/master
         title = form.get("title")
         if form.get("imageUrl"):
             image_url = form.get("imageUrl")
@@ -860,36 +837,24 @@ async def create_complaint(
         if upload_file and hasattr(upload_file, "filename") and upload_file.filename:
             image_url = await _validate_and_save_evidence_image(upload_file)
     else:
-        body = {}
         try:
             body = await request.json()
-<<<<<<< HEAD
+            if not isinstance(body, dict):
+                raise ValueError("JSON body must be an object")
             category = (body.get("category") or "Roads").strip()
             description = (body.get("description") or "").strip()
             location = (body.get("location") or "").strip()
+            latitude = _parse_optional_coordinate(body.get("latitude"), -90.0, 90.0, "latitude")
+            longitude = _parse_optional_coordinate(body.get("longitude"), -180.0, 180.0, "longitude")
             ward = (body.get("ward") or current_user.ward or "").strip()
             contact = (body.get("contact") or current_user.phone or "").strip()
             urgency = (body.get("urgency") or "Medium").strip()
-=======
-        except Exception:
-            body = {}
-        if isinstance(body, dict):
-            category = body.get("category", "Roads")
-            description = body.get("description", "")
-            location = body.get("location", "Central Ward")
-            latitude = _parse_optional_coordinate(body.get("latitude"), -90.0, 90.0, "latitude")
-            longitude = _parse_optional_coordinate(body.get("longitude"), -180.0, 180.0, "longitude")
-            ward = body.get("ward", "Ward 12")
-            contact = body.get("contact", "+91 98220 12345")
-            urgency = body.get("urgency", "Medium")
->>>>>>> origin/master
             title = body.get("title")
             image_url = body.get("imageUrl")
-<<<<<<< HEAD
+        except HTTPException:
+            raise
         except Exception as exc:
             raise HTTPException(status_code=400, detail="Invalid JSON request payload.") from exc
-=======
->>>>>>> origin/master
 
     if not description:
         raise HTTPException(status_code=400, detail="Issue description is required.")

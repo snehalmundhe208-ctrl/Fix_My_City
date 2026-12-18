@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { StatCard } from '../components/common/StatCard';
 import { ComplaintRow } from '../components/common/ComplaintRow';
+import { Mascot } from '../components/common/Mascot';
 import { useCivic } from '../context/CivicContext';
 import { useAuth } from '../context/AuthContext';
 
@@ -153,8 +154,9 @@ export const CitizenDashboard = () => {
 
         <div className="divide-y divide-gray-100">
           {citizenComplaints.length === 0 ? (
-            <div className="p-12 text-center text-gray-500 text-sm">
-              You haven't reported any civic complaints yet.
+            <div className="p-12 text-center text-gray-500 text-sm flex flex-col items-center gap-3">
+              <Mascot mood="confused" className="w-20 h-20" />
+              <p>You haven't reported any civic complaints yet.</p>
             </div>
           ) : (
             citizenComplaints.map((c) => (

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bot, ArrowRight, PhoneCall, Send, Sparkles, AlertCircle } from 'lucide-react';
 import { apiClient } from '../../api/client';
+import { Mascot } from './Mascot';
 
 export const CityAssistChat = () => {
   const navigate = useNavigate();
@@ -56,8 +57,8 @@ export const CityAssistChat = () => {
       {/* Header */}
       <div className="p-4 border-b border-gray-100 flex items-center justify-between bg-white">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-navy-800 text-white flex items-center justify-center shadow-sm">
-            <Bot className="w-5 h-5 text-emerald-400" />
+          <div className="w-11 h-11 rounded-xl bg-navy-50 border border-navy-100 flex items-center justify-center shadow-sm shrink-0">
+            <Mascot mood="wave" className="w-10 h-10" />
           </div>
           <div>
             <h3 className="font-bold text-gray-900 text-sm sm:text-base flex items-center gap-2">

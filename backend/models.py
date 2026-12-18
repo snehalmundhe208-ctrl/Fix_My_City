@@ -1,8 +1,4 @@
-<<<<<<< HEAD
-from sqlalchemy import Column, Integer, String, Text, Boolean, ForeignKey, DateTime, UniqueConstraint
-=======
-from sqlalchemy import Column, Integer, String, Text, Boolean, ForeignKey, DateTime, Float
->>>>>>> origin/master
+from sqlalchemy import Column, Integer, String, Text, Boolean, ForeignKey, DateTime, Float, UniqueConstraint
 from sqlalchemy.orm import relationship
 from datetime import datetime
 from database import Base

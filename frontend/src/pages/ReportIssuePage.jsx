@@ -13,6 +13,7 @@ import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import { useCivic } from '../context/CivicContext';
 import { useAuth } from '../context/AuthContext';
+import { Mascot } from '../components/common/Mascot';
 
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
@@ -142,13 +143,9 @@ export const ReportIssuePage = () => {
         title: title || `${category} issue at ${location || ward}`,
         category,
         description,
-<<<<<<< HEAD
         location: location || ward,
-=======
-        location: location || "Central Ward 12",
         latitude: gpsCoords ? gpsCoords.lat : null,
         longitude: gpsCoords ? gpsCoords.lng : null,
->>>>>>> origin/master
         ward,
         contact,
         urgency,
@@ -167,13 +164,18 @@ export const ReportIssuePage = () => {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
       {/* Header bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
-            Report a Civic Issue
-          </h1>
-          <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
-            Provide accurate details for faster resolution and municipal dispatch
-          </p>
+        <div className="flex items-center gap-3.5">
+          <div className="hidden sm:flex items-center justify-center w-16 h-16 rounded-xl bg-white border border-portal-border shadow-card shrink-0">
+            <Mascot mood="working" className="w-14 h-14" />
+          </div>
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
+              Report a Civic Issue
+            </h1>
+            <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
+              Provide accurate details for faster resolution and municipal dispatch
+            </p>
+          </div>
         </div>
 
         <Link

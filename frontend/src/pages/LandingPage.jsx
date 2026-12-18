@@ -6,6 +6,7 @@ import {
   Star, ChevronRight, FileText, Megaphone, Users, Sparkles
 } from 'lucide-react';
 import { CityAssistChat } from '../components/common/CityAssistChat';
+import { Mascot } from '../components/common/Mascot';
 import { StatCard } from '../components/common/StatCard';
 import { StatusPill } from '../components/common/StatusPill';
 import { useCivic } from '../context/CivicContext';
@@ -122,42 +123,48 @@ export const LandingPage = () => {
             <div className="absolute inset-0 bg-gradient-to-t from-navy-950/95 via-navy-900/80 to-navy-900/40" />
 
             {/* Content overlay */}
-            <div className="relative z-10 space-y-4 max-w-2xl text-white">
-              {/* Neutral civic badge */}
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 backdrop-blur-xs">
-                <ShieldCheck className="w-4 h-4 text-amber-400" />
-                <span>Civic Community Platform — Public Participation Model</span>
+            <div className="relative z-10 flex items-end justify-between gap-6">
+              <div className="space-y-4 max-w-xl text-white">
+                {/* Neutral civic badge */}
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 backdrop-blur-xs">
+                  <ShieldCheck className="w-4 h-4 text-amber-400" />
+                  <span>Civic Community Platform — Public Participation Model</span>
+                </div>
+
+                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white leading-tight">
+                  {t('welcomeTitle') || "Welcome to FixMyCity"}
+                </h1>
+
+                <p className="text-base sm:text-lg text-gray-200 font-medium leading-relaxed">
+                  {t('welcomeSubtitle') || "A Smarter Way to Report, Track and Resolve Civic Issues"}
+                </p>
+
+                <p className="text-sm text-gray-300 font-normal">
+                  {t('welcomeTagline') || "Together, let's build cleaner, safer and better cities."}
+                </p>
+
+                <div className="pt-3 flex flex-wrap items-center gap-3.5">
+                  <button
+                    type="button"
+                    onClick={handleReportClick}
+                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl font-bold text-sm bg-emerald-500 hover:bg-emerald-600 text-white shadow-md transition-all hover:translate-y-[-1px]"
+                  >
+                    <PlusCircle className="w-4 h-4" />
+                    <span>+ Report an Issue</span>
+                  </button>
+
+                  <Link
+                    to="/track"
+                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-sm bg-white hover:bg-gray-100 text-navy-800 shadow-md transition-all hover:translate-y-[-1px]"
+                  >
+                    <Search className="w-4 h-4 text-gray-500" />
+                    <span>🔍 Track Complaint</span>
+                  </Link>
+                </div>
               </div>
 
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white leading-tight">
-                {t('welcomeTitle') || "Welcome to FixMyCity"}
-              </h1>
-
-              <p className="text-base sm:text-lg text-gray-200 font-medium leading-relaxed">
-                {t('welcomeSubtitle') || "A Smarter Way to Report, Track and Resolve Civic Issues"}
-              </p>
-
-              <p className="text-sm text-gray-300 font-normal">
-                {t('welcomeTagline') || "Together, let's build cleaner, safer and better cities."}
-              </p>
-
-              <div className="pt-3 flex flex-wrap items-center gap-3.5">
-                <button
-                  type="button"
-                  onClick={handleReportClick}
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl font-bold text-sm bg-emerald-500 hover:bg-emerald-600 text-white shadow-md transition-all hover:translate-y-[-1px]"
-                >
-                  <PlusCircle className="w-4 h-4" />
-                  <span>+ Report an Issue</span>
-                </button>
-
-                <Link
-                  to="/track"
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-sm bg-white hover:bg-gray-100 text-navy-800 shadow-md transition-all hover:translate-y-[-1px]"
-                >
-                  <Search className="w-4 h-4 text-gray-500" />
-                  <span>🔍 Track Complaint</span>
-                </Link>
+              <div className="hidden md:flex items-center justify-center shrink-0 pointer-events-none select-none bg-white/95 rounded-2xl p-2 shadow-cardHover border border-navy-200">
+                <Mascot mood="wave" className="w-28 h-28" />
               </div>
             </div>
           </div>

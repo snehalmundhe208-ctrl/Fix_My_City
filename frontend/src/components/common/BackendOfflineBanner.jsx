@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { AlertCircle, RefreshCw, ServerOff, CheckCircle2 } from 'lucide-react';
 import { apiClient, subscribeBackendStatus } from '../../api/client';
+import { Mascot } from './Mascot';
 
 export const BackendOfflineBanner = () => {
   const [status, setStatus] = useState({ isOnline: true, error: null });
@@ -49,7 +50,10 @@ export const BackendOfflineBanner = () => {
   return (
     <div className="bg-red-600 text-white text-xs py-2 px-4 shadow-md sticky top-0 z-50 border-b border-red-700">
       <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
+          <div className="bg-white/95 rounded-lg p-0.5 shrink-0 shadow-xs">
+            <Mascot mood="sleeping" className="w-8 h-8" />
+          </div>
           <ServerOff className="w-4 h-4 text-white shrink-0 animate-pulse" />
           <span className="font-bold">Backend Offline:</span>
           <span>

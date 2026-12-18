@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { Timeline } from '../components/common/Timeline';
 import { StatusPill } from '../components/common/StatusPill';
+import { Mascot } from '../components/common/Mascot';
 import { getCategoryIcon } from '../components/common/ComplaintRow';
 import { useCivic } from '../context/CivicContext';
 import { apiClient } from '../api/client';
@@ -266,14 +267,21 @@ export const ComplaintTrackingPage = () => {
         {/* Right Main Panel: Title + Refresh Button + TIMELINE + Recent Updates */}
         <div className="lg:col-span-8 space-y-6">
           <div className="bg-white rounded-card border border-gray-200/90 shadow-card p-6 sm:p-8">
-            <div className="flex items-center justify-between pb-6 border-b border-gray-100 mb-6">
-              <div>
-                <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
-                  Complaint Tracking
-                </h1>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  Live verification audit trail from registration to on-site clearance
-                </p>
+            <div className="flex items-center justify-between pb-6 border-b border-gray-100 mb-6 gap-3">
+              <div className="flex items-center gap-3.5">
+                {activeComplaint.status === 'Resolved' && (
+                  <div className="hidden sm:flex items-center justify-center w-14 h-14 rounded-xl bg-emerald-50 border border-emerald-200 shrink-0">
+                    <Mascot mood="happy" className="w-12 h-12" />
+                  </div>
+                )}
+                <div>
+                  <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
+                    Complaint Tracking
+                  </h1>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Live verification audit trail from registration to on-site clearance
+                  </p>
+                </div>
               </div>
 
               <button

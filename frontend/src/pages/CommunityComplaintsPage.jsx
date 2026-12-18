@@ -5,6 +5,7 @@ import {
   MapPin, PlusCircle, CheckCircle2, ChevronRight, User, ShieldCheck, Lock
 } from 'lucide-react';
 import { ComplaintRow } from '../components/common/ComplaintRow';
+import { Mascot } from '../components/common/Mascot';
 import { useCivic } from '../context/CivicContext';
 import { useAuth } from '../context/AuthContext';
 
@@ -189,7 +190,8 @@ export const CommunityComplaintsPage = () => {
         </div>
 
         {filteredComplaints.length === 0 ? (
-          <div className="p-16 text-center space-y-2">
+          <div className="p-16 text-center space-y-2 flex flex-col items-center">
+            <Mascot mood="confused" className="w-24 h-24 mb-1" />
             <p className="text-base font-bold text-gray-700">No issues found matching your filters</p>
             <p className="text-xs text-gray-400">Try clearing the search term or switching to "All Wards"</p>
           </div>
