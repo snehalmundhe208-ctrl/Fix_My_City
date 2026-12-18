@@ -178,22 +178,22 @@ export const ReportIssuePage = () => {
       />
 
       {/* Single Large White Card */}
-      <div className="bg-white rounded-card border border-gray-200/90 shadow-card p-6 sm:p-10">
+      <div className="portal-card p-6 sm:p-8">
         {submitError && (
-          <div className="mb-6 p-3.5 bg-red-50 border border-red-200 rounded-xl text-xs sm:text-sm text-red-700 flex items-center gap-2 font-medium">
-            <AlertCircle className="w-4 h-4 shrink-0" />
+          <div className="mb-6 p-3.5 bg-status-breachedBg border border-status-breachedBorder rounded-portal text-xs sm:text-sm text-status-breachedText flex items-center gap-2 font-medium">
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{submitError}</span>
           </div>
         )}
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* 1. Issue Category Toggle Chips */}
           <div>
-            <div className="flex items-center justify-between mb-2.5">
-              <label className="text-xs font-bold text-gray-700 uppercase tracking-wider">
+            <div className="flex items-center justify-between mb-2">
+              <label className="portal-label mb-0">
                 1. Select Issue Category
               </label>
-              <span className="text-xs text-emerald-600 font-semibold flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5" />
+              <span className="text-xs text-status-pendingText bg-status-pendingBg border border-status-pendingBorder/50 px-2 py-0.5 rounded-[2px] font-bold flex items-center gap-1">
+                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>+15 Reward Points</span>
               </span>
             </div>
@@ -207,13 +207,13 @@ export const ReportIssuePage = () => {
                     key={cat.label}
                     type="button"
                     onClick={() => setCategory(cat.label)}
-                    className={`flex flex-col sm:flex-row items-center justify-center gap-2 p-3 sm:py-3.5 sm:px-3 rounded-xl border text-xs sm:text-sm font-semibold transition-all ${
+                    className={`flex flex-col sm:flex-row items-center justify-center gap-2 min-h-[44px] p-3 rounded-portal border text-xs sm:text-sm font-semibold transition-colors ${
                       isSelected
-                        ? 'bg-navy-800 text-white border-navy-800 shadow-md ring-2 ring-navy-800/20'
-                        : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50 hover:border-gray-300'
+                        ? 'bg-navy-800 text-white border-navy-800 border-b-[3px] border-b-portal-saffron'
+                        : 'bg-white text-portal-textSecondary border-portal-borderStrong hover:bg-portal-surfaceMuted hover:border-navy-800'
                     }`}
                   >
-                    <Icon className={`w-4 h-4 ${isSelected ? 'text-emerald-400' : 'text-gray-500'}`} />
+                    <Icon className={`w-4 h-4 ${isSelected ? 'text-portal-saffron' : 'text-navy-800'}`} aria-hidden="true" />
                     <span>{cat.label}</span>
                   </button>
                 );
@@ -223,7 +223,7 @@ export const ReportIssuePage = () => {
 
           {/* 2. Issue Title (optional quick summary) */}
           <div>
-            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+            <label className="portal-label">
               2. Brief Issue Summary
             </label>
             <input
@@ -231,17 +231,17 @@ export const ReportIssuePage = () => {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Deep pothole right at Market Yard Gate 3"
-              className="w-full text-xs sm:text-sm px-4 py-2.5 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-navy-800 focus:border-transparent"
+              className="portal-input text-sm"
             />
           </div>
 
           {/* 3. Issue Description Textarea */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider">
+              <label className="portal-label mb-0">
                 3. Detailed Issue Description
               </label>
-              <span className="text-[11px] text-gray-400">
+              <span className="text-xs text-portal-textMuted">
                 {description.length} / 500 characters
               </span>
             </div>
@@ -251,30 +251,30 @@ export const ReportIssuePage = () => {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Describe the exact civic bottleneck, safety risk, visible duration, and any landmarks..."
-              className="w-full text-xs sm:text-sm p-4 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-navy-800 focus:border-transparent leading-relaxed"
+              className="portal-textarea text-sm"
               required
             />
             {/* Quick description templates */}
-            <div className="flex flex-wrap gap-1.5 mt-2">
-              <span className="text-[10px] text-gray-400 uppercase font-semibold">Templates:</span>
+            <div className="flex flex-wrap items-center gap-1.5 mt-2">
+              <span className="text-xs text-portal-textMuted font-semibold">Templates:</span>
               <button
                 type="button"
                 onClick={() => setDescription("Severe pothole approx 2ft wide causing traffic hazard. Multiple vehicles skidded.")}
-                className="text-[11px] text-navy-800 hover:underline bg-navy-50 px-2 py-0.5 rounded"
+                className="text-xs text-navy-800 hover:underline bg-navy-50 border border-navy-200 px-2 py-0.5 rounded-[2px]"
               >
                 Pothole Hazard
               </button>
               <button
                 type="button"
                 onClick={() => setDescription("Municipal waste container overflowing for over 48 hours. Strong odor and health hazard.")}
-                className="text-[11px] text-navy-800 hover:underline bg-navy-50 px-2 py-0.5 rounded"
+                className="text-xs text-navy-800 hover:underline bg-navy-50 border border-navy-200 px-2 py-0.5 rounded-[2px]"
               >
                 Overflowing Garbage
               </button>
               <button
                 type="button"
                 onClick={() => setDescription("Streetlight completely dark on main pedestrian avenue. Safety risk at night.")}
-                className="text-[11px] text-navy-800 hover:underline bg-navy-50 px-2 py-0.5 rounded"
+                className="text-xs text-navy-800 hover:underline bg-navy-50 border border-navy-200 px-2 py-0.5 rounded-[2px]"
               >
                 Dark Streetlights
               </button>
@@ -285,62 +285,62 @@ export const ReportIssuePage = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider">
-                  4. Location & Landmark
+                <label className="portal-label mb-0">
+                  4. Location &amp; Landmark
                 </label>
                 <button
                   type="button"
                   onClick={handleGpsDetect}
                   disabled={detectingGps}
-                  className="text-xs text-navy-800 hover:text-emerald-600 font-semibold flex items-center gap-1 transition-colors"
+                  className="text-xs text-navy-800 hover:underline font-bold flex items-center gap-1"
                 >
-                  <Crosshair className={`w-3.5 h-3.5 ${detectingGps ? 'animate-spin' : ''}`} />
+                  <Crosshair className={`w-3.5 h-3.5 ${detectingGps ? 'animate-spin' : ''}`} aria-hidden="true" />
                   <span>{detectingGps ? 'Locating...' : 'Detect GPS'}</span>
                 </button>
               </div>
               <div className="relative">
-                <MapPin className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <MapPin className="w-4 h-4 text-portal-textMuted absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
                   type="text"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                   placeholder="Street name, landmark, or GPS"
-                  className="w-full text-xs sm:text-sm pl-10 pr-3 py-2.5 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-navy-800 focus:border-transparent"
+                  className="portal-input pl-10 text-sm"
                   required
                 />
               </div>
               {gpsSuccess && gpsCoords && (
-                <p className="text-[11px] text-emerald-600 font-medium mt-1 flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3 shrink-0" />
+                <p className="text-xs text-status-resolvedText font-semibold mt-1.5 flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>
                     GPS captured: {gpsCoords.lat.toFixed(6)}, {gpsCoords.lng.toFixed(6)}
                   </span>
                 </p>
               )}
               {gpsError && (
-                <p role="alert" className="text-[11px] text-red-600 font-medium mt-1 flex items-start gap-1">
-                  <AlertCircle className="w-3 h-3 shrink-0 mt-0.5" />
+                <p role="alert" className="portal-error flex items-start gap-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
                   <span>{gpsError}</span>
                 </p>
               )}
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+              <label className="portal-label">
                 5. Citizen Contact Number
               </label>
               <div className="relative">
-                <Phone className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Phone className="w-4 h-4 text-portal-textMuted absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
                   type="tel"
                   value={contact}
                   onChange={(e) => setContact(e.target.value)}
                   placeholder="+91 98220..."
-                  className="w-full text-xs sm:text-sm pl-10 pr-3 py-2.5 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-navy-800 focus:border-transparent"
+                  className="portal-input pl-10 text-sm"
                   required
                 />
               </div>
-              <p className="text-[11px] text-gray-400 mt-1">
+              <p className="portal-helper">
                 For field officer inspection updates via SMS
               </p>
             </div>
@@ -348,13 +348,13 @@ export const ReportIssuePage = () => {
 
           {/* Live OpenStreetMap GPS Preview */}
           {gpsCoords && (
-            <div className="rounded-xl border border-gray-200 overflow-hidden bg-gray-50">
-              <div className="px-3.5 py-2 bg-gray-50 border-b border-gray-200 flex items-center justify-between text-xs">
-                <span className="font-semibold text-gray-700 flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-emerald-600" />
+            <div className="rounded-card border border-portal-borderStrong overflow-hidden bg-portal-surfaceMuted">
+              <div className="px-3.5 py-2 bg-portal-surfaceMuted border-b border-portal-border flex items-center justify-between text-xs">
+                <span className="font-semibold text-portal-text flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-status-resolvedText" aria-hidden="true" />
                   <span>Detected Location Map Preview</span>
                 </span>
-                <span className="text-[11px] text-gray-500 font-mono">
+                <span className="text-xs text-portal-textMuted font-mono">
                   {gpsCoords.lat.toFixed(6)}, {gpsCoords.lng.toFixed(6)}
                 </span>
               </div>
@@ -384,13 +384,13 @@ export const ReportIssuePage = () => {
           {/* Ward and Urgency selectors */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+              <label className="portal-label">
                 Ward Jurisdiction
               </label>
               <select
                 value={ward}
                 onChange={(e) => setWard(e.target.value)}
-                className="w-full text-xs sm:text-sm px-3 py-2.5 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-navy-800 bg-white"
+                className="portal-select text-sm"
               >
                 <option value="Ward 12">Ward 12 — Swargate / Market Yard</option>
                 <option value="Ward 5">Ward 5 — Shivajinagar / Central</option>
@@ -401,13 +401,13 @@ export const ReportIssuePage = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+              <label className="portal-label">
                 Priority Urgency
               </label>
               <select
                 value={urgency}
                 onChange={(e) => setUrgency(e.target.value)}
-                className="w-full text-xs sm:text-sm px-3 py-2.5 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-navy-800 bg-white"
+                className="portal-select text-sm"
               >
                 <option value="Low">Low — Routine maintenance (72h SLA)</option>
                 <option value="Medium">Medium — Standard grievance (48h SLA)</option>
@@ -419,38 +419,38 @@ export const ReportIssuePage = () => {
 
           {/* 5. Upload Evidence Dashed Drop-zone */}
           <div>
-            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+            <label className="portal-label">
               6. Upload Photo / Video Evidence
             </label>
 
             {uploadedFile ? (
-              <div className="p-4 rounded-xl border border-gray-200 bg-gray-50 flex items-center justify-between">
+              <div className="p-4 rounded-card border border-portal-border bg-portal-surfaceMuted flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-lg bg-white border border-gray-200 overflow-hidden flex items-center justify-center">
+                  <div className="w-12 h-12 rounded-portal bg-white border border-portal-border overflow-hidden flex items-center justify-center">
                     <img src={uploadedFile.previewUrl} alt="Preview" className="w-full h-full object-cover" />
                   </div>
                   <div>
-                    <p className="text-xs sm:text-sm font-bold text-gray-900">{uploadedFile.name}</p>
-                    <p className="text-[11px] text-gray-500">{uploadedFile.size} • Attached</p>
+                    <p className="text-xs sm:text-sm font-bold text-portal-text">{uploadedFile.name}</p>
+                    <p className="text-xs text-portal-textMuted">{uploadedFile.size} • Attached</p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setUploadedFile(null)}
-                  className="p-1.5 text-gray-400 hover:text-red-600 rounded-lg"
+                  className="p-2 text-portal-textMuted hover:text-status-breachedText rounded-portal"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
             ) : (
-              <label className="border-2 border-dashed border-gray-300 hover:border-navy-800 rounded-2xl p-8 flex flex-col items-center justify-center cursor-pointer transition-colors bg-gray-50/50 hover:bg-navy-50/20 group">
-                <div className="w-12 h-12 rounded-full bg-white shadow-sm flex items-center justify-center text-navy-800 group-hover:scale-110 transition-transform">
-                  <UploadCloud className="w-6 h-6 text-navy-800" />
+              <label className="border-2 border-dashed border-portal-borderStrong hover:border-navy-800 rounded-card p-7 flex flex-col items-center justify-center cursor-pointer transition-colors bg-portal-surfaceMuted/60 hover:bg-navy-50/40">
+                <div className="w-11 h-11 rounded-portal bg-white border border-portal-border flex items-center justify-center text-navy-800">
+                  <UploadCloud className="w-6 h-6 text-navy-800" aria-hidden="true" />
                 </div>
-                <p className="text-xs sm:text-sm font-bold text-gray-800 mt-3">
-                  Click to upload or drag & drop photo proof
+                <p className="text-xs sm:text-sm font-bold text-portal-text mt-3">
+                  Click to upload or drag &amp; drop photo proof
                 </p>
-                <p className="text-[11px] text-gray-500 mt-1">
+                <p className="text-xs text-portal-textMuted mt-1">
                   Supports JPG, PNG, WEBP up to 5MB (EXIF metadata automatically removed).
                 </p>
                 <input
@@ -464,9 +464,9 @@ export const ReportIssuePage = () => {
           </div>
 
           {/* Citizen Charter Service Guarantee Notice */}
-          <div className="p-3.5 bg-emerald-50 rounded-xl border border-emerald-200 flex items-start gap-3">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-            <div className="text-xs text-emerald-900 leading-relaxed">
+          <div className="p-3.5 bg-navy-50 rounded-portal border border-navy-200 flex items-start gap-3">
+            <CheckCircle2 className="w-4 h-4 text-navy-800 shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="text-xs text-navy-900 leading-relaxed">
               <span className="font-bold">Civic Service Guarantee: </span>
               Your report will be automatically triaged to your ward's Junior Engineer within 2 hours. If the issue is not attended to within statutory turnaround deadlines, statutory citizen compensation will be issued.
             </div>
@@ -477,13 +477,13 @@ export const ReportIssuePage = () => {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-4 rounded-xl bg-navy-800 hover:bg-navy-900 text-white font-bold text-sm sm:text-base shadow-md transition-all flex items-center justify-center gap-2"
+              className="btn-primary w-full min-h-[48px] text-sm sm:text-base"
             >
               {isSubmitting ? (
-                <span>Generating Ticket & Dispatching...</span>
+                <span>Generating Ticket &amp; Dispatching...</span>
               ) : (
                 <>
-                  <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+                  <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
                   <span>Submit Civic Complaint</span>
                 </>
               )}

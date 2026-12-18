@@ -34,14 +34,14 @@ export const AdminLayout = () => {
   const renderSidebarBody = (onLinkClick) => (
     <div className="flex flex-col h-full bg-navy-800 text-gray-100">
       {/* Brand Header */}
-      <div className="min-h-[68px] flex items-center justify-between gap-3 px-5 py-3 border-b border-navy-700">
-        <div className="flex items-center gap-3 min-w-0">
-          <CityPinLogo className="w-10 h-10 shrink-0 border border-navy-600 rounded-portal" />
+      <div className="min-h-[56px] flex items-center justify-between gap-2.5 px-4 py-2.5 border-b border-navy-700">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <CityPinLogo className="w-8 h-8 shrink-0 border border-navy-600 rounded-[3px]" />
           <div className="min-w-0">
-            <span className="text-lg font-bold text-white tracking-tight block leading-tight">
+            <span className="text-base font-bold text-white tracking-tight block leading-tight">
               FixMyCity
             </span>
-            <span className="text-xs text-amber-300 font-semibold tracking-wide uppercase">
+            <span className="text-[11px] text-amber-300 font-semibold tracking-wide uppercase">
               Admin Command
             </span>
           </div>
@@ -50,7 +50,7 @@ export const AdminLayout = () => {
           <button
             type="button"
             onClick={onLinkClick}
-            className="lg:hidden inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-portal text-gray-200 hover:bg-navy-700 hover:text-white"
+            className="lg:hidden inline-flex items-center justify-center min-w-[40px] min-h-[40px] rounded-[3px] text-gray-200 hover:bg-navy-700 hover:text-white"
             aria-label="Close Admin Navigation Menu"
           >
             <X className="w-5 h-5" />
@@ -59,15 +59,13 @@ export const AdminLayout = () => {
       </div>
 
       {/* Live SLA System Status Indicator */}
-      <div className="mx-4 mt-4 px-3 py-2 rounded-[3px] bg-navy-900 border border-navy-700 text-xs flex items-center gap-2">
-        <span className="relative flex h-2.5 w-2.5 shrink-0">
-          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500"></span>
-        </span>
-        <span className="text-gray-100 font-medium">Real-time SLA Active</span>
+      <div className="mx-3 mt-3 px-2.5 py-1.5 rounded-[2px] bg-navy-900 border border-navy-700 text-[11px] flex items-center gap-2">
+        <span className="inline-flex rounded-full h-2 w-2 bg-green-500 shrink-0"></span>
+        <span className="text-gray-100 font-medium">SLA Monitoring Active</span>
       </div>
 
       {/* Nav Items */}
-      <nav aria-label="Admin navigation" className="flex-1 px-4 py-5 space-y-1 overflow-y-auto">
+      <nav aria-label="Admin navigation" className="flex-1 px-3 py-3 space-y-0.5 overflow-y-auto">
         {navItems.map((item) => {
           const Icon = item.icon;
           return (
@@ -77,7 +75,7 @@ export const AdminLayout = () => {
               end={item.exact}
               onClick={onLinkClick}
               className={({ isActive }) =>
-                `flex items-center gap-3 min-h-[44px] px-3.5 py-2 rounded-[3px] text-sm font-medium border-l-[3px] transition-colors ${
+                `flex items-center gap-2.5 min-h-[40px] px-3 py-1.5 rounded-[2px] text-xs sm:text-sm font-medium border-l-[3px] transition-colors ${
                   isActive
                     ? 'border-portal-saffron bg-white text-navy-800 font-bold'
                     : 'border-transparent text-gray-100 hover:text-white hover:bg-navy-700'
@@ -90,7 +88,7 @@ export const AdminLayout = () => {
                     className={`w-4 h-4 shrink-0 ${isActive ? 'text-navy-800' : 'text-amber-300'}`}
                     aria-hidden="true"
                   />
-                  <span>{item.name}</span>
+                  <span className="truncate">{item.name}</span>
                 </>
               )}
             </NavLink>
@@ -99,16 +97,16 @@ export const AdminLayout = () => {
       </nav>
 
       {/* Admin Profile & Logout at Bottom */}
-      <div className="p-4 border-t border-navy-700 bg-navy-900">
-        <div className="flex items-center gap-3 mb-3">
-          <div className="w-10 h-10 rounded-full bg-navy-700 border border-navy-600 text-white flex items-center justify-center font-bold text-sm shrink-0">
+      <div className="p-3 border-t border-navy-700 bg-navy-900">
+        <div className="flex items-center gap-2.5 mb-2.5">
+          <div className="w-8 h-8 rounded-[3px] bg-navy-700 border border-navy-600 text-white flex items-center justify-center font-bold text-xs shrink-0">
             {currentUser?.initials || 'AD'}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-white truncate">
+            <p className="text-xs font-bold text-white truncate">
               {currentUser?.name || 'Administrator'}
             </p>
-            <p className="text-xs text-gray-300 truncate">
+            <p className="text-[11px] text-gray-300 truncate">
               Central Administrator
             </p>
           </div>
@@ -117,9 +115,9 @@ export const AdminLayout = () => {
         <button
           type="button"
           onClick={handleLogout}
-          className="btn-danger w-full min-h-[44px]"
+          className="btn-danger w-full min-h-[38px] text-xs py-1.5"
         >
-          <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span>Sign Out</span>
         </button>
       </div>
@@ -132,8 +130,8 @@ export const AdminLayout = () => {
       <TopBar />
 
       <div className="flex flex-1 min-h-0">
-        {/* Desktop Dark Navy Left Sidebar */}
-        <aside className="hidden lg:block w-64 shrink-0 border-r border-navy-900">
+        {/* Desktop Dark Navy Left Sidebar (Compact) */}
+        <aside className="hidden lg:block w-56 shrink-0 border-r border-navy-900">
           <div className="sticky top-0 h-screen">
             {renderSidebarBody(undefined)}
           </div>

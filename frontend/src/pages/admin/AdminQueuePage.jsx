@@ -143,14 +143,14 @@ export const AdminQueuePage = () => {
         )}
 
         {/* Quick Status Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto text-xs font-semibold pt-1 border-t border-gray-100">
+        <div className="flex items-center gap-1.5 overflow-x-auto text-xs font-semibold pt-2 border-t border-portal-border">
           <button
             type="button"
             onClick={() => setStatusFilter('all')}
-            className={`px-3.5 py-1.5 rounded-lg transition-colors ${
+            className={`px-3 py-1.5 rounded-[2px] border transition-colors whitespace-nowrap ${
               statusFilter === 'all'
-                ? 'bg-navy-800 text-white shadow-2xs font-bold'
-                : 'text-gray-600 hover:bg-gray-100'
+                ? 'bg-navy-800 text-white border-navy-800 font-bold'
+                : 'bg-white text-portal-textSecondary border-portal-border hover:border-navy-800'
             }`}
           >
             All Tickets ({complaints.length})
@@ -158,10 +158,10 @@ export const AdminQueuePage = () => {
           <button
             type="button"
             onClick={() => setStatusFilter('Pending')}
-            className={`px-3.5 py-1.5 rounded-lg transition-colors ${
+            className={`px-3 py-1.5 rounded-[2px] border transition-colors whitespace-nowrap ${
               statusFilter === 'Pending'
-                ? 'bg-amber-500 text-white shadow-2xs font-bold'
-                : 'text-gray-600 hover:bg-gray-100'
+                ? 'bg-status-pendingBg text-status-pendingText border-status-pendingBorder font-bold'
+                : 'bg-white text-portal-textSecondary border-portal-border hover:border-navy-800'
             }`}
           >
             Pending ({complaints.filter(c => c.status === 'Pending').length})
@@ -169,10 +169,10 @@ export const AdminQueuePage = () => {
           <button
             type="button"
             onClick={() => setStatusFilter('In Progress')}
-            className={`px-3.5 py-1.5 rounded-lg transition-colors ${
+            className={`px-3 py-1.5 rounded-[2px] border transition-colors whitespace-nowrap ${
               statusFilter === 'In Progress'
-                ? 'bg-blue-600 text-white shadow-2xs font-bold'
-                : 'text-gray-600 hover:bg-gray-100'
+                ? 'bg-status-progressBg text-status-progressText border-status-progressBorder font-bold'
+                : 'bg-white text-portal-textSecondary border-portal-border hover:border-navy-800'
             }`}
           >
             In Progress ({complaints.filter(c => c.status === 'In Progress').length})
@@ -180,22 +180,22 @@ export const AdminQueuePage = () => {
           <button
             type="button"
             onClick={() => setStatusFilter('breached')}
-            className={`px-3.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-[2px] border transition-colors flex items-center gap-1.5 whitespace-nowrap ${
               statusFilter === 'breached'
-                ? 'bg-red-700 text-white shadow-2xs font-bold'
-                : 'text-red-700 hover:bg-red-50'
+                ? 'bg-status-breachedBg text-status-breachedText border-status-breachedBorder font-bold'
+                : 'bg-white text-status-breachedText border-portal-border hover:border-status-breachedBorder'
             }`}
           >
-            <AlertTriangle className="w-3.5 h-3.5" />
+            <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
             <span>SLA At Risk ({complaints.filter(c => c.isBreached).length})</span>
           </button>
           <button
             type="button"
             onClick={() => setStatusFilter('Resolved')}
-            className={`px-3.5 py-1.5 rounded-lg transition-colors ${
+            className={`px-3 py-1.5 rounded-[2px] border transition-colors whitespace-nowrap ${
               statusFilter === 'Resolved'
-                ? 'bg-emerald-600 text-white shadow-2xs font-bold'
-                : 'text-gray-600 hover:bg-gray-100'
+                ? 'bg-status-resolvedBg text-status-resolvedText border-status-resolvedBorder font-bold'
+                : 'bg-white text-portal-textSecondary border-portal-border hover:border-navy-800'
             }`}
           >
             Resolved ({complaints.filter(c => c.status === 'Resolved').length})
@@ -204,121 +204,122 @@ export const AdminQueuePage = () => {
       </div>
 
       {/* Complaints Table Card */}
-      <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
-        <div className="p-5 border-b border-gray-100 flex items-center justify-between">
-          <span className="text-sm font-bold text-gray-900">
+      <div className="portal-card overflow-hidden">
+        <div className="px-4 py-3 border-b border-portal-border bg-portal-surfaceMuted flex items-center justify-between gap-2">
+          <span className="text-xs font-bold text-navy-800 uppercase tracking-wider">
             Showing {filteredQueue.length} tickets matching filters
           </span>
-          <span className="text-xs text-gray-500">
-            Real-time Administrative Redressal Actions
+          <span className="text-xs text-portal-textMuted hidden sm:inline">
+            Administrative Redressal Queue
           </span>
         </div>
 
-        <div className="divide-y divide-gray-100">
-          {filteredQueue.length === 0 ? (
-            <div className="text-center py-12 text-gray-500 text-sm">
-              No complaint tickets match your search or filter parameters.
-            </div>
-          ) : (
-            filteredQueue.map((c) => (
-              <div
-                key={c.id}
-                className="p-5 hover:bg-gray-50/60 transition-colors flex flex-col xl:flex-row xl:items-center justify-between gap-4"
-              >
-                {/* Left Complaint Summary */}
-                <div className="min-w-0 max-w-2xl">
-                  <div className="flex items-center gap-2 flex-wrap mb-1">
-                    <span className="text-xs font-bold text-navy-800 bg-navy-50 px-2 py-0.5 rounded">
-                      #{c.id}
-                    </span>
-                    <span className="text-xs font-semibold text-gray-600">{c.category}</span>
-                    <span className="text-xs text-gray-400">•</span>
-                    <span className="text-xs font-medium text-gray-600">{c.ward}</span>
-                    {c.isBreached && (
-                      <span className="text-xs font-bold text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full">
-                        SLA Breached
-                      </span>
-                    )}
-                    {c.compensationCredited && (
-                      <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                        Compensated {c.compensationCredited.amount}
-                      </span>
-                    )}
-                  </div>
+        {filteredQueue.length === 0 ? (
+          <div className="text-center py-10 text-portal-textMuted text-sm">
+            No complaint tickets match your search or filter parameters.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs sm:text-sm border-collapse">
+              <thead className="bg-portal-surfaceMuted/70 text-xs font-bold text-navy-800 uppercase tracking-wider border-b border-portal-border">
+                <tr>
+                  <th className="py-2.5 px-3.5">Ticket &amp; Issue</th>
+                  <th className="py-2.5 px-3.5">Ward &amp; Officer</th>
+                  <th className="py-2.5 px-3.5">Status</th>
+                  <th className="py-2.5 px-3.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-portal-border">
+                {filteredQueue.map((c) => (
+                  <tr key={c.id} className="hover:bg-portal-surfaceMuted/40 transition-colors">
+                    <td className="py-3 px-3.5 align-top">
+                      <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                        <span className="text-xs font-bold text-navy-800 bg-navy-50 border border-navy-200 px-1.5 py-0.5 rounded-[2px]">
+                          #{c.id}
+                        </span>
+                        <span className="text-xs font-semibold text-portal-textMuted">{c.category}</span>
+                        {c.isBreached && (
+                          <span className="status-breached">Breached</span>
+                        )}
+                        {c.compensationCredited && (
+                          <span className="status-resolved">
+                            Compensated {c.compensationCredited.amount}
+                          </span>
+                        )}
+                      </div>
+                      <p className="font-semibold text-portal-text leading-snug">{c.title}</p>
+                      <p className="text-xs text-portal-textMuted mt-0.5">
+                        Citizen: <strong className="text-portal-textSecondary">{c.citizenName}</strong> • {c.reportedAt}
+                      </p>
+                    </td>
 
-                  <h3 className="text-base font-bold text-gray-900 leading-snug">
-                    {c.title}
-                  </h3>
+                    <td className="py-3 px-3.5 align-top whitespace-nowrap">
+                      <p className="font-semibold text-portal-text text-xs">{c.ward}</p>
+                      <p className="text-xs text-portal-textMuted mt-0.5">
+                        {c.assignedOfficer ? c.assignedOfficer.name : 'Unassigned'}
+                      </p>
+                      <p className="text-[11px] text-status-pendingText font-mono mt-0.5">
+                        SLA: {c.slaDeadline || '48h'}
+                      </p>
+                    </td>
 
-                  <div className="flex items-center gap-3 text-xs text-gray-500 mt-1 flex-wrap">
-                    <span>Citizen: <strong className="text-gray-700">{c.citizenName}</strong></span>
-                    <span>•</span>
-                    <span>Reported {c.reportedAt}</span>
-                    <span>•</span>
-                    <span>
-                      Officer: <strong className="text-navy-900">{c.assignedOfficer ? c.assignedOfficer.name : "Unassigned"}</strong>
-                    </span>
-                    <span>•</span>
-                    <span className="text-amber-700 font-medium font-mono">Target: {c.slaDeadline || "48h"}</span>
-                  </div>
-                </div>
+                    <td className="py-3 px-3.5 align-top whitespace-nowrap">
+                      <StatusPill status={c.status} />
+                    </td>
 
-                {/* Right Action Buttons */}
-                <div className="flex items-center gap-2 shrink-0 flex-wrap pt-3 xl:pt-0 border-t xl:border-t-0 border-gray-100">
-                  <StatusPill status={c.status} />
+                    <td className="py-3 px-3.5 align-top text-right">
+                      <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenAssign(c)}
+                          className="px-2.5 py-1.5 bg-navy-50 hover:bg-navy-100 text-navy-800 border border-navy-200 rounded-[2px] text-xs font-bold transition-colors inline-flex items-center gap-1"
+                          title="Assign or reassign field officer"
+                        >
+                          <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Assign</span>
+                        </button>
 
-                  {/* Assign Officer button */}
-                  <button
-                    type="button"
-                    onClick={() => handleOpenAssign(c)}
-                    className="px-3 py-1.5 bg-navy-50 hover:bg-navy-100 text-navy-900 border border-navy-200 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5"
-                    title="Assign or reassign field officer"
-                  >
-                    <UserCheck className="w-3.5 h-3.5 text-navy-800" />
-                    <span>Assign</span>
-                  </button>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenStatus(c)}
+                          className="px-2.5 py-1.5 bg-white hover:bg-portal-surfaceMuted text-portal-textSecondary border border-portal-borderStrong rounded-[2px] text-xs font-bold transition-colors inline-flex items-center gap-1"
+                          title="Update milestone status"
+                        >
+                          <CheckSquare className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Status</span>
+                        </button>
 
-                  {/* Update Status button */}
-                  <button
-                    type="button"
-                    onClick={() => handleOpenStatus(c)}
-                    className="px-3 py-1.5 bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5"
-                    title="Update milestone status"
-                  >
-                    <CheckSquare className="w-3.5 h-3.5 text-gray-500" />
-                    <span>Status</span>
-                  </button>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenReply(c)}
+                          className="px-2.5 py-1.5 bg-status-progressBg hover:opacity-90 text-status-progressText border border-status-progressBorder/50 rounded-[2px] text-xs font-bold transition-colors inline-flex items-center gap-1"
+                          title="Send official administrative update"
+                        >
+                          <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Reply</span>
+                        </button>
 
-                  {/* Official Reply button */}
-                  <button
-                    type="button"
-                    onClick={() => handleOpenReply(c)}
-                    className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5"
-                    title="Send official administrative update"
-                  >
-                    <MessageSquare className="w-3.5 h-3.5 text-emerald-700" />
-                    <span>Reply</span>
-                  </button>
-
-                  {/* Trigger Compensation button */}
-                  <button
-                    type="button"
-                    onClick={() => handleOpenCompensation(c)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 border ${
-                      c.compensationCredited
-                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                        : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
-                    }`}
-                    title="Award statutory delay compensation"
-                  >
-                    <Award className="w-3.5 h-3.5" />
-                    <span>{c.compensationCredited ? 'Compensated' : 'Compensate'}</span>
-                  </button>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenCompensation(c)}
+                          className={`px-2.5 py-1.5 rounded-[2px] text-xs font-bold transition-colors inline-flex items-center gap-1 border ${
+                            c.compensationCredited
+                              ? 'bg-status-resolvedBg text-status-resolvedText border-status-resolvedBorder/50'
+                              : 'bg-status-pendingBg hover:opacity-90 text-status-pendingText border-status-pendingBorder/60'
+                          }`}
+                          title="Award statutory delay compensation"
+                        >
+                          <Award className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>{c.compensationCredited ? 'Compensated' : 'Compensate'}</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Admin Modals */}

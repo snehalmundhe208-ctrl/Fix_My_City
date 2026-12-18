@@ -144,63 +144,63 @@ export const ProfileSettingsPage = () => {
 
           <form onSubmit={handleUpdateProfile} className="space-y-4">
             <div>
-              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+              <label className="portal-label">
                 Full Name
               </label>
               <div className="relative">
-                <User className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <User className="w-4 h-4 text-portal-textMuted absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full text-sm pl-10 pr-3 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-navy-800"
+                  className="portal-input pl-10 text-sm"
                   required
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+              <label className="portal-label">
                 Email Address (Registered)
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Mail className="w-4 h-4 text-portal-textMuted absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
                   type="email"
                   value={currentUser?.email || ''}
                   disabled
-                  className="w-full text-sm pl-10 pr-3 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-gray-500 cursor-not-allowed"
+                  className="portal-input pl-10 text-sm bg-portal-surfaceMuted text-portal-textMuted cursor-not-allowed"
                 />
               </div>
-              <p className="text-[11px] text-gray-400 mt-1">Email is locked to your citizen verification credentials.</p>
+              <p className="portal-helper">Email is locked to your citizen verification credentials.</p>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+              <label className="portal-label">
                 Phone Number
               </label>
               <div className="relative">
-                <Phone className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Phone className="w-4 h-4 text-portal-textMuted absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  className="w-full text-sm pl-10 pr-3 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-navy-800"
+                  className="portal-input pl-10 text-sm"
                   required
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+              <label className="portal-label">
                 Residential Ward
               </label>
               <div className="relative">
-                <MapPin className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <MapPin className="w-4 h-4 text-portal-textMuted absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <select
                   value={ward}
                   onChange={(e) => setWard(e.target.value)}
-                  className="w-full text-sm pl-10 pr-3 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-navy-800 bg-white"
+                  className="portal-select pl-10 text-sm"
                 >
                   {Array.from({ length: 14 }, (_, i) => `Ward ${i + 1}`).map(w => (
                     <option key={w} value={w}>{w}</option>
@@ -213,9 +213,9 @@ export const ProfileSettingsPage = () => {
               <button
                 type="submit"
                 disabled={profileSaving}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-navy-800 hover:bg-navy-900 text-white disabled:opacity-50 transition-all shadow-xs"
+                className="btn-primary min-h-[44px]"
               >
-                <Save className="w-4 h-4 text-emerald-400" />
+                <Save className="w-4 h-4" aria-hidden="true" />
                 <span>{profileSaving ? 'Saving...' : 'Save Profile Changes'}</span>
               </button>
             </div>
@@ -223,78 +223,78 @@ export const ProfileSettingsPage = () => {
         </div>
 
         {/* Card 2: Security & Change Password */}
-        <div className="bg-white rounded-2xl border border-gray-200 shadow-xs p-6 sm:p-7 space-y-6">
-          <div className="pb-4 border-b border-gray-100 flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-navy-50 text-navy-800 flex items-center justify-center font-bold">
-              <KeyRound className="w-5 h-5 text-amber-600" />
+        <div className="portal-card p-6 space-y-5">
+          <div className="pb-4 border-b border-portal-border flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-portal bg-navy-50 border border-navy-200 text-navy-800 flex items-center justify-center font-bold">
+              <KeyRound className="w-5 h-5 text-portal-saffron" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-gray-900">Security & Password</h2>
-              <p className="text-xs text-gray-500">Update your password to keep your account secure</p>
+              <h2 className="text-base font-bold text-navy-800">Security &amp; Password</h2>
+              <p className="text-xs text-portal-textMuted">Update your password to keep your account secure</p>
             </div>
           </div>
 
           {pwSuccess && (
-            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-center gap-2">
-              <CheckCircle className="w-4 h-4 shrink-0" />
+            <div className="p-3 bg-status-resolvedBg border border-status-resolvedBorder/60 rounded-portal text-xs text-status-resolvedText flex items-center gap-2">
+              <CheckCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{pwSuccess}</span>
             </div>
           )}
 
           {pwError && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
+            <div className="p-3 bg-status-breachedBg border border-status-breachedBorder/60 rounded-portal text-xs text-status-breachedText flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{pwError}</span>
             </div>
           )}
 
           <form onSubmit={handleChangePassword} className="space-y-4">
             <div>
-              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+              <label className="portal-label">
                 Current Password
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Lock className="w-4 h-4 text-portal-textMuted absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
                   type="password"
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   placeholder="Enter current password"
-                  className="w-full text-sm pl-10 pr-3 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-navy-800"
+                  className="portal-input pl-10 text-sm"
                   required
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+              <label className="portal-label">
                 New Password
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Lock className="w-4 h-4 text-portal-textMuted absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
                   type="password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Minimum 6 characters"
-                  className="w-full text-sm pl-10 pr-3 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-navy-800"
+                  className="portal-input pl-10 text-sm"
                   required
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+              <label className="portal-label">
                 Confirm New Password
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Lock className="w-4 h-4 text-portal-textMuted absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
                   type="password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Repeat new password"
-                  className="w-full text-sm pl-10 pr-3 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-navy-800"
+                  className="portal-input pl-10 text-sm"
                   required
                 />
               </div>
@@ -304,9 +304,9 @@ export const ProfileSettingsPage = () => {
               <button
                 type="submit"
                 disabled={pwSaving || !currentPassword || !newPassword}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-navy-800 hover:bg-navy-900 text-white disabled:opacity-50 transition-all shadow-xs"
+                className="btn-primary min-h-[44px]"
               >
-                <Lock className="w-4 h-4 text-emerald-400" />
+                <Lock className="w-4 h-4" aria-hidden="true" />
                 <span>{pwSaving ? 'Updating...' : 'Update Password'}</span>
               </button>
             </div>

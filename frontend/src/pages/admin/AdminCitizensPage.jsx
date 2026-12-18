@@ -39,43 +39,43 @@ export const AdminCitizensPage = () => {
         }
       />
 
-      <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
-        <table className="w-full text-left text-sm text-gray-600">
-          <thead className="bg-gray-50 text-xs text-gray-700 uppercase tracking-wider font-semibold border-b border-gray-100">
+      <div className="portal-card overflow-x-auto">
+        <table className="w-full text-left text-sm text-portal-textSecondary border-collapse">
+          <thead className="bg-portal-surfaceMuted text-xs text-navy-800 uppercase tracking-wider font-bold border-b border-portal-border">
             <tr>
-              <th className="py-3.5 px-5">Citizen</th>
-              <th className="py-3.5 px-5">Ward</th>
-              <th className="py-3.5 px-5">Contact</th>
-              <th className="py-3.5 px-5">Tickets Logged</th>
-              <th className="py-3.5 px-5">Reward Points</th>
-              <th className="py-3.5 px-5 text-right">Verification</th>
+              <th className="py-3 px-4">Citizen</th>
+              <th className="py-3 px-4">Ward</th>
+              <th className="py-3 px-4">Contact</th>
+              <th className="py-3 px-4">Tickets Logged</th>
+              <th className="py-3 px-4">Reward Points</th>
+              <th className="py-3 px-4 text-right">Verification</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100 font-medium">
+          <tbody className="divide-y divide-portal-border font-medium">
             {citizens.map((cit) => (
-              <tr key={cit.email} className="hover:bg-gray-50/60 transition-colors">
-                <td className="py-4 px-5">
+              <tr key={cit.email} className="hover:bg-portal-surfaceMuted/40 transition-colors">
+                <td className="py-3 px-4">
                   <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-full bg-navy-800 text-white flex items-center justify-center font-bold text-xs shadow-2xs">
+                    <div className="w-8 h-8 rounded-[2px] bg-navy-800 text-white flex items-center justify-center font-bold text-xs shrink-0">
                       {cit.name.split(' ').map(n => n[0]).join('').slice(0, 2)}
                     </div>
                     <div>
-                      <p className="font-bold text-gray-900">{cit.name}</p>
-                      <p className="text-xs text-gray-500">{cit.email}</p>
+                      <p className="font-bold text-portal-text">{cit.name}</p>
+                      <p className="text-xs text-portal-textMuted">{cit.email}</p>
                     </div>
                   </div>
                 </td>
-                <td className="py-4 px-5">{cit.ward}</td>
-                <td className="py-4 px-5 font-mono text-xs">{cit.phone}</td>
-                <td className="py-4 px-5 font-bold text-navy-900">{cit.tickets} Tickets</td>
-                <td className="py-4 px-5">
-                  <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                <td className="py-3 px-4">{cit.ward}</td>
+                <td className="py-3 px-4 font-mono text-xs">{cit.phone}</td>
+                <td className="py-3 px-4 font-bold text-navy-800">{cit.tickets} Tickets</td>
+                <td className="py-3 px-4">
+                  <span className="status-pending">
                     {cit.tickets * 15} pts earned
                   </span>
                 </td>
-                <td className="py-4 px-5 text-right">
-                  <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
-                    <CheckCircle className="w-3.5 h-3.5" />
+                <td className="py-3 px-4 text-right">
+                  <span className="status-resolved">
+                    <CheckCircle className="w-3.5 h-3.5" aria-hidden="true" />
                     Verified
                   </span>
                 </td>

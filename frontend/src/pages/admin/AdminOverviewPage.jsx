@@ -94,31 +94,32 @@ export const AdminOverviewPage = () => {
             label="Total Grievances"
             value={(stats?.total ?? 0).toLocaleString()}
             subtext="Central citywide registry"
-            iconBg="bg-blue-50 text-navy-800"
+            iconBg="bg-navy-50 text-navy-800 border border-navy-200"
+            valueColor="text-navy-800"
           />
           <StatCard
             icon={CheckCircle2}
             label="Resolved on Time"
             value={(stats?.resolved ?? 0).toLocaleString()}
-            subtext="Verified with audit photo"
-            iconBg="bg-emerald-50 text-emerald-700"
-            valueColor="text-emerald-700"
+            subtext="Verified resolution"
+            iconBg="bg-status-resolvedBg text-status-resolvedText border border-status-resolvedBorder/60"
+            valueColor="text-status-resolvedText"
           />
           <StatCard
             icon={Clock}
             label="Active / In Progress"
             value={(stats?.inProgress ?? 0).toLocaleString()}
             subtext="Field teams deployed"
-            iconBg="bg-amber-50 text-amber-700"
-            valueColor="text-amber-600"
+            iconBg="bg-status-progressBg text-status-progressText border border-status-progressBorder/60"
+            valueColor="text-status-progressText"
           />
           <StatCard
             icon={AlertTriangle}
             label="SLA Breached"
             value={(stats?.slaBreached ?? 0).toLocaleString()}
             subtext="Eligible for statutory compensation"
-            iconBg="bg-red-50 text-red-700"
-            valueColor="text-red-600"
+            iconBg="bg-status-breachedBg text-status-breachedText border border-status-breachedBorder/60"
+            valueColor="text-status-breachedText"
           />
         </div>
       )}
@@ -149,23 +150,19 @@ export const AdminOverviewPage = () => {
               </p>
             ) : Object.entries(categoryCounts).map(([cat, count]) => {
               const pct = Math.round((count / totalCatSum) * 100);
-              const colorClass =
-                cat === 'Garbage' ? 'bg-emerald-500' :
-                cat === 'Roads' ? 'bg-amber-500' :
-                cat === 'Drainage' ? 'bg-blue-600' :
-                cat === 'Streetlights' ? 'bg-purple-500' : 'bg-cyan-500';
+              const colorClass = 'bg-navy-800';
 
               return (
-                <div key={cat} className="space-y-1.5">
+                <div key={cat} className="space-y-1">
                   <div className="flex items-center justify-between text-xs sm:text-sm">
-                    <span className="font-semibold text-gray-700">{cat}</span>
-                    <span className="font-bold text-gray-900">
-                      {count} <span className="text-gray-400 font-normal">({pct}%)</span>
+                    <span className="font-semibold text-portal-textSecondary">{cat}</span>
+                    <span className="font-bold text-portal-text">
+                      {count} <span className="text-portal-textMuted font-normal">({pct}%)</span>
                     </span>
                   </div>
-                  <div className="w-full bg-gray-100 h-2.5 rounded-full overflow-hidden">
+                  <div className="w-full bg-portal-surfaceMuted h-2 rounded-[2px] overflow-hidden border border-portal-border">
                     <div
-                      className={`h-2.5 rounded-full transition-all duration-500 ${colorClass}`}
+                      className={`h-2 ${colorClass}`}
                       style={{ width: `${Math.max(pct, count > 0 ? 8 : 0)}%` }}
                     />
                   </div>
@@ -174,34 +171,34 @@ export const AdminOverviewPage = () => {
             })}
           </div>
 
-          <div className="pt-3 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
+          <div className="pt-3 border-t border-portal-border flex items-center justify-between text-xs text-portal-textMuted">
             <span>SLA Guarantee: 12h to 48h</span>
-            <span className="text-emerald-700 font-medium font-mono">100% Redressal Mandate</span>
+            <span className="text-navy-800 font-semibold font-mono">100% Redressal Mandate</span>
           </div>
         </div>
 
         {/* Right: SLA-Breached & Escalated List (7 cols) */}
-        <div className="lg:col-span-7 bg-white rounded-2xl border border-gray-200 shadow-xs p-6 space-y-5">
-          <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+        <div className="lg:col-span-7 portal-card p-6 space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-portal-border">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-red-50 text-red-600 flex items-center justify-center font-bold">
-                <AlertTriangle className="w-4 h-4" />
+              <div className="w-8 h-8 rounded-portal bg-status-breachedBg border border-status-breachedBorder/50 text-status-breachedText flex items-center justify-center font-bold">
+                <AlertTriangle className="w-4 h-4" aria-hidden="true" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-gray-900">
-                  SLA Breached & High Urgency Tickets
+                <h3 className="text-base font-bold text-navy-800">
+                  SLA Breached &amp; High Urgency Tickets
                 </h3>
-                <p className="text-xs text-gray-500">Tickets requiring statutory compensation or instant officer dispatch</p>
+                <p className="text-xs text-portal-textMuted">Tickets requiring statutory compensation or instant officer dispatch</p>
               </div>
             </div>
-            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-red-100 text-red-700">
+            <span className="status-breached">
               {breachedTickets.length} Priority
             </span>
           </div>
 
-          <div className="space-y-3 max-h-[340px] overflow-y-auto pr-1 divide-y divide-gray-100">
+          <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1 divide-y divide-portal-border">
             {breachedTickets.length === 0 ? (
-              <div className="text-center py-8 text-gray-400 text-sm">
+              <div className="text-center py-8 text-portal-textMuted text-sm">
                 No tickets currently breached. All SLA deadlines are healthy.
               </div>
             ) : (
@@ -209,23 +206,23 @@ export const AdminOverviewPage = () => {
                 <div key={c.id} className="pt-3 first:pt-0 pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-bold text-navy-800 bg-navy-50 px-2 py-0.5 rounded">
+                      <span className="text-xs font-bold text-navy-800 bg-navy-50 border border-navy-200 px-1.5 py-0.5 rounded-[2px]">
                         #{c.id}
                       </span>
-                      <span className="text-xs font-semibold text-gray-600">{c.category}</span>
-                      <span className="text-xs text-gray-400">•</span>
-                      <span className="text-xs font-medium text-gray-600">{c.ward}</span>
-                      <span className="text-xs font-bold text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full">
-                        {c.isBreached ? 'SLA Breached' : 'High Urgency'}
+                      <span className="text-xs font-semibold text-portal-textSecondary">{c.category}</span>
+                      <span className="text-xs text-portal-textMuted">•</span>
+                      <span className="text-xs font-medium text-portal-textMuted">{c.ward}</span>
+                      <span className="status-breached">
+                        {c.isBreached ? 'Breached' : 'High Urgency'}
                       </span>
                     </div>
 
-                    <h4 className="text-sm font-bold text-gray-900 mt-1 line-clamp-1">
+                    <h4 className="text-sm font-bold text-portal-text mt-1 line-clamp-1">
                       {c.title}
                     </h4>
 
-                    <p className="text-xs text-gray-500 mt-0.5">
-                      Target: <strong className="text-red-700">{c.slaDeadline || '24h statutory'}</strong> • Officer: {c.assignedOfficer ? c.assignedOfficer.name : 'Unassigned'}
+                    <p className="text-xs text-portal-textMuted mt-0.5">
+                      Target: <strong className="text-status-breachedText">{c.slaDeadline || '24h statutory'}</strong> • Officer: {c.assignedOfficer ? c.assignedOfficer.name : 'Unassigned'}
                     </p>
                   </div>
 
@@ -233,17 +230,17 @@ export const AdminOverviewPage = () => {
                     <button
                       type="button"
                       onClick={() => handleOpenAssign(c)}
-                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-navy-50 text-navy-900 hover:bg-navy-100 border border-navy-200 transition-colors"
+                      className="px-2.5 py-1.5 rounded-[2px] text-xs font-bold bg-navy-50 text-navy-800 hover:bg-navy-100 border border-navy-200 transition-colors"
                     >
                       Assign
                     </button>
                     <button
                       type="button"
                       onClick={() => handleOpenCompensation(c)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                      className={`px-2.5 py-1.5 rounded-[2px] text-xs font-bold border transition-colors ${
                         c.compensationCredited
-                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                          : 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200'
+                          ? 'bg-status-resolvedBg text-status-resolvedText border-status-resolvedBorder/50'
+                          : 'bg-status-pendingBg text-status-pendingText hover:opacity-90 border-status-pendingBorder/60'
                       }`}
                     >
                       {c.compensationCredited ? 'Compensated' : 'Compensate'}
@@ -258,60 +255,60 @@ export const AdminOverviewPage = () => {
       </div>
 
       {/* 4. Officer Workload Table */}
-      <div className="bg-white rounded-2xl border border-gray-200 shadow-xs p-6 space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+      <div className="portal-card p-6 space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-portal-border">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-navy-50 text-navy-800 flex items-center justify-center font-bold">
-              <Users className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-portal bg-navy-50 border border-navy-200 text-navy-800 flex items-center justify-center font-bold">
+              <Users className="w-4 h-4" aria-hidden="true" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-gray-900">
-                Ward Field Engineers Workload & Capacity
+              <h3 className="text-base font-bold text-navy-800">
+                Ward Field Engineers Workload &amp; Capacity
               </h3>
-              <p className="text-xs text-gray-500">Live operational dispatch and assigned active caseloads</p>
+              <p className="text-xs text-portal-textMuted">Live operational dispatch and assigned active caseloads</p>
             </div>
           </div>
-          <span className="text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 rounded-full font-bold">
+          <span className="text-xs bg-navy-50 text-navy-800 border border-navy-200 px-2.5 py-1 rounded-[2px] font-bold">
             {(stats.officerWorkload || officers).length} Assigned Engineers
           </span>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-gray-600">
-            <thead className="bg-gray-50 text-xs text-gray-700 uppercase tracking-wider font-semibold">
+          <table className="w-full text-left text-sm text-portal-textSecondary border-collapse">
+            <thead className="bg-portal-surfaceMuted text-xs text-navy-800 uppercase tracking-wider font-bold border-b border-portal-border">
               <tr>
-                <th className="py-3 px-4 rounded-l-lg">Engineer Name</th>
-                <th className="py-3 px-4">Department</th>
-                <th className="py-3 px-4">Jurisdiction Ward</th>
-                <th className="py-3 px-4">Contact Phone</th>
-                <th className="py-3 px-4">Active Cases</th>
-                <th className="py-3 px-4 rounded-r-lg text-right">Workload Status</th>
+                <th className="py-2.5 px-3.5">Engineer Name</th>
+                <th className="py-2.5 px-3.5">Department</th>
+                <th className="py-2.5 px-3.5">Jurisdiction Ward</th>
+                <th className="py-2.5 px-3.5">Contact Phone</th>
+                <th className="py-2.5 px-3.5">Active Cases</th>
+                <th className="py-2.5 px-3.5 text-right">Workload Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 font-medium">
+            <tbody className="divide-y divide-portal-border font-medium">
               {(stats.officerWorkload || officers).map((off) => {
                 const cases = off.activeCases || 0;
                 const statusBadge =
                   cases >= 4
-                    ? { text: 'High Workload', bg: 'bg-amber-50 text-amber-800 border-amber-200' }
+                    ? { text: 'High Workload', cls: 'status-pending' }
                     : cases > 0
-                    ? { text: 'Active Dispatch', bg: 'bg-blue-50 text-blue-800 border-blue-200' }
-                    : { text: 'Available', bg: 'bg-emerald-50 text-emerald-800 border-emerald-200' };
+                    ? { text: 'Active Dispatch', cls: 'status-in-progress' }
+                    : { text: 'Available', cls: 'status-resolved' };
 
                 return (
-                  <tr key={off.id} className="hover:bg-gray-50/70 transition-colors">
-                    <td className="py-3.5 px-4 font-bold text-gray-900 flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-full bg-navy-800 text-white flex items-center justify-center text-xs font-bold">
+                  <tr key={off.id} className="hover:bg-portal-surfaceMuted/40 transition-colors">
+                    <td className="py-3 px-3.5 font-bold text-portal-text flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-[2px] bg-navy-800 text-white flex items-center justify-center text-xs font-bold shrink-0">
                         {off.name.split(' ').map(n => n[0]).join('').slice(0, 2)}
                       </div>
                       <span>{off.name}</span>
                     </td>
-                    <td className="py-3.5 px-4">{off.department}</td>
-                    <td className="py-3.5 px-4">{off.ward}</td>
-                    <td className="py-3.5 px-4 text-xs font-mono">{off.phone}</td>
-                    <td className="py-3.5 px-4 font-bold text-navy-900">{cases} Tickets</td>
-                    <td className="py-3.5 px-4 text-right">
-                      <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-bold border ${statusBadge.bg}`}>
+                    <td className="py-3 px-3.5">{off.department}</td>
+                    <td className="py-3 px-3.5">{off.ward}</td>
+                    <td className="py-3 px-3.5 text-xs font-mono">{off.phone}</td>
+                    <td className="py-3 px-3.5 font-bold text-navy-800">{cases} Tickets</td>
+                    <td className="py-3 px-3.5 text-right">
+                      <span className={statusBadge.cls}>
                         {statusBadge.text}
                       </span>
                     </td>

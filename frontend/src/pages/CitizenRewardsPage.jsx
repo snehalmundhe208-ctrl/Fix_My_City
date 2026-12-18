@@ -84,21 +84,21 @@ export const CitizenRewardsPage = () => {
       )}
 
       {/* Your Balance Card: Big Amber Number + 3 Earning Tiles */}
-      <div className="bg-white rounded-card border border-gray-200/90 shadow-card p-6 sm:p-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+      <div className="portal-card p-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
           {/* Left Balance Display (~4 cols) */}
-          <div className="lg:col-span-4 p-6 rounded-2xl bg-gradient-to-br from-amber-50 via-white to-amber-50/40 border border-amber-200/80 text-center lg:text-left">
-            <span className="text-xs font-bold text-amber-700 uppercase tracking-wider block">
+          <div className="lg:col-span-4 p-5 rounded-portal bg-status-pendingBg border border-status-pendingBorder/60 text-center lg:text-left">
+            <span className="text-xs font-bold text-status-pendingText uppercase tracking-wider block">
               YOUR CIVIC BALANCE
             </span>
-            <div className="text-5xl sm:text-6xl font-extrabold text-amber-500 my-2 tracking-tight">
+            <div className="text-4xl sm:text-5xl font-bold text-navy-800 my-2 tracking-tight">
               {rewardPoints}
             </div>
-            <p className="text-xs text-gray-600 font-medium">
+            <p className="text-xs text-portal-textSecondary font-medium">
               Available points ready for instant voucher redemption
             </p>
-            <div className="mt-4 pt-3 border-t border-amber-200/60 flex items-center justify-center lg:justify-start gap-2 text-xs text-amber-800 font-semibold">
-              <Sparkles className="w-4 h-4 text-amber-600" />
+            <div className="mt-3 pt-2.5 border-t border-status-pendingBorder/40 flex items-center justify-center lg:justify-start gap-1.5 text-xs text-status-pendingText font-semibold">
+              <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Earn +15 pts per valid complaint</span>
             </div>
           </div>
@@ -110,22 +110,22 @@ export const CitizenRewardsPage = () => {
               return (
                 <div
                   key={idx}
-                  className="p-4 rounded-xl border border-gray-200 bg-gray-50/70 hover:bg-white hover:border-gray-300 transition-all flex flex-col justify-between"
+                  className="p-4 rounded-portal border border-portal-border bg-portal-surfaceMuted/60 flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-center justify-between mb-2">
-                      <div className="w-8 h-8 rounded-lg bg-navy-800 text-white flex items-center justify-center">
-                        <Icon className="w-4 h-4 text-emerald-400" />
+                      <div className="w-8 h-8 rounded-portal bg-navy-800 text-white flex items-center justify-center">
+                        <Icon className="w-4 h-4 text-portal-saffron" aria-hidden="true" />
                       </div>
-                      <span className="text-xs font-extrabold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                      <span className="text-xs font-bold text-navy-800 bg-navy-50 px-2 py-0.5 rounded-[2px] border border-navy-200">
                         {tile.points}
                       </span>
                     </div>
-                    <h4 className="text-xs sm:text-sm font-bold text-gray-900 leading-snug">
+                    <h4 className="text-xs sm:text-sm font-bold text-portal-text leading-snug">
                       {tile.title}
                     </h4>
                   </div>
-                  <p className="text-[11px] text-gray-500 mt-2">
+                  <p className="text-xs text-portal-textMuted mt-2">
                     {tile.desc}
                   </p>
                 </div>
@@ -137,19 +137,19 @@ export const CitizenRewardsPage = () => {
 
       {/* Redeemable Rewards Grid */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between border-b-2 border-navy-800 pb-2">
           <div>
-            <h2 className="text-xl sm:text-2xl font-bold text-gray-900">
+            <h2 className="text-lg sm:text-xl font-bold text-navy-800 uppercase tracking-wide">
               Redeemable Rewards Catalog
             </h2>
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-portal-textMuted">
               Exchange your points for city transit passes, utility discounts, and municipal vouchers
             </p>
           </div>
-          <span className="text-xs font-semibold text-gray-500">Instant Digital Delivery</span>
+          <span className="text-xs font-semibold text-portal-textMuted hidden sm:inline">Instant Digital Delivery</span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {rewardsCatalog.map((reward) => {
             const Icon = getRewardIcon(reward.icon);
             const canAfford = rewardPoints >= reward.points;
@@ -157,33 +157,33 @@ export const CitizenRewardsPage = () => {
             return (
               <div
                 key={reward.id}
-                className="bg-white rounded-card border border-gray-200/90 shadow-card p-6 flex flex-col justify-between hover:shadow-cardHover transition-shadow"
+                className="portal-card p-5 flex flex-col justify-between hover:border-navy-800 transition-colors"
               >
                 <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="w-12 h-12 rounded-xl bg-navy-50 text-navy-800 flex items-center justify-center border border-navy-100">
-                      <Icon className="w-6 h-6" />
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="w-10 h-10 rounded-portal bg-navy-50 text-navy-800 flex items-center justify-center border border-navy-200">
+                      <Icon className="w-5 h-5" aria-hidden="true" />
                     </div>
-                    <span className="text-sm font-extrabold text-amber-600 bg-amber-50 px-3 py-1 rounded-full border border-amber-200">
+                    <span className="status-pending">
                       {reward.points} pts
                     </span>
                   </div>
 
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-navy-700 bg-navy-50 px-2 py-0.5 rounded">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-navy-800 bg-navy-50 border border-navy-200 px-2 py-0.5 rounded-[2px]">
                     {reward.category}
                   </span>
 
-                  <h3 className="text-base font-bold text-gray-900 mt-2">
+                  <h3 className="text-base font-bold text-portal-text mt-2">
                     {reward.title}
                   </h3>
 
-                  <p className="text-xs text-gray-600 mt-1.5 leading-relaxed">
+                  <p className="text-xs text-portal-textSecondary mt-1 leading-relaxed">
                     {reward.description}
                   </p>
                 </div>
 
-                <div className="mt-6 pt-4 border-t border-gray-100 flex items-center justify-between">
-                  <span className={`text-xs font-semibold ${canAfford ? 'text-emerald-600' : 'text-gray-400'}`}>
+                <div className="mt-5 pt-3 border-t border-portal-border flex items-center justify-between gap-2">
+                  <span className={`text-xs font-semibold ${canAfford ? 'text-status-resolvedText' : 'text-portal-textMuted'}`}>
                     {canAfford ? 'Points Available' : `Need ${reward.points - rewardPoints} more pts`}
                   </span>
 
@@ -191,11 +191,7 @@ export const CitizenRewardsPage = () => {
                     type="button"
                     onClick={() => handleRedeem(reward)}
                     disabled={!canAfford}
-                    className={`px-4 py-2 rounded-lg text-xs font-bold transition-all shadow-sm ${
-                      canAfford
-                        ? 'bg-navy-800 hover:bg-navy-900 text-white'
-                        : 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                    }`}
+                    className={canAfford ? 'btn-primary text-xs py-2 px-3' : 'btn bg-portal-surfaceMuted text-portal-textMuted border border-portal-border text-xs py-2 px-3 cursor-not-allowed'}
                   >
                     Redeem Voucher
                   </button>
