@@ -1,6 +1,7 @@
 import React from 'react';
 import { Users, ShieldCheck, MapPin, Award, CheckCircle } from 'lucide-react';
 import { useCivic } from '../../context/CivicContext';
+import { PageHeader } from '../../components/common/PageHeader';
 
 export const AdminCitizensPage = () => {
   const { complaints } = useCivic();
@@ -26,16 +27,17 @@ export const AdminCitizensPage = () => {
   const citizens = Array.from(citizensMap.values());
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-xs flex items-center justify-between">
-        <div>
-          <h2 className="text-xl font-bold text-gray-900">Registered Citizens Directory</h2>
-          <p className="text-xs text-gray-500 mt-0.5">Verified civic contributors participating in municipal redressal</p>
-        </div>
-        <span className="text-xs font-bold px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full">
-          {citizens.length} Registered
-        </span>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Registered Citizens Directory"
+        subtitle="Verified civic contributors participating in municipal redressal"
+        breadcrumb={[{ label: 'Admin', to: '/admin' }, { label: 'Citizens' }]}
+        rightContent={
+          <span className="text-xs font-bold px-3 py-1.5 bg-navy-50 text-navy-800 border border-navy-200 rounded-[2px]">
+            {citizens.length} Registered
+          </span>
+        }
+      />
 
       <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
         <table className="w-full text-left text-sm text-gray-600">

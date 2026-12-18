@@ -5,8 +5,8 @@ export const StatusPill = ({ status, className = "" }) => {
 
   if (normalized === 'pending') {
     return (
-      <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200/80 ${className}`}>
-        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+      <span className={`status-pending ${className}`}>
+        <span className="w-1.5 h-1.5 rounded-full bg-status-pendingText"></span>
         Pending
       </span>
     );
@@ -14,8 +14,8 @@ export const StatusPill = ({ status, className = "" }) => {
 
   if (normalized === 'in progress' || normalized === 'in-progress') {
     return (
-      <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 ${className}`}>
-        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+      <span className={`status-in-progress ${className}`}>
+        <span className="w-1.5 h-1.5 rounded-full bg-status-progressText"></span>
         In Progress
       </span>
     );
@@ -23,15 +23,24 @@ export const StatusPill = ({ status, className = "" }) => {
 
   if (normalized === 'resolved') {
     return (
-      <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-green-50 text-green-700 border border-green-200/80 ${className}`}>
-        <span className="w-1.5 h-1.5 rounded-full bg-green-600"></span>
+      <span className={`status-resolved ${className}`}>
+        <span className="w-1.5 h-1.5 rounded-full bg-status-resolvedText"></span>
         Resolved
       </span>
     );
   }
 
+  if (normalized === 'breached') {
+    return (
+      <span className={`status-breached ${className}`}>
+        <span className="w-1.5 h-1.5 rounded-full bg-status-breachedText"></span>
+        Breached
+      </span>
+    );
+  }
+
   return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800 ${className}`}>
+    <span className={`status-badge bg-portal-surfaceMuted text-portal-textSecondary border-portal-border ${className}`}>
       {status}
     </span>
   );

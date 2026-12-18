@@ -1,15 +1,18 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { NavLink, Link, useNavigate, useLocation } from 'react-router-dom';
 import {
-  Building2, Home, Briefcase, Users, Info, Phone,
-  Search, LogOut, Menu, X, User, ChevronDown, Award, Settings, ShieldCheck
+  PhoneCall, LogOut, Menu, X, User, ChevronDown, Award, Settings, ShieldCheck, Megaphone
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { useCivic } from '../../context/CivicContext';
+import { CityPinLogo } from '../common/CityPinLogo';
+import { Mascot } from '../common/Mascot';
 
 export const Header = () => {
   const { currentUser, isAuthenticated, isAdmin, isCitizen, isGuest, logout, switchRole, allowDevRoleSwitch } = useAuth();
   const { t } = useLanguage();
+  const { portalContent } = useCivic();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -17,7 +20,6 @@ export const Header = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const dropdownRef = useRef(null);
 
-  // Close dropdown on outside click
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
@@ -28,218 +30,252 @@ export const Header = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // 5 Nav links - strictly 5 items, merged Community & Complaints
   const navItems = [
     { name: t('home') || 'Home', path: '/', exact: true },
     { name: t('services') || 'Services', path: '/services' },
     { name: t('community') || 'Community', path: '/community' },
+    { name: 'Track Complaint', path: '/track' },
     { name: t('aboutUs') || 'About Us', path: '/about' },
     { name: t('contact') || 'Contact', path: '/contact' }
   ];
 
+  const announcements = portalContent?.announcements || [];
+
   const handleLogout = () => {
     setUserDropdownOpen(false);
+    setMobileMenuOpen(false);
     logout();
     navigate('/');
   };
 
   return (
-    <header className="bg-white border-b border-gray-200 sticky top-0 z-40 shadow-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="flex items-center justify-between h-20">
-          
-          {/* 1. Left: Brand Logo & Title */}
-          <Link to="/" className="flex items-center gap-3.5 group shrink-0">
-            <div className="w-11 h-11 rounded-xl bg-navy-800 text-white flex items-center justify-center shadow-md group-hover:bg-navy-900 transition-colors">
-              <Building2 className="w-6 h-6 text-emerald-400" />
-            </div>
-            <div>
-              <span className="text-xl sm:text-2xl font-bold tracking-tight text-navy-800 block">
-                FixMyCity
-              </span>
-              <p className="text-xs text-gray-500 font-medium tracking-normal -mt-0.5">
-                Citizen Civic Services Portal
-              </p>
-            </div>
-          </Link>
-
-          {/* 2. Center: 5 Nav items with single active highlight and whitespace-nowrap */}
-          <nav className="hidden lg:flex items-center gap-1.5 whitespace-nowrap">
-            {navItems.map((item) => (
-              <NavLink
-                key={item.name}
-                to={item.path}
-                end={item.exact}
-                className={({ isActive }) =>
-                  `px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
-                    isActive
-                      ? 'bg-navy-50 text-navy-900 font-bold border border-navy-100 shadow-2xs'
-                      : 'text-gray-600 hover:text-navy-900 hover:bg-gray-50'
-                  }`
-                }
-              >
-                {item.name}
-              </NavLink>
-            ))}
-          </nav>
-
-          {/* 3. Right: Action Buttons */}
-          <div className="hidden sm:flex items-center gap-3 shrink-0">
-            {/* Quick Track link */}
-            <Link
-              to="/track"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-medium text-gray-700 hover:text-navy-900 hover:bg-gray-100 transition-colors"
-            >
-              <Search className="w-4 h-4 text-gray-500" />
-              <span>Track Complaint</span>
+    <header className="bg-white sticky top-0 z-40">
+      {/* Row 1: White Brand Header (Logo + 2-line title left, Helpline + small Chintu right) */}
+      <div className="border-b border-portal-border bg-white">
+        <div className="portal-container">
+          <div className="flex items-center justify-between py-3 gap-4">
+            <Link to="/" className="flex items-center gap-3 shrink-0 min-h-[44px]">
+              <CityPinLogo className="w-10 h-10 sm:w-11 sm:h-11 shrink-0" />
+              <div>
+                <span className="text-xl sm:text-2xl font-bold tracking-tight text-navy-800 block leading-tight">
+                  FixMyCity
+                </span>
+                <p className="text-xs text-portal-textMuted font-medium leading-tight">
+                  Citizen Civic Services Portal
+                </p>
+              </div>
             </Link>
 
-            {/* Guest Actions */}
-            {isGuest ? (
-              <div className="flex items-center gap-2 pl-2 border-l border-gray-200">
-                <Link
-                  to="/login"
-                  className="px-4 py-2 rounded-lg text-sm font-semibold text-navy-800 border border-navy-800 hover:bg-navy-50 transition-colors shadow-2xs"
-                >
-                  Sign In
-                </Link>
-                <Link
-                  to="/register"
-                  className="px-4 py-2 rounded-lg text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors shadow-2xs"
-                >
-                  Register
-                </Link>
+            <div className="flex items-center gap-3 shrink-0">
+              <div className="hidden md:flex items-center gap-3 border border-portal-border bg-portal-surfaceMuted/60 px-3 py-1.5 rounded-portal">
+                <Mascot mood="wave" className="w-8 h-8 shrink-0" />
+                <div className="text-left leading-tight">
+                  <div className="flex items-center gap-1 text-xs font-bold text-navy-800">
+                    <PhoneCall className="w-3.5 h-3.5 text-portal-saffron shrink-0" aria-hidden="true" />
+                    <span>24x7 Helpline: 1800-120-2255</span>
+                  </div>
+                  <span className="text-xs text-portal-textMuted block">
+                    Civic Grievance Redressal Desk
+                  </span>
+                </div>
               </div>
-            ) : (
-              /* Authenticated User Menu */
-              <div className="relative pl-2 border-l border-gray-200" ref={dropdownRef}>
-                <button
-                  type="button"
-                  onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-                  className="flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-gray-100 transition-colors border border-transparent hover:border-gray-200"
-                >
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs ${currentUser.avatarBg || 'bg-navy-800 text-white'} shadow-2xs`}>
-                    {currentUser.initials || 'U'}
-                  </div>
-                  <div className="text-left hidden md:block">
-                    <span className="text-xs font-bold text-gray-900 block leading-tight">
-                      {currentUser.name}
-                    </span>
-                    <span className="text-[11px] text-gray-500 block leading-none">
-                      {currentUser.role} {currentUser.ward ? `• ${currentUser.ward}` : ''}
-                    </span>
-                  </div>
-                  <ChevronDown className="w-3.5 h-3.5 text-gray-500" />
-                </button>
 
-                {/* Dropdown Menu */}
-                {userDropdownOpen && (
-                  <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-gray-200 py-1.5 z-50 animate-in fade-in slide-in-from-top-1 duration-150">
-                    <div className="px-4 py-2.5 border-b border-gray-100">
-                      <p className="text-xs text-gray-500">Signed in as</p>
-                      <p className="text-sm font-bold text-navy-900 truncate">{currentUser.email}</p>
-                      <span className={`inline-block mt-1 text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                        isAdmin ? 'bg-purple-100 text-purple-700' : 'bg-emerald-100 text-emerald-800'
-                      }`}>
-                        {currentUser.role}
-                      </span>
-                    </div>
-
-                    {isCitizen && (
-                      <>
-                        <Link
-                          to="/dashboard"
-                          onClick={() => setUserDropdownOpen(false)}
-                          className="flex items-center gap-2.5 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
-                        >
-                          <User className="w-4 h-4 text-gray-500" />
-                          <span>Citizen Dashboard</span>
-                        </Link>
-                        <Link
-                          to="/rewards"
-                          onClick={() => setUserDropdownOpen(false)}
-                          className="flex items-center gap-2.5 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
-                        >
-                          <Award className="w-4 h-4 text-amber-500" />
-                          <span>Civic Rewards</span>
-                        </Link>
-                        <Link
-                          to="/profile"
-                          onClick={() => setUserDropdownOpen(false)}
-                          className="flex items-center gap-2.5 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
-                        >
-                          <Settings className="w-4 h-4 text-gray-500" />
-                          <span>Profile & Settings</span>
-                        </Link>
-                      </>
-                    )}
-
-                    {isAdmin && (
-                      <Link
-                        to="/admin"
-                        onClick={() => setUserDropdownOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 font-medium"
-                      >
-                        <ShieldCheck className="w-4 h-4 text-navy-800" />
-                        <span>Admin Console</span>
-                      </Link>
-                    )}
-
-                    <div className="border-t border-gray-100 mt-1 pt-1">
-                      <button
-                        type="button"
-                        onClick={handleLogout}
-                        className="w-full flex items-center gap-2.5 px-4 py-2 text-sm text-red-600 hover:bg-red-50 text-left font-medium"
-                      >
-                        <LogOut className="w-4 h-4" />
-                        <span>Sign Out</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Optional Dev Role Switcher strictly behind flag */}
-            {allowDevRoleSwitch && (
+              {/* Mobile Hamburger Menu Button */}
               <button
                 type="button"
-                onClick={() => switchRole(isAdmin ? 'Citizen' : 'Admin')}
-                className="text-xs px-2 py-1 bg-amber-100 text-amber-800 rounded border border-amber-300 font-mono"
-                title="Dev toggle"
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                className="lg:hidden inline-flex items-center justify-center min-w-[44px] min-h-[44px] p-2 rounded-portal border border-portal-borderStrong text-navy-800 hover:bg-portal-surfaceMuted transition-colors"
+                aria-label="Toggle Navigation Menu"
+                aria-expanded={mobileMenuOpen}
               >
-                Dev: {isAdmin ? 'Admin' : 'Citizen'}
+                {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
               </button>
-            )}
-          </div>
-
-          {/* Mobile Menu Button */}
-          <div className="lg:hidden flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-lg text-gray-600 hover:text-navy-900 hover:bg-gray-100"
-              aria-label="Toggle Navigation Menu"
-            >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-            </button>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Mobile Drawer */}
+      {/* Row 2: Full-width Solid Navy Navigation Bar + Right Sign In / Register */}
+      <nav aria-label="Primary navigation" className="hidden lg:block bg-navy-800 border-b border-navy-900">
+        <div className="portal-container">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center whitespace-nowrap">
+              {navItems.map((item) => (
+                <NavLink
+                  key={item.path}
+                  to={item.path}
+                  end={item.exact}
+                  className={({ isActive }) =>
+                    `inline-flex items-center min-h-[46px] px-3.5 text-xs font-bold uppercase tracking-wide border-b-[3px] transition-colors ${
+                      isActive
+                        ? 'border-portal-saffron bg-navy-700 text-white'
+                        : 'border-transparent text-gray-100 hover:bg-navy-700 hover:text-white'
+                    }`
+                  }
+                >
+                  {item.name}
+                </NavLink>
+              ))}
+            </div>
+
+            {/* Right: Sign In / Register or Authenticated Dropdown */}
+            <div className="flex items-center gap-2 shrink-0 py-1.5">
+              {isGuest ? (
+                <>
+                  <Link
+                    to="/login"
+                    className="inline-flex items-center justify-center min-h-[36px] px-3.5 rounded-[3px] text-xs font-bold uppercase tracking-wide text-white border border-white/60 hover:bg-navy-700 transition-colors"
+                  >
+                    Sign In
+                  </Link>
+                  <Link
+                    to="/register"
+                    className="inline-flex items-center justify-center min-h-[36px] px-3.5 rounded-[3px] text-xs font-bold uppercase tracking-wide bg-portal-saffron text-navy-950 hover:bg-portal-saffronHover transition-colors"
+                  >
+                    Register
+                  </Link>
+                </>
+              ) : (
+                <div className="relative" ref={dropdownRef}>
+                  <button
+                    type="button"
+                    onClick={() => setUserDropdownOpen(!userDropdownOpen)}
+                    className="flex items-center gap-2 min-h-[36px] px-2.5 py-1 rounded-[3px] bg-navy-700 hover:bg-navy-600 text-white border border-navy-600 transition-colors"
+                  >
+                    <div className="w-6 h-6 rounded-full bg-portal-saffron text-navy-950 flex items-center justify-center font-bold text-xs">
+                      {currentUser.initials || 'U'}
+                    </div>
+                    <span className="text-xs font-semibold truncate max-w-[140px]">
+                      {currentUser.name}
+                    </span>
+                    <ChevronDown className="w-3.5 h-3.5 text-gray-200 shrink-0" aria-hidden="true" />
+                  </button>
+
+                  {userDropdownOpen && (
+                    <div className="absolute right-0 mt-1.5 w-60 bg-white rounded-card shadow-md border border-portal-border py-1.5 z-50">
+                      <div className="px-4 py-2 border-b border-portal-border">
+                        <p className="text-xs text-portal-textMuted">Signed in as</p>
+                        <p className="text-sm font-bold text-navy-900 truncate">{currentUser.email}</p>
+                        <span className="inline-block mt-1 text-xs font-semibold px-2 py-0.5 rounded-[2px] bg-navy-50 text-navy-800 border border-navy-200">
+                          {currentUser.role}
+                        </span>
+                      </div>
+
+                      {isCitizen && (
+                        <>
+                          <Link
+                            to="/dashboard"
+                            onClick={() => setUserDropdownOpen(false)}
+                            className="flex items-center gap-2.5 min-h-[40px] px-4 text-sm text-portal-textSecondary hover:bg-portal-surfaceMuted hover:text-navy-800"
+                          >
+                            <User className="w-4 h-4 text-portal-textMuted shrink-0" aria-hidden="true" />
+                            <span>Citizen Dashboard</span>
+                          </Link>
+                          <Link
+                            to="/rewards"
+                            onClick={() => setUserDropdownOpen(false)}
+                            className="flex items-center gap-2.5 min-h-[40px] px-4 text-sm text-portal-textSecondary hover:bg-portal-surfaceMuted hover:text-navy-800"
+                          >
+                            <Award className="w-4 h-4 text-status-pendingText shrink-0" aria-hidden="true" />
+                            <span>Civic Rewards</span>
+                          </Link>
+                          <Link
+                            to="/profile"
+                            onClick={() => setUserDropdownOpen(false)}
+                            className="flex items-center gap-2.5 min-h-[40px] px-4 text-sm text-portal-textSecondary hover:bg-portal-surfaceMuted hover:text-navy-800"
+                          >
+                            <Settings className="w-4 h-4 text-portal-textMuted shrink-0" aria-hidden="true" />
+                            <span>Profile &amp; Settings</span>
+                          </Link>
+                        </>
+                      )}
+
+                      {isAdmin && (
+                        <Link
+                          to="/admin"
+                          onClick={() => setUserDropdownOpen(false)}
+                          className="flex items-center gap-2.5 min-h-[40px] px-4 text-sm text-portal-textSecondary hover:bg-portal-surfaceMuted hover:text-navy-800 font-medium"
+                        >
+                          <ShieldCheck className="w-4 h-4 text-navy-800 shrink-0" aria-hidden="true" />
+                          <span>Admin Console</span>
+                        </Link>
+                      )}
+
+                      <div className="border-t border-portal-border mt-1 pt-1">
+                        <button
+                          type="button"
+                          onClick={handleLogout}
+                          className="w-full flex items-center gap-2.5 min-h-[40px] px-4 text-sm text-status-breachedText hover:bg-status-breachedBg text-left font-semibold"
+                        >
+                          <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>Sign Out</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {allowDevRoleSwitch && (
+                <button
+                  type="button"
+                  onClick={() => switchRole(isAdmin ? 'Citizen' : 'Admin')}
+                  className="min-h-[36px] text-xs px-2.5 bg-status-pendingBg text-status-pendingText rounded-[2px] border border-status-pendingBorder font-mono"
+                  title="Dev toggle"
+                >
+                  Dev: {isAdmin ? 'Admin' : 'Citizen'}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </nav>
+
+      {/* Latest Updates Ticker Strip (from /api/portal/content) */}
+      {announcements.length > 0 && (
+        <div className="bg-white border-b border-portal-border">
+          <div className="portal-container flex items-center gap-3 py-1.5 overflow-hidden">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] bg-portal-saffron text-navy-950 text-xs font-bold uppercase tracking-wide shrink-0">
+              <Megaphone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Latest Updates</span>
+            </span>
+
+            <div className="flex-1 min-w-0 overflow-hidden">
+              <div className="portal-ticker-track items-center gap-6 text-xs text-portal-text">
+                {[...announcements, ...announcements].map((item, idx) => (
+                  <Link
+                    key={`${item.id}-${idx}`}
+                    to="/about"
+                    className="inline-flex items-center gap-2 hover:text-navy-800 hover:underline shrink-0"
+                  >
+                    <span className="px-1.5 py-0.5 rounded-[2px] bg-navy-50 text-navy-800 border border-navy-200 font-bold uppercase text-[11px]">
+                      {item.tag}
+                    </span>
+                    <span className="font-medium">{item.title}</span>
+                    <span className="text-portal-textMuted">({item.date})</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Hamburger Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden bg-white border-b border-gray-200 px-4 pt-2 pb-6 space-y-3">
-          <nav className="flex flex-col space-y-1">
+        <div className="lg:hidden bg-white border-b border-portal-border px-4 pt-3 pb-5 space-y-3 shadow-md">
+          <nav aria-label="Mobile navigation" className="flex flex-col space-y-1">
             {navItems.map((item) => (
               <NavLink
-                key={item.name}
+                key={item.path}
                 to={item.path}
                 end={item.exact}
                 onClick={() => setMobileMenuOpen(false)}
                 className={({ isActive }) =>
-                  `px-3 py-2 rounded-lg text-sm font-medium ${
-                    isActive ? 'bg-navy-50 text-navy-900 font-bold' : 'text-gray-700 hover:bg-gray-50'
+                  `flex items-center min-h-[44px] px-3.5 rounded-portal text-xs font-bold uppercase tracking-wide border-l-4 transition-colors ${
+                    isActive
+                      ? 'border-portal-saffron bg-navy-800 text-white'
+                      : 'border-transparent text-portal-textSecondary hover:bg-portal-surfaceMuted hover:text-navy-800'
                   }`
                 }
               >
@@ -248,43 +284,34 @@ export const Header = () => {
             ))}
           </nav>
 
-          <div className="pt-3 border-t border-gray-100 flex flex-col gap-2">
-            <Link
-              to="/track"
-              onClick={() => setMobileMenuOpen(false)}
-              className="px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg flex items-center gap-2"
-            >
-              <Search className="w-4 h-4" />
-              <span>Track Complaint</span>
-            </Link>
-
+          <div className="pt-3 border-t border-portal-border flex flex-col gap-2">
             {isGuest ? (
-              <div className="grid grid-cols-2 gap-2 pt-2">
+              <div className="grid grid-cols-2 gap-2">
                 <Link
                   to="/login"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="text-center px-4 py-2.5 rounded-lg text-sm font-semibold text-navy-800 border border-navy-800 hover:bg-navy-50"
+                  className="btn-secondary min-h-[44px] text-center"
                 >
                   Sign In
                 </Link>
                 <Link
                   to="/register"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="text-center px-4 py-2.5 rounded-lg text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
+                  className="btn-saffron min-h-[44px] text-center"
                 >
                   Register
                 </Link>
               </div>
             ) : (
-              <div className="pt-2 border-t border-gray-100 space-y-2">
-                <div className="px-3 py-1 text-xs text-gray-500">
-                  Signed in as <strong className="text-gray-800">{currentUser.name}</strong> ({currentUser.role})
+              <div className="space-y-2">
+                <div className="px-2 py-1 text-xs text-portal-textMuted">
+                  Signed in as <strong className="text-portal-text">{currentUser.name}</strong> ({currentUser.role})
                 </div>
                 {isCitizen && (
                   <Link
                     to="/dashboard"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="block px-3 py-2 rounded-lg text-sm font-semibold bg-navy-800 text-white text-center"
+                    className="btn-primary w-full min-h-[44px]"
                   >
                     Citizen Dashboard
                   </Link>
@@ -293,7 +320,7 @@ export const Header = () => {
                   <Link
                     to="/admin"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="block px-3 py-2 rounded-lg text-sm font-semibold bg-navy-800 text-white text-center"
+                    className="btn-primary w-full min-h-[44px]"
                   >
                     Admin Console
                   </Link>
@@ -301,7 +328,7 @@ export const Header = () => {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="w-full text-center px-3 py-2 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50"
+                  className="btn-danger w-full min-h-[44px]"
                 >
                   Sign Out
                 </button>

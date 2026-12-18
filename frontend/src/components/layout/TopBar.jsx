@@ -1,96 +1,148 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAccessibility } from '../../context/AccessibilityContext';
-import { Volume2, VolumeX, Eye, ShieldCheck } from 'lucide-react';
+import { Volume2, VolumeX } from 'lucide-react';
 
 export const TopBar = () => {
-  const { lang, setLang, t } = useLanguage();
+  const { lang, setLang } = useLanguage();
   const { fontSize, setFontSize, screenReaderActive, toggleScreenReader } = useAccessibility();
 
   return (
-    <div className="bg-[#0F1F3D] text-gray-200 text-xs py-1.5 px-4 sm:px-6 border-b border-navy-700/60 select-none">
-      <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
-        {/* Left: National Portal of India style title */}
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-          <span className="font-semibold tracking-wide text-white">
-            {t('portalTitle')}
-          </span>
-          <span className="hidden md:inline text-gray-400 text-[11px] font-normal border-l border-gray-600 pl-2">
-            Civic Grievance & Community Redressal Framework
-          </span>
-        </div>
+    <div className="w-full select-none">
+      {/* Thin civic strip */}
+      <div className="gov-tricolor-strip" aria-hidden="true" />
 
-        {/* Center: Language toggle */}
-        <div className="flex items-center gap-1.5 text-[11px] font-medium bg-navy-900/60 px-2.5 py-0.5 rounded-full border border-navy-700/50">
-          <button
-            type="button"
-            onClick={() => setLang('en')}
-            className={`px-1.5 py-0.5 rounded transition-colors ${lang === 'en' ? 'text-amber-400 font-bold' : 'text-gray-300 hover:text-white'}`}
-          >
-            English
-          </button>
-          <span className="text-gray-600">|</span>
-          <button
-            type="button"
-            onClick={() => setLang('hi')}
-            className={`px-1.5 py-0.5 rounded transition-colors ${lang === 'hi' ? 'text-amber-400 font-bold' : 'text-gray-300 hover:text-white'}`}
-          >
-            हिंदी
-          </button>
-          <span className="text-gray-600">|</span>
-          <button
-            type="button"
-            onClick={() => setLang('mr')}
-            className={`px-1.5 py-0.5 rounded transition-colors ${lang === 'mr' ? 'text-amber-400 font-bold' : 'text-gray-300 hover:text-white'}`}
-          >
-            मराठी
-          </button>
-        </div>
+      {/* Slim Dark Navy Utility Bar */}
+      <div className="bg-navy-900 text-gray-100 text-xs border-b border-navy-700">
+        <div className="portal-container flex flex-wrap items-center justify-between gap-2 py-1">
+          {/* Left: Skip to main content + 3 compact utility links */}
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
+            <a
+              href="#main-content"
+              className="inline-flex items-center min-h-[36px] px-1.5 text-xs font-semibold text-amber-300 hover:text-white underline underline-offset-2 rounded-[2px] focus-visible:ring-2 focus-visible:ring-white"
+            >
+              Skip to main content
+            </a>
+            <span className="text-navy-200/40 hidden sm:inline" aria-hidden="true">|</span>
+            <Link
+              to="/track"
+              className="hidden sm:inline-flex items-center min-h-[36px] px-1.5 text-xs text-gray-200 hover:text-white hover:underline"
+            >
+              Track Grievance
+            </Link>
+            <span className="text-navy-200/40 hidden md:inline" aria-hidden="true">|</span>
+            <Link
+              to="/about"
+              className="hidden md:inline-flex items-center min-h-[36px] px-1.5 text-xs text-gray-200 hover:text-white hover:underline"
+            >
+              Citizen Charter
+            </Link>
+            <span className="text-navy-200/40 hidden md:inline" aria-hidden="true">|</span>
+            <Link
+              to="/contact"
+              className="hidden md:inline-flex items-center min-h-[36px] px-1.5 text-xs text-gray-200 hover:text-white hover:underline"
+            >
+              Helpline: 1800-120-2255
+            </Link>
+          </div>
 
-        {/* Right: Accessibility controls */}
-        <div className="flex items-center gap-3">
-          {/* Screen Reader toggle */}
-          <button
-            type="button"
-            onClick={toggleScreenReader}
-            className={`flex items-center gap-1 text-[11px] px-2 py-0.5 rounded transition-colors ${
-              screenReaderActive ? 'bg-emerald-600 text-white font-semibold' : 'text-gray-300 hover:text-white'
-            }`}
-            title="Toggle Screen Reader Simulation"
-          >
-            {screenReaderActive ? <Volume2 className="w-3 h-3" /> : <VolumeX className="w-3 h-3 text-gray-400" />}
-            <span className="hidden sm:inline">Screen Reader</span>
-          </button>
+          {/* Right: Text Size (A- A A+), Language selector, Screen Reader */}
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <div
+              className="flex items-center border border-navy-700 bg-navy-950 rounded-[2px]"
+              role="group"
+              aria-label="Text size controls"
+            >
+              <button
+                type="button"
+                onClick={() => setFontSize('sm')}
+                className={`min-w-[36px] min-h-[36px] px-2 text-xs font-bold transition-colors ${
+                  fontSize === 'sm' ? 'bg-white text-navy-900' : 'text-gray-200 hover:text-white hover:bg-navy-800'
+                }`}
+                title="Decrease Font Size"
+                aria-pressed={fontSize === 'sm'}
+              >
+                A-
+              </button>
+              <button
+                type="button"
+                onClick={() => setFontSize('base')}
+                className={`min-w-[36px] min-h-[36px] px-2 text-xs font-bold border-x border-navy-700 transition-colors ${
+                  fontSize === 'base' ? 'bg-white text-navy-900' : 'text-gray-200 hover:text-white hover:bg-navy-800'
+                }`}
+                title="Default Font Size"
+                aria-pressed={fontSize === 'base'}
+              >
+                A
+              </button>
+              <button
+                type="button"
+                onClick={() => setFontSize('lg')}
+                className={`min-w-[36px] min-h-[36px] px-2 text-xs font-bold transition-colors ${
+                  fontSize === 'lg' ? 'bg-white text-navy-900' : 'text-gray-200 hover:text-white hover:bg-navy-800'
+                }`}
+                title="Increase Font Size"
+                aria-pressed={fontSize === 'lg'}
+              >
+                A+
+              </button>
+            </div>
 
-          <span className="text-gray-600 hidden sm:inline">|</span>
+            <div
+              className="flex items-center border border-navy-700 bg-navy-950 rounded-[2px]"
+              role="group"
+              aria-label="Language selection"
+            >
+              <button
+                type="button"
+                onClick={() => setLang('en')}
+                className={`min-h-[36px] px-2 text-xs transition-colors ${
+                  lang === 'en' ? 'bg-white text-navy-900 font-bold' : 'text-gray-200 hover:text-white hover:bg-navy-800'
+                }`}
+                aria-pressed={lang === 'en'}
+              >
+                English
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('hi')}
+                className={`min-h-[36px] px-2 text-xs border-x border-navy-700 transition-colors ${
+                  lang === 'hi' ? 'bg-white text-navy-900 font-bold' : 'text-gray-200 hover:text-white hover:bg-navy-800'
+                }`}
+                aria-pressed={lang === 'hi'}
+              >
+                हिंदी
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('mr')}
+                className={`min-h-[36px] px-2 text-xs transition-colors ${
+                  lang === 'mr' ? 'bg-white text-navy-900 font-bold' : 'text-gray-200 hover:text-white hover:bg-navy-800'
+                }`}
+                aria-pressed={lang === 'mr'}
+              >
+                मराठी
+              </button>
+            </div>
 
-          {/* Font Size Controls: A A A */}
-          <div className="flex items-center gap-1 bg-navy-900/60 px-2 py-0.5 rounded border border-navy-700/50">
-            <span className="text-[10px] text-gray-400 mr-1 hidden sm:inline">Text:</span>
             <button
               type="button"
-              onClick={() => setFontSize('sm')}
-              className={`px-1 rounded text-[11px] font-bold ${fontSize === 'sm' ? 'text-amber-400 underline' : 'text-gray-400 hover:text-white'}`}
-              title="Decrease Font Size"
+              onClick={toggleScreenReader}
+              className={`inline-flex items-center gap-1 min-h-[36px] px-2.5 rounded-[2px] text-xs font-semibold border transition-colors ${
+                screenReaderActive
+                  ? 'bg-status-resolvedBg text-status-resolvedText border-status-resolvedBorder'
+                  : 'bg-navy-950 text-gray-100 border-navy-700 hover:bg-navy-800'
+              }`}
+              title="Toggle Screen Reader Simulation"
+              aria-pressed={screenReaderActive}
             >
-              A-
-            </button>
-            <button
-              type="button"
-              onClick={() => setFontSize('base')}
-              className={`px-1 rounded text-xs font-bold ${fontSize === 'base' ? 'text-amber-400 underline' : 'text-gray-300 hover:text-white'}`}
-              title="Default Font Size"
-            >
-              A
-            </button>
-            <button
-              type="button"
-              onClick={() => setFontSize('lg')}
-              className={`px-1 rounded text-sm font-bold ${fontSize === 'lg' ? 'text-amber-400 underline' : 'text-gray-300 hover:text-white'}`}
-              title="Increase Font Size"
-            >
-              A+
+              {screenReaderActive ? (
+                <Volume2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5 shrink-0 text-gray-300" aria-hidden="true" />
+              )}
+              <span className="hidden md:inline">Screen Reader</span>
             </button>
           </div>
         </div>

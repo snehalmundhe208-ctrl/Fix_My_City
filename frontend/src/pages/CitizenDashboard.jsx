@@ -7,6 +7,7 @@ import {
 import { StatCard } from '../components/common/StatCard';
 import { ComplaintRow } from '../components/common/ComplaintRow';
 import { Mascot } from '../components/common/Mascot';
+import { PageHeader } from '../components/common/PageHeader';
 import { useCivic } from '../context/CivicContext';
 import { useAuth } from '../context/AuthContext';
 
@@ -34,38 +35,32 @@ export const CitizenDashboard = () => {
   const resolvedCount = citizenComplaints.filter(c => c.status === 'Resolved').length;
 
   return (
-    <div className="space-y-7 animate-in fade-in duration-200">
-      
-      {/* Header Row */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-2xl border border-gray-200 p-6 shadow-xs">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
-            Citizen Dashboard
-          </h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Monitor your reported civic issues, neighborhood redressal updates, and civic rewards
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={handleRefresh}
-            disabled={refreshing || loading}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 text-sm font-semibold transition-colors disabled:opacity-50"
-          >
-            <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
-            <span>{refreshing ? 'Refreshing...' : 'Refresh'}</span>
-          </button>
-          <Link
-            to="/report"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-bold shadow-xs transition-all"
-          >
-            <PlusCircle className="w-4 h-4" />
-            <span>+ Report an Issue</span>
-          </Link>
-        </div>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Citizen Dashboard"
+        subtitle="Monitor your reported civic issues, neighborhood redressal updates, and civic rewards"
+        breadcrumb={[{ label: 'Citizen Dashboard' }]}
+        rightContent={
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleRefresh}
+              disabled={refreshing || loading}
+              className="btn-secondary min-h-[44px]"
+            >
+              <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
+              <span>{refreshing ? 'Refreshing...' : 'Refresh'}</span>
+            </button>
+            <Link
+              to="/report"
+              className="btn-saffron min-h-[44px]"
+            >
+              <PlusCircle className="w-4 h-4" aria-hidden="true" />
+              <span>Report an Issue</span>
+            </Link>
+          </div>
+        }
+      />
 
       {error && (
         <div className="bg-red-50 border border-red-200 rounded-2xl p-4 flex items-center justify-between gap-3 text-sm text-red-800">

@@ -8,6 +8,7 @@ import { AssignOfficerModal } from '../../components/admin/AssignOfficerModal';
 import { UpdateStatusModal } from '../../components/admin/UpdateStatusModal';
 import { CompensationModal } from '../../components/admin/CompensationModal';
 import { AdminReplyModal } from '../../components/admin/AdminReplyModal';
+import { PageHeader } from '../../components/common/PageHeader';
 import { useCivic } from '../../context/CivicContext';
 
 export const AdminQueuePage = () => {
@@ -76,7 +77,12 @@ export const AdminQueuePage = () => {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="space-y-6">
+      <PageHeader
+        title="Complaint Redressal Queue"
+        subtitle="Filter grievances, assign ward officers, update resolution stages, and process SLA compensation"
+        breadcrumb={[{ label: 'Admin', to: '/admin' }, { label: 'Complaint Queue' }]}
+      />
       
       {/* Search & Filter Bar */}
       <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-4">

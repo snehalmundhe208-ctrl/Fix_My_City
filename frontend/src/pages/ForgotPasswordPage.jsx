@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ShieldCheck, Mail, Lock, KeyRound, ArrowLeft, AlertCircle, CheckCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { PageHeader } from '../components/common/PageHeader';
 
 export const ForgotPasswordPage = () => {
   const { requestPasswordReset, resetPasswordWithOtp } = useAuth();
@@ -62,18 +63,24 @@ export const ForgotPasswordPage = () => {
   };
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center py-12 px-4 sm:px-6">
-      <div className="max-w-md w-full bg-white rounded-2xl border border-gray-200 shadow-sm p-8 space-y-6">
+    <div className="portal-container py-6 space-y-6">
+      <PageHeader
+        title="Reset Account Password"
+        subtitle="Verify your registered email address with a one-time code to set a new password"
+        breadcrumb={[{ label: 'Sign In', to: '/login' }, { label: 'Reset Password' }]}
+      />
+      <div className="flex items-center justify-center py-4">
+      <div className="max-w-md w-full portal-card p-6 sm:p-8 space-y-5">
         
         {/* Header Icon */}
         <div className="text-center">
-          <div className="w-14 h-14 rounded-2xl bg-navy-50 text-navy-800 flex items-center justify-center mx-auto mb-3 border border-navy-100">
-            <KeyRound className="w-7 h-7 text-emerald-500" />
+          <div className="w-12 h-12 rounded-portal bg-navy-50 text-navy-800 flex items-center justify-center mx-auto mb-3 border border-navy-200">
+            <KeyRound className="w-6 h-6 text-navy-800" aria-hidden="true" />
           </div>
-          <h1 className="text-2xl font-bold text-gray-900">
+          <h2 className="text-xl font-bold text-navy-800">
             {step === 1 ? 'Reset Password' : 'Verify & Set New Password'}
-          </h1>
-          <p className="text-xs sm:text-sm text-gray-500 mt-1">
+          </h2>
+          <p className="text-xs sm:text-sm text-portal-textMuted mt-1">
             {step === 1
               ? 'Enter your registered email address to receive a 6-digit verification code.'
               : `Enter the 6-digit code sent to ${email} and choose your new password.`}
@@ -81,21 +88,21 @@ export const ForgotPasswordPage = () => {
         </div>
 
         {error && (
-          <div className="p-3.5 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
+          <div className="p-3 bg-status-breachedBg border border-status-breachedBorder/60 rounded-portal text-xs text-status-breachedText flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{error}</span>
           </div>
         )}
 
         {successMsg && (
-          <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-center gap-2">
-            <CheckCircle className="w-4 h-4 shrink-0" />
+          <div className="p-3 bg-status-resolvedBg border border-status-resolvedBorder/60 rounded-portal text-xs text-status-resolvedText flex items-center gap-2">
+            <CheckCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{successMsg}</span>
           </div>
         )}
 
         {step === 2 && (
-          <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-900">
+          <div className="p-3 bg-status-progressBg border border-status-progressBorder/60 rounded-portal text-xs text-status-progressText">
             Check your email inbox for the 6-digit verification code. Single-use only, valid for 3 minutes.
           </div>
         )}
@@ -199,6 +206,7 @@ export const ForgotPasswordPage = () => {
           </Link>
         </div>
 
+      </div>
       </div>
     </div>
   );

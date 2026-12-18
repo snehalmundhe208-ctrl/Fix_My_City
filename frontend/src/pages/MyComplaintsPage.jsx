@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { PlusCircle, Search, Filter } from 'lucide-react';
 import { ComplaintRow } from '../components/common/ComplaintRow';
 import { Mascot } from '../components/common/Mascot';
+import { PageHeader } from '../components/common/PageHeader';
 import { useCivic } from '../context/CivicContext';
 import { useAuth } from '../context/AuthContext';
 
@@ -22,25 +23,21 @@ export const MyComplaintsPage = () => {
   });
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
-      
-      {/* Header */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">My Reported Complaints</h1>
-          <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
-            Track resolution milestones, officer assignments, and statutory SLA timelines
-          </p>
-        </div>
-
-        <Link
-          to="/report"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-bold shadow-xs transition-all"
-        >
-          <PlusCircle className="w-4 h-4" />
-          <span>+ Report New Issue</span>
-        </Link>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="My Reported Complaints"
+        subtitle="Track resolution milestones, officer assignments, and statutory SLA timelines"
+        breadcrumb={[{ label: 'Citizen Dashboard', to: '/dashboard' }, { label: 'My Complaints' }]}
+        rightContent={
+          <Link
+            to="/report"
+            className="btn-saffron min-h-[44px]"
+          >
+            <PlusCircle className="w-4 h-4" aria-hidden="true" />
+            <span>Report New Issue</span>
+          </Link>
+        }
+      />
 
       {/* Filter Tabs */}
       <div className="bg-white rounded-2xl border border-gray-200 p-3 shadow-xs flex items-center gap-2 overflow-x-auto text-xs font-semibold">

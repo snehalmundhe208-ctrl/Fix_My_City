@@ -1,6 +1,7 @@
 import React from 'react';
 import { BarChart3, TrendingUp, CheckCircle, Clock, AlertTriangle } from 'lucide-react';
 import { useCivic } from '../../context/CivicContext';
+import { PageHeader } from '../../components/common/PageHeader';
 
 export const AdminReportsPage = () => {
   const { stats, complaints } = useCivic();
@@ -10,16 +11,17 @@ export const AdminReportsPage = () => {
   const resolutionRate = total > 0 ? Math.round((resolved / total) * 100) : 100;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-xs flex items-center justify-between">
-        <div>
-          <h2 className="text-xl font-bold text-gray-900">Civic Redressal Analytics & SLA Reports</h2>
-          <p className="text-xs text-gray-500 mt-0.5">Statutory compliance reports across all 14 Municipal Wards</p>
-        </div>
-        <span className="text-xs font-bold px-3 py-1 bg-navy-50 text-navy-800 border border-navy-200 rounded-full">
-          Monthly Redressal Audit
-        </span>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Civic Redressal Analytics & SLA Reports"
+        subtitle="Statutory compliance reports across all 14 Municipal Wards"
+        breadcrumb={[{ label: 'Admin', to: '/admin' }, { label: 'Reports' }]}
+        rightContent={
+          <span className="text-xs font-bold px-3 py-1.5 bg-navy-50 text-navy-800 border border-navy-200 rounded-[2px]">
+            Monthly Redressal Audit
+          </span>
+        }
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-xs">

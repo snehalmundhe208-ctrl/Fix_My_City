@@ -1,6 +1,7 @@
 import React from 'react';
 import { Award, AlertTriangle, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { useCivic } from '../../context/CivicContext';
+import { PageHeader } from '../../components/common/PageHeader';
 
 export const AdminCompensationPage = () => {
   const { complaints } = useCivic();
@@ -9,18 +10,17 @@ export const AdminCompensationPage = () => {
   const eligibleBreachedComplaints = complaints.filter(c => c.isBreached && !c.compensationCredited);
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-gray-900">Statutory SLA Delay Redressal & Compensation</h2>
-          <p className="text-xs text-gray-500 mt-0.5">Automated citizen compensation under the Municipal Right to Service Guarantee</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-bold px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full">
+    <div className="space-y-6">
+      <PageHeader
+        title="Statutory SLA Delay Redressal & Compensation"
+        subtitle="Citizen compensation under the Municipal Right to Service Guarantee"
+        breadcrumb={[{ label: 'Admin', to: '/admin' }, { label: 'Compensation' }]}
+        rightContent={
+          <span className="status-resolved">
             {compensatedComplaints.length} Compensations Disbursed
           </span>
-        </div>
-      </div>
+        }
+      />
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">

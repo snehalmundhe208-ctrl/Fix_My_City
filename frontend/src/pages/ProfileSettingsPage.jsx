@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCivic } from '../context/CivicContext';
+import { PageHeader } from '../components/common/PageHeader';
 
 export const ProfileSettingsPage = () => {
   const { currentUser, updateUserProfile, changeUserPassword } = useAuth();
@@ -75,7 +76,12 @@ export const ProfileSettingsPage = () => {
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-200">
+    <div className="space-y-6">
+      <PageHeader
+        title="Profile & Security Settings"
+        subtitle="Manage your citizen contact information, residential ward, and account password"
+        breadcrumb={[{ label: 'Citizen Dashboard', to: '/dashboard' }, { label: 'Profile & Settings' }]}
+      />
       
       {/* Page Header */}
       <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">

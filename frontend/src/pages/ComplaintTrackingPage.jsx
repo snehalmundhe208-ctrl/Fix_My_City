@@ -8,6 +8,7 @@ import {
 import { Timeline } from '../components/common/Timeline';
 import { StatusPill } from '../components/common/StatusPill';
 import { Mascot } from '../components/common/Mascot';
+import { PageHeader } from '../components/common/PageHeader';
 import { getCategoryIcon } from '../components/common/ComplaintRow';
 import { useCivic } from '../context/CivicContext';
 import { apiClient } from '../api/client';
@@ -62,21 +63,25 @@ export const ComplaintTrackingPage = () => {
 
   if (!activeComplaint) {
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 text-center space-y-4">
-        <div className="bg-white rounded-card border border-gray-200 p-8 max-w-xl mx-auto shadow-card space-y-4">
-          <h2 className="text-xl font-bold text-gray-900">Track Civic Grievance</h2>
-          <p className="text-sm text-gray-500">Enter a complaint ticket ID to inspect live resolution progress.</p>
-          <form onSubmit={handleSearchTicket} className="flex items-center gap-2 justify-center">
+      <div className="portal-container py-6 space-y-6">
+        <PageHeader
+          title="Track Civic Grievance"
+          subtitle="Enter a complaint ticket ID to inspect live stage-by-stage municipal resolution progress"
+          breadcrumb={[{ label: 'Track Complaint' }]}
+        />
+        <div className="portal-card p-8 max-w-xl mx-auto text-center space-y-4">
+          <p className="text-sm text-portal-textMuted">Enter a complaint ticket ID (e.g., CM-0001) to view status.</p>
+          <form onSubmit={handleSearchTicket} className="flex flex-col sm:flex-row items-center gap-2 justify-center">
             <input
               type="text"
               value={inputTicketId}
               onChange={(e) => setInputTicketId(e.target.value)}
-              placeholder="Enter ticket ID (e.g. CM-...)"
-              className="w-64 text-sm px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-navy-800"
+              placeholder="Enter ticket ID (e.g. CM-0001)"
+              className="portal-input sm:w-64 text-sm"
             />
             <button
               type="submit"
-              className="px-4 py-2 bg-navy-800 hover:bg-navy-900 text-white text-xs font-bold rounded-lg transition-colors"
+              className="btn-primary min-h-[44px] w-full sm:w-auto"
             >
               Track
             </button>
@@ -87,44 +92,43 @@ export const ComplaintTrackingPage = () => {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
-      {/* Search / Lookup banner */}
-      <div className="bg-white rounded-card border border-gray-200/90 shadow-card p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div>
-          <h2 className="text-lg font-bold text-gray-900">Track Civic Grievance</h2>
-          <p className="text-xs text-gray-500">Enter ticket ID to inspect stage-by-stage municipal action</p>
-        </div>
-
-        <form onSubmit={handleSearchTicket} className="flex items-center gap-2 w-full sm:w-auto">
-          <div className="relative flex-1 sm:w-64">
-            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={inputTicketId}
-              onChange={(e) => setInputTicketId(e.target.value)}
-              placeholder="e.g. CM-8921"
-              className="w-full text-xs font-semibold pl-9 pr-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-navy-800"
-            />
-          </div>
-          <button
-            type="submit"
-            className="px-4 py-2 bg-navy-800 hover:bg-navy-900 text-white text-xs font-bold rounded-lg transition-colors shadow-sm shrink-0"
-          >
-            Track
-          </button>
-        </form>
-      </div>
+    <div className="portal-container py-6 space-y-6">
+      <PageHeader
+        title="Track Civic Grievance"
+        subtitle="Enter ticket ID to inspect stage-by-stage municipal action and audit updates"
+        breadcrumb={[{ label: 'Track Complaint' }]}
+        rightContent={
+          <form onSubmit={handleSearchTicket} className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="relative flex-1 sm:w-56">
+              <Search className="w-4 h-4 text-portal-textMuted absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+              <input
+                type="text"
+                value={inputTicketId}
+                onChange={(e) => setInputTicketId(e.target.value)}
+                placeholder="e.g. CM-0001"
+                className="w-full min-h-[40px] text-xs font-semibold pl-9 pr-3 py-2 rounded-input border border-portal-borderStrong focus:outline-none focus:border-navy-800 focus:ring-2 focus:ring-navy-800/20"
+              />
+            </div>
+            <button
+              type="submit"
+              className="btn-primary min-h-[40px] text-xs shrink-0"
+            >
+              Track
+            </button>
+          </form>
+        }
+      />
 
       {isNew && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between">
+        <div className="p-4 bg-status-resolvedBg border border-status-resolvedBorder rounded-card flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+            <CheckCircle2 className="w-5 h-5 text-status-resolvedText shrink-0" aria-hidden="true" />
             <div>
-              <p className="text-sm font-bold text-emerald-900">Complaint #{activeComplaint.id} registered successfully!</p>
-              <p className="text-xs text-emerald-700">You earned +15 civic reward points. A tracking SMS has been sent.</p>
+              <p className="text-sm font-bold text-status-resolvedText">Complaint #{activeComplaint.id} registered successfully!</p>
+              <p className="text-xs text-status-resolvedText">You earned +15 civic reward points. A tracking confirmation has been recorded.</p>
             </div>
           </div>
-          <Link to="/rewards" className="text-xs font-bold text-emerald-800 underline">
+          <Link to="/rewards" className="text-xs font-bold text-status-resolvedText underline shrink-0">
             View Rewards
           </Link>
         </div>

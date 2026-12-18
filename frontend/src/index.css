@@ -4,19 +4,19 @@
 
 @layer base {
   html {
-    font-family: 'Noto Sans', 'Noto Sans Devanagari', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: 'Noto Sans', 'Mukta', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     color: #111827;
-    background-color: #F5F7FA;
+    background-color: #F4F6F9;
   }
 
   body {
-    background-color: #F5F7FA;
+    background-color: #F4F6F9;
     color: #111827;
     line-height: 1.5;
   }
 
   :focus-visible {
-    outline: 2px solid #0F1F3D;
+    outline: 2px solid #0F2A5C;
     outline-offset: 2px;
   }
 }
@@ -25,30 +25,30 @@
   /* Thin Saffron + White + Green civic portal header top strip */
   .gov-tricolor-strip {
     width: 100%;
-    height: 6px;
+    height: 4px;
     background: linear-gradient(
       to bottom,
-      #FF9933 0%,
-      #FF9933 33.333%,
+      #E8890C 0%,
+      #E8890C 33.333%,
       #FFFFFF 33.333%,
       #FFFFFF 66.666%,
-      #138808 66.666%,
-      #138808 100%
+      #15803D 66.666%,
+      #15803D 100%
     );
-    border-bottom: 1px solid #DCE2EC;
+    border-bottom: 1px solid #D8DEE8;
   }
 
-  /* 8px-grid Layout & Surface Primitives */
+  /* Flat Portal Layout & Surface Primitives (2-4px radius, 1px border, flat) */
   .portal-container {
     @apply max-w-[1200px] mx-auto px-4 sm:px-6;
   }
 
   .portal-card {
-    @apply bg-white border border-portal-border rounded-card shadow-card;
+    @apply bg-white border border-portal-border rounded-card;
   }
 
   .portal-card-interactive {
-    @apply portal-card transition-shadow duration-150 hover:shadow-cardHover hover:border-portal-borderStrong;
+    @apply portal-card transition-colors duration-150 hover:border-navy-800;
   }
 
   .portal-section-title {
@@ -59,30 +59,34 @@
     @apply text-portal-textMuted;
   }
 
-  /* Buttons (8px radius, >= 4.5:1 contrast, clear focus ring) */
+  /* Flat Buttons (3px radius, >= 4.5:1 contrast, visible focus ring) */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-btn px-4 py-2.5 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-800 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply inline-flex items-center justify-center gap-2 rounded-btn px-4 py-2 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-800 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
   }
 
   .btn-primary {
-    @apply btn bg-navy-800 text-white hover:bg-navy-700 active:bg-navy-900 shadow-portal;
+    @apply btn bg-navy-800 text-white border border-navy-800 hover:bg-navy-700 active:bg-navy-900;
+  }
+
+  .btn-saffron {
+    @apply btn bg-[#E8890C] text-[#06122B] border border-[#D47B08] hover:bg-[#D47B08] font-bold;
   }
 
   .btn-secondary {
-    @apply btn bg-white text-navy-800 border border-portal-borderStrong hover:bg-portal-surfaceMuted hover:border-navy-800 shadow-portal;
+    @apply btn bg-white text-navy-800 border border-portal-borderStrong hover:bg-portal-surfaceMuted hover:border-navy-800;
   }
 
   .btn-danger {
-    @apply btn bg-portal-danger text-white hover:bg-portal-dangerDark focus-visible:ring-portal-danger shadow-portal;
+    @apply btn bg-portal-danger text-white border border-portal-danger hover:bg-portal-dangerDark focus-visible:ring-portal-danger;
   }
 
-  /* Inputs & Form Labels (large target >= 44px, crisp label, visible focus ring) */
+  /* Inputs & Form Labels (clear 1px border, 3px radius, visible focus ring) */
   .portal-label {
-    @apply block text-sm font-semibold text-portal-text mb-2;
+    @apply block text-sm font-semibold text-portal-text mb-1.5;
   }
 
   .portal-input {
-    @apply w-full min-h-[44px] px-4 py-2.5 text-base text-portal-text bg-white border border-portal-borderStrong rounded-input placeholder:text-portal-textMuted transition-colors focus:outline-none focus:border-navy-800 focus:ring-2 focus:ring-navy-800/25 focus-visible:ring-2 focus-visible:ring-navy-800;
+    @apply w-full min-h-[44px] px-3.5 py-2 text-base text-portal-text bg-white border border-portal-borderStrong rounded-input placeholder:text-portal-textMuted transition-colors focus:outline-none focus:border-navy-800 focus:ring-2 focus:ring-navy-800/20 focus-visible:ring-2 focus-visible:ring-navy-800;
   }
 
   .portal-select {
@@ -90,36 +94,65 @@
   }
 
   .portal-textarea {
-    @apply portal-input min-h-[112px] py-3 leading-relaxed resize-y;
+    @apply portal-input min-h-[112px] py-2.5 leading-relaxed resize-y;
   }
 
   .portal-helper {
-    @apply mt-2 text-xs text-portal-textMuted;
+    @apply mt-1.5 text-xs text-portal-textMuted;
   }
 
   .portal-error {
-    @apply mt-2 text-xs font-semibold text-status-breachedText;
+    @apply mt-1.5 text-xs font-semibold text-status-breachedText;
   }
 
-  /* Status Badges (>= 4.5:1 WCAG AA contrast) */
+  /* Status Badges (Pending amber, In Progress blue, Resolved green, Breached red) */
   .status-badge {
-    @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-portal text-xs font-semibold border whitespace-nowrap;
+    @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[2px] text-xs font-semibold border whitespace-nowrap;
   }
 
   .status-pending {
-    @apply status-badge bg-status-pendingBg text-status-pendingText border-status-pendingBorder/50;
+    @apply status-badge bg-status-pendingBg text-status-pendingText border-status-pendingBorder/60;
   }
 
   .status-in-progress {
-    @apply status-badge bg-status-progressBg text-status-progressText border-status-progressBorder/50;
+    @apply status-badge bg-status-progressBg text-status-progressText border-status-progressBorder/60;
   }
 
   .status-resolved {
-    @apply status-badge bg-status-resolvedBg text-status-resolvedText border-status-resolvedBorder/50;
+    @apply status-badge bg-status-resolvedBg text-status-resolvedText border-status-resolvedBorder/60;
   }
 
   .status-breached {
-    @apply status-badge bg-status-breachedBg text-status-breachedText border-status-breachedBorder/50;
+    @apply status-badge bg-status-breachedBg text-status-breachedText border-status-breachedBorder/60;
+  }
+}
+
+/* Latest Updates flat horizontal ticker */
+@keyframes portal-ticker {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.portal-ticker-track {
+  display: inline-flex;
+  white-space: nowrap;
+  animation: portal-ticker 36s linear infinite;
+}
+
+.portal-ticker-track:hover,
+.portal-ticker-track:focus-within {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-ticker-track {
+    animation: none;
+    white-space: normal;
+    flex-wrap: wrap;
   }
 }
 
@@ -140,12 +173,12 @@ body.font-size-lg {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #F1F4F9;
+  background: #EDF1F6;
 }
 ::-webkit-scrollbar-thumb {
-  background: #BFC8D6;
-  border-radius: 4px;
+  background: #B8C4D4;
+  border-radius: 2px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94A3B8;
+  background: #8D9CB0;
 }

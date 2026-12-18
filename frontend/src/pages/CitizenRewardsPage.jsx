@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useCivic } from '../context/CivicContext';
 import { useAuth } from '../context/AuthContext';
+import { PageHeader } from '../components/common/PageHeader';
 
 export const CitizenRewardsPage = () => {
   const { complaints, rewardsCatalog, rewardPoints, redeemedRewards, redeemReward } = useCivic();
@@ -55,31 +56,26 @@ export const CitizenRewardsPage = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
-      {/* Title & Subtitle + Top Action */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
-            Citizen Rewards & Civic Guarantee
-          </h1>
-          <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
-            Earn civic points for active neighborhood reporting and unlock municipal incentives
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            const firstAffordable = rewardsCatalog.find(r => r.points <= rewardPoints);
-            if (firstAffordable) handleRedeem(firstAffordable);
-            else alert("Keep participating to earn more points!");
-          }}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-navy-950 text-xs sm:text-sm font-bold shadow-md transition-all self-start sm:self-auto"
-        >
-          <Gift className="w-4 h-4" />
-          <span>Redeem Points</span>
-        </button>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Citizen Rewards & Civic Guarantee"
+        subtitle="Earn civic points for active neighborhood reporting and unlock municipal incentives"
+        breadcrumb={[{ label: 'Citizen Dashboard', to: '/dashboard' }, { label: 'Rewards' }]}
+        rightContent={
+          <button
+            type="button"
+            onClick={() => {
+              const firstAffordable = rewardsCatalog.find(r => r.points <= rewardPoints);
+              if (firstAffordable) handleRedeem(firstAffordable);
+              else alert("Keep participating to earn more points!");
+            }}
+            className="btn-saffron min-h-[44px]"
+          >
+            <Gift className="w-4 h-4" aria-hidden="true" />
+            <span>Redeem Points</span>
+          </button>
+        }
+      />
 
       {errorMessage && (
         <div className="p-3 bg-red-50 text-red-700 text-xs font-semibold rounded-xl border border-red-200">

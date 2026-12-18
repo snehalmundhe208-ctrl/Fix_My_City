@@ -10,6 +10,7 @@ import { StatusPill } from '../../components/common/StatusPill';
 import { AssignOfficerModal } from '../../components/admin/AssignOfficerModal';
 import { UpdateStatusModal } from '../../components/admin/UpdateStatusModal';
 import { CompensationModal } from '../../components/admin/CompensationModal';
+import { PageHeader } from '../../components/common/PageHeader';
 import { useCivic } from '../../context/CivicContext';
 
 export const AdminOverviewPage = () => {
@@ -45,35 +46,21 @@ export const AdminOverviewPage = () => {
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-200">
-      
-      {/* 1. Header Banner & Quick Action */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-6 sm:p-7 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-navy-100 text-navy-800">
-              MUNICIPAL OVERVIEW
-            </span>
-            <span className="text-xs text-gray-400">• Real-time DB Synced</span>
-          </div>
-          <h2 className="text-2xl font-bold text-gray-900 tracking-tight">
-            City Redressal Operations Command
-          </h2>
-          <p className="text-sm text-gray-500 mt-1">
-            Live triage desk for municipal grievances, SLA monitoring, and statutory compensation audits.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
+    <div className="space-y-6">
+      <PageHeader
+        title="City Redressal Operations Command"
+        subtitle="Live triage desk for municipal grievances, SLA monitoring, and statutory compensation audits"
+        breadcrumb={[{ label: 'Admin', to: '/admin' }, { label: 'Overview' }]}
+        rightContent={
           <Link
             to="/admin/queue"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-900 text-white text-sm font-bold shadow-xs transition-all"
+            className="btn-primary min-h-[44px]"
           >
             <span>Open Triage Queue</span>
-            <ArrowRight className="w-4 h-4 text-emerald-400" />
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </Link>
-        </div>
-      </div>
+        }
+      />
 
       {/* 2. Dynamic 4 Stat Cards */}
       {statsError ? (

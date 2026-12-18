@@ -13,7 +13,7 @@ import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import { useCivic } from '../context/CivicContext';
 import { useAuth } from '../context/AuthContext';
-import { Mascot } from '../components/common/Mascot';
+import { PageHeader } from '../components/common/PageHeader';
 
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
@@ -161,31 +161,21 @@ export const ReportIssuePage = () => {
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
-      {/* Header bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
-        <div className="flex items-center gap-3.5">
-          <div className="hidden sm:flex items-center justify-center w-16 h-16 rounded-xl bg-white border border-portal-border shadow-card shrink-0">
-            <Mascot mood="working" className="w-14 h-14" />
-          </div>
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
-              Report a Civic Issue
-            </h1>
-            <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
-              Provide accurate details for faster resolution and municipal dispatch
-            </p>
-          </div>
-        </div>
-
-        <Link
-          to="/dashboard"
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-50 shadow-sm transition-colors w-fit"
-        >
-          <ArrowLeft className="w-3.5 h-3.5 text-gray-500" />
-          <span>← Back to Dashboard</span>
-        </Link>
-      </div>
+    <div className="max-w-4xl mx-auto py-2">
+      <PageHeader
+        title="Report a Civic Issue"
+        subtitle="Provide accurate details for faster resolution and municipal dispatch"
+        breadcrumb={[{ label: 'Citizen Dashboard', to: '/dashboard' }, { label: 'Report Issue' }]}
+        rightContent={
+          <Link
+            to="/dashboard"
+            className="btn-secondary min-h-[44px] w-fit"
+          >
+            <ArrowLeft className="w-4 h-4 text-navy-800" aria-hidden="true" />
+            <span>Back to Dashboard</span>
+          </Link>
+        }
+      />
 
       {/* Single Large White Card */}
       <div className="bg-white rounded-card border border-gray-200/90 shadow-card p-6 sm:p-10">

@@ -1,21 +1,23 @@
 import React from 'react';
 import { Users, Phone, MapPin, Briefcase, UserCheck } from 'lucide-react';
 import { useCivic } from '../../context/CivicContext';
+import { PageHeader } from '../../components/common/PageHeader';
 
 export const AdminOfficersPage = () => {
   const { officers } = useCivic();
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-xs flex items-center justify-between">
-        <div>
-          <h2 className="text-xl font-bold text-gray-900">Ward Field Engineers & Caseloads</h2>
-          <p className="text-xs text-gray-500 mt-0.5">Assigned municipal engineers across Wards 1 to 14</p>
-        </div>
-        <span className="text-xs font-bold px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full">
-          {officers.length} Active Officers
-        </span>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Ward Field Engineers & Caseloads"
+        subtitle="Assigned municipal engineers across Wards 1 to 14"
+        breadcrumb={[{ label: 'Admin', to: '/admin' }, { label: 'Officers' }]}
+        rightContent={
+          <span className="text-xs font-bold px-3 py-1.5 bg-navy-50 text-navy-800 border border-navy-200 rounded-[2px]">
+            {officers.length} Active Officers
+          </span>
+        }
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {officers.map((off) => (

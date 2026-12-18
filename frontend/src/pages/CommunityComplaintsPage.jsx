@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { ComplaintRow } from '../components/common/ComplaintRow';
 import { Mascot } from '../components/common/Mascot';
+import { PageHeader } from '../components/common/PageHeader';
 import { useCivic } from '../context/CivicContext';
 import { useAuth } from '../context/AuthContext';
 
@@ -75,43 +76,35 @@ export const CommunityComplaintsPage = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 animate-in fade-in duration-200">
-      
-      {/* Title & Subtitle + Top Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
-            Community Grievances & Discussions
-          </h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Browse verified municipal issues, upvote priority bottlenecks, and participate in local neighborhood redressal
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2.5">
+    <div className="portal-container py-6 space-y-6">
+      <PageHeader
+        title="Community Grievances & Discussions"
+        subtitle="Browse verified municipal issues, upvote priority bottlenecks, and participate in local neighborhood redressal"
+        breadcrumb={[{ label: 'Community' }]}
+        rightContent={
           <button
             type="button"
             onClick={handleReportClick}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-bold shadow-xs transition-all"
+            className="btn-saffron min-h-[44px]"
           >
-            <PlusCircle className="w-4 h-4" />
-            <span>+ Report an Issue</span>
+            <PlusCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Report an Issue</span>
           </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* Guest Notice Banner if unauthenticated */}
       {!isAuthenticated && (
-        <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-900">
+        <div className="p-4 bg-status-pendingBg border border-status-pendingBorder/60 rounded-card flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-status-pendingText">
           <div className="flex items-center gap-2">
-            <Lock className="w-4 h-4 text-amber-600 shrink-0" />
+            <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>
               <strong>Guest Browsing Mode:</strong> You can view all municipal issues. To upvote, endorse, or comment, please sign in.
             </span>
           </div>
           <Link
             to="/login?redirect=/community"
-            className="px-4 py-1.5 rounded-lg bg-navy-800 hover:bg-navy-900 text-white font-bold shrink-0 text-center transition-colors shadow-2xs"
+            className="btn-primary text-xs shrink-0 text-center"
           >
             Sign In to Participate
           </Link>
@@ -119,30 +112,30 @@ export const CommunityComplaintsPage = () => {
       )}
 
       {/* Filter and Search Bar */}
-      <div className="bg-white rounded-2xl border border-gray-200 shadow-xs p-5 space-y-4">
+      <div className="portal-card p-5 space-y-4">
         <div className="flex flex-col md:flex-row items-center justify-between gap-3">
           {/* Search input */}
           <div className="relative flex-1 w-full">
-            <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-portal-textMuted absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search community issues by keyword, ticket ID, or locality..."
-              className="w-full text-sm pl-10 pr-4 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-navy-800"
+              className="portal-input pl-10 text-sm"
             />
           </div>
 
           {/* Filter by Ward selector */}
           <div className="flex items-center gap-2 w-full md:w-auto">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-600 shrink-0">
-              <Filter className="w-4 h-4 text-navy-800" />
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-portal-textSecondary shrink-0">
+              <Filter className="w-4 h-4 text-navy-800" aria-hidden="true" />
               <span>Ward:</span>
             </div>
             <select
               value={selectedWard}
               onChange={(e) => setSelectedWard(e.target.value)}
-              className="text-xs font-bold px-3 py-2.5 rounded-xl border border-gray-300 bg-white text-navy-800 focus:outline-none focus:ring-2 focus:ring-navy-800"
+              className="portal-select text-xs font-bold text-navy-800 min-w-[170px]"
             >
               {wards.map(w => (
                 <option key={w} value={w}>{w === 'All' ? 'All Municipal Wards' : w}</option>
@@ -152,8 +145,8 @@ export const CommunityComplaintsPage = () => {
         </div>
 
         {/* Category Filter Chips */}
-        <div className="flex items-center gap-2 overflow-x-auto pt-2 border-t border-gray-100">
-          <span className="text-xs font-bold text-gray-400 uppercase tracking-wider whitespace-nowrap mr-1">
+        <div className="flex items-center gap-2 overflow-x-auto pt-3 border-t border-portal-border">
+          <span className="text-xs font-bold text-portal-textMuted uppercase tracking-wider whitespace-nowrap mr-1">
             Category:
           </span>
           {categories.map((cat) => (
@@ -161,10 +154,10 @@ export const CommunityComplaintsPage = () => {
               key={cat}
               type="button"
               onClick={() => setSelectedCategory(cat)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
+              className={`px-3 py-1.5 rounded-[2px] text-xs font-semibold whitespace-nowrap border transition-colors ${
                 selectedCategory === cat
-                  ? 'bg-navy-800 text-white font-bold shadow-2xs'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  ? 'bg-navy-800 text-white border-navy-800'
+                  : 'bg-portal-surfaceMuted text-portal-textSecondary border-portal-border hover:border-navy-800'
               }`}
             >
               {cat}
@@ -174,26 +167,26 @@ export const CommunityComplaintsPage = () => {
       </div>
 
       {/* Complaints List in Single White Card */}
-      <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
-        <div className="p-5 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
+      <div className="portal-card overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-portal-border flex flex-wrap items-center justify-between gap-2 bg-portal-surfaceMuted">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-gray-700 uppercase tracking-wider">
+            <span className="text-xs font-bold text-navy-800 uppercase tracking-wider">
               Showing {filteredComplaints.length} Issues
             </span>
             {selectedWard !== 'All' && (
-              <span className="text-xs font-semibold text-navy-800 bg-navy-50 border border-navy-200 px-2.5 py-0.5 rounded-full">
+              <span className="text-xs font-semibold text-navy-800 bg-white border border-portal-borderStrong px-2 py-0.5 rounded-[2px]">
                 {selectedWard}
               </span>
             )}
           </div>
-          <span className="text-xs text-gray-500">Click any issue to view details or discussion thread</span>
+          <span className="text-xs text-portal-textMuted">Click any issue to view details or discussion thread</span>
         </div>
 
         {filteredComplaints.length === 0 ? (
-          <div className="p-16 text-center space-y-2 flex flex-col items-center">
-            <Mascot mood="confused" className="w-24 h-24 mb-1" />
-            <p className="text-base font-bold text-gray-700">No issues found matching your filters</p>
-            <p className="text-xs text-gray-400">Try clearing the search term or switching to "All Wards"</p>
+          <div className="p-12 text-center space-y-2 flex flex-col items-center">
+            <Mascot mood="confused" className="w-20 h-20 mb-1" />
+            <p className="text-base font-bold text-portal-text">No issues found matching your filters</p>
+            <p className="text-xs text-portal-textMuted">Try clearing the search term or switching to "All Wards"</p>
           </div>
         ) : (
           <div className="divide-y divide-gray-100">
