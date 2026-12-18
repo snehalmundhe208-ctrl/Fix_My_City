@@ -58,17 +58,18 @@ def run_tests():
         print_step(2, "MFA OTP Verification", False, str(e))
         return
 
-    # 3. Test Bcrypt Login (Valid password and Invalid password)
+    # 3. Test Bcrypt Direct Login (Valid password -> JWT token, Invalid password -> 401)
     try:
         # Invalid password check
         wrong_res = requests.post(f"{BASE_URL}/auth/login", json={"email": citizen_email, "password": "wrongpassword"})
-        wrong_pass = (wrong_res.status_code == 401)
+        wrong_pass = (wrong_res.status_code == 401 and wrong_res.json().get("detail") == "Incorrect email or password.")
 
-        # Valid password check
+        # Valid password check (direct JWT, no OTP)
         valid_res = requests.post(f"{BASE_URL}/auth/login", json={"email": citizen_email, "password": "citizenSecurePassword123"})
         valid_data = valid_res.json()
-        step3_pass = wrong_pass and (valid_res.status_code == 200 and valid_data.get("requireMfa") == True)
-        print_step(3, "Bcrypt Password Hashing & Authentication", step3_pass, "Wrong password -> 401 Unauthorized; Correct bcrypt password -> 200 OK + MFA challenge")
+        direct_token = valid_data.get("token")
+        step3_pass = wrong_pass and (valid_res.status_code == 200 and direct_token is not None and not valid_data.get("requireMfa"))
+        print_step(3, "Bcrypt Direct Login (No OTP)", step3_pass, "Wrong password -> 401 'Incorrect email or password.'; Correct password -> 200 OK + direct JWT")
         results["3. Bcrypt Login"] = step3_pass
     except Exception as e:
         print_step(3, "Bcrypt Login", False, str(e))
@@ -144,16 +145,14 @@ def run_tests():
     except Exception as e:
         print_step(6, "Role Protection", False, str(e))
 
-    # 7. Admin Login & JWT Issuance
+    # 7. Admin Direct Login & JWT Issuance
     try:
         admin_login = requests.post(f"{BASE_URL}/auth/login", json={"email": "admin@fixmycity.org", "password": "adminSecure123"})
         admin_login_data = admin_login.json()
-        admin_otp = admin_login_data.get("demoOtp")
-        admin_verify = requests.post(f"{BASE_URL}/auth/verify-otp", json={"email": "admin@fixmycity.org", "otp": admin_otp})
-        admin_token = admin_verify.json().get("token")
+        admin_token = admin_login_data.get("token")
         admin_headers = {"Authorization": f"Bearer {admin_token}"}
-        step7_pass = (admin_verify.status_code == 200 and admin_token is not None and admin_verify.json()["user"]["role"] == "Admin")
-        print_step(7, "Admin Authentication & Admin JWT Issuance", step7_pass, f"Admin token obtained, Role: {admin_verify.json()['user']['role']}")
+        step7_pass = (admin_login.status_code == 200 and admin_token is not None and admin_login_data["user"]["role"] == "Admin")
+        print_step(7, "Admin Authentication & Admin JWT Issuance", step7_pass, f"Admin token obtained directly, Role: {admin_login_data['user']['role']}")
         results["7. Admin Login"] = step7_pass
     except Exception as e:
         print_step(7, "Admin Login", False, str(e))

@@ -18,6 +18,7 @@ import email_utils
 def cleanup_test_user(email: str):
     db = SessionLocal()
     try:
+        db.query(models.LoginAttempt).filter(models.LoginAttempt.email == email).delete()
         db.query(models.OtpSession).filter(models.OtpSession.email == email).delete()
         db.query(models.User).filter(models.User.email == email).delete()
         db.commit()
@@ -28,9 +29,10 @@ def cleanup_test_user(email: str):
 def run_otp_security_tests():
     client = TestClient(main.app)
     test_email = "otp.security.test@example.com"
+    unknown_email = "unknown.security.test@example.com"
     user_a_email = "alice.citizen@example.org"
     user_b_email = "bob.resident@example.net"
-    for addr in (test_email, user_a_email, user_b_email):
+    for addr in (test_email, unknown_email, user_a_email, user_b_email):
         cleanup_test_user(addr)
 
     captured_emails = []
@@ -93,32 +95,62 @@ def run_otp_security_tests():
             assert reuse_res.status_code == 400, f"OTP reuse should fail, got {reuse_res.status_code}"
             print("[PASS] 3. OTP is strictly single-use (second verification rejected).")
 
-            # 4. Login omits demoOtp and sends new OTP; Resend invalidates previous OTP
+            # 4. Direct password login returns JWT directly (NO OTP) & Resend invalidates older OTP
+            emails_before_login = len(captured_emails)
             login_res = client.post("/api/auth/login", json={
                 "email": test_email,
                 "password": "TestPassword123!"
             })
             assert login_res.status_code == 200, login_res.text
-            assert "demoOtp" not in login_res.json(), "demoOtp leaked in login"
-            first_login_otp = captured_emails[-1]["otp"]
+            login_json = login_res.json()
+            assert set(login_json.keys()) == {"success", "token", "user"}, f"Unexpected login keys: {login_json}"
+            assert login_json["success"] is True
+            assert len(captured_emails) == emails_before_login, "Login must NOT send OTP email"
+            direct_token = login_json["token"]
+            assert direct_token, f"Login must return JWT token directly: {login_json}"
+            assert login_json["user"]["email"] == test_email
+
+            me_res = client.get("/api/auth/me", headers={"Authorization": f"Bearer {direct_token}"})
+            assert me_res.status_code == 200, me_res.text
+            assert me_res.json()["email"] == test_email
+
+            # Wrong password & unknown email return identical 401 message
+            bad_pw_res = client.post("/api/auth/login", json={
+                "email": test_email,
+                "password": "WrongPassword999!"
+            })
+            assert bad_pw_res.status_code == 401, bad_pw_res.text
+            assert bad_pw_res.json()["detail"] == "Incorrect email or password."
+
+            unknown_res = client.post("/api/auth/login", json={
+                "email": unknown_email,
+                "password": "AnyPassword123!"
+            })
+            assert unknown_res.status_code == 401, unknown_res.text
+            assert unknown_res.json()["detail"] == "Incorrect email or password."
+
+            # Resend invalidates older pending registration/forgot-password OTP
+            resend_seed_res = client.post("/api/auth/forgot-password", json={"email": test_email})
+            assert resend_seed_res.status_code == 200, resend_seed_res.text
+            first_pending_otp = captured_emails[-1]["otp"]
 
             resend_res = client.post("/api/auth/resend-otp", json={"email": test_email})
             assert resend_res.status_code == 200, resend_res.text
             assert "demoOtp" not in resend_res.json(), "demoOtp leaked in resend-otp"
-            second_login_otp = captured_emails[-1]["otp"]
+            second_pending_otp = captured_emails[-1]["otp"]
 
             old_try = client.post("/api/auth/verify-otp", json={
                 "email": test_email,
-                "otp": first_login_otp
+                "otp": first_pending_otp
             })
             assert old_try.status_code == 400, "Superseded OTP should be invalidated"
 
             new_try = client.post("/api/auth/verify-otp", json={
                 "email": test_email,
-                "otp": second_login_otp
+                "otp": second_pending_otp
             })
             assert new_try.status_code == 200, new_try.text
-            print("[PASS] 4. Login & Resend omit demoOtp; Resend invalidates older OTP.")
+            print("[PASS] 4. Direct login returns JWT (no OTP), 401 matches for wrong/missing email, and Resend invalidates older OTP.")
 
             # 5. Forgot Password omits demoOtp, rejects master OTP "482910", and supports reset
             fp_res = client.post("/api/auth/forgot-password", json={"email": test_email})
@@ -239,7 +271,104 @@ def run_otp_security_tests():
             assert cross_try.status_code == 400
             assert client.post("/api/auth/verify-otp", json={"email": user_a_email, "otp": mail_a["otp"]}).status_code == 200
             assert client.post("/api/auth/verify-otp", json={"email": user_b_email, "otp": mail_b["otp"]}).status_code == 200
-            print("[PASS] 8. Multi-user registration/login sends OTPs exclusively to each user's registered email.")
+            print("[PASS] 8. Multi-user registration/forgot-password sends OTPs exclusively to each user's registered email.")
+
+            # 8b. Login brute-force protection (5 failed attempts -> 15-min 429 lockout) & Forgot-Password reset -> direct login
+            # Note: test_email already had 1 wrong password attempt in step 4; clear login_attempts cleanly first
+            db = SessionLocal()
+            try:
+                db.query(models.LoginAttempt).filter(models.LoginAttempt.email == test_email).delete()
+                u = db.query(models.User).filter(models.User.email == test_email).first()
+                u.otp_failed_attempts = 0
+                u.otp_locked_until = None
+                db.commit()
+            finally:
+                db.close()
+
+            for attempt in range(1, 5):
+                bad = client.post("/api/auth/login", json={
+                    "email": test_email,
+                    "password": f"WrongPass_{attempt}"
+                })
+                assert bad.status_code == 401, f"Attempt {attempt} expected 401, got {bad.status_code}"
+                assert bad.json()["detail"] == "Incorrect email or password."
+
+            bad5 = client.post("/api/auth/login", json={
+                "email": test_email,
+                "password": "WrongPass_5"
+            })
+            assert bad5.status_code == 429, f"5th failed login expected 429 lock, got {bad5.status_code}"
+            assert bad5.json()["detail"] == "Too many failed attempts. Try again after 15 minutes."
+
+            locked_valid = client.post("/api/auth/login", json={
+                "email": test_email,
+                "password": "TestPassword123!"
+            })
+            assert locked_valid.status_code == 429, "Locked account must stay 429 even with correct password"
+            assert locked_valid.json()["detail"] == "Too many failed attempts. Try again after 15 minutes."
+
+            db = SessionLocal()
+            try:
+                la = db.query(models.LoginAttempt).filter(models.LoginAttempt.email == test_email).first()
+                assert la is not None and la.locked_until is not None
+                lock_mins = (la.locked_until - datetime.utcnow()).total_seconds() / 60.0
+                assert 14.0 <= lock_mins <= 15.1, f"Expected ~15 min login lock, got {lock_mins}"
+                # Simulate lock expiry -> valid login succeeds and resets failed_attempts
+                la.locked_until = datetime.utcnow() - timedelta(seconds=5)
+                db.commit()
+            finally:
+                db.close()
+
+            unlocked_ok = client.post("/api/auth/login", json={
+                "email": test_email,
+                "password": "TestPassword123!"
+            })
+            assert unlocked_ok.status_code == 200, unlocked_ok.text
+            assert unlocked_ok.json().get("token")
+
+            # Verify seeded Admin & Citizen direct password login
+            admin_ok = client.post("/api/auth/login", json={
+                "email": "admin@fixmycity.org",
+                "password": "adminSecure123"
+            })
+            assert admin_ok.status_code == 200, admin_ok.text
+            admin_json = admin_ok.json()
+            assert set(admin_json.keys()) == {"success", "token", "user"}
+            assert admin_json["user"]["role"] == "Admin"
+
+            citizen_ok = client.post("/api/auth/login", json={
+                "email": "amit.sharma@example.com",
+                "password": "citizenPass123"
+            })
+            assert citizen_ok.status_code == 200, citizen_ok.text
+            citizen_json = citizen_ok.json()
+            assert set(citizen_json.keys()) == {"success", "token", "user"}
+            assert citizen_json["user"]["role"] == "Citizen"
+
+            # Verify Forgot Password -> Email OTP -> Reset Password -> Direct Login with new password
+            fp_ok = client.post("/api/auth/forgot-password", json={"email": test_email})
+            assert fp_ok.status_code == 200
+            fp_otp = captured_emails[-1]["otp"]
+            reset_ok = client.post("/api/auth/reset-password", json={
+                "email": test_email,
+                "otp": fp_otp,
+                "new_password": "ResetSuccessPassword789!"
+            })
+            assert reset_ok.status_code == 200, reset_ok.text
+
+            old_pw_login = client.post("/api/auth/login", json={
+                "email": test_email,
+                "password": "TestPassword123!"
+            })
+            assert old_pw_login.status_code == 401
+
+            new_pw_login = client.post("/api/auth/login", json={
+                "email": test_email,
+                "password": "ResetSuccessPassword789!"
+            })
+            assert new_pw_login.status_code == 200, new_pw_login.text
+            assert new_pw_login.json().get("token")
+            print("[PASS] 8b. 5 failed login attempts trigger 15-min 429 lockout; Admin/Citizen direct login & forgot-password OTP reset work.")
 
         # 9. Verify Gmail SMTP (smtp.gmail.com:587 STARTTLS), exclusive backend/.env reading, and From=SMTP_USER
         mock_smtp_instance = MagicMock()
@@ -315,9 +444,9 @@ def run_otp_security_tests():
                 assert "123456" not in str(err)
                 print("[PASS] 11. Placeholder credentials and auth errors fail cleanly without leaking secrets or OTP.")
 
-        print("\nALL 11 GMAIL SMTP & OTP SECURITY TESTS PASSED!")
+        print("\nALL 12 GMAIL SMTP, DIRECT LOGIN & OTP SECURITY TESTS PASSED!")
     finally:
-        for addr in (test_email, user_a_email, user_b_email):
+        for addr in (test_email, unknown_email, user_a_email, user_b_email):
             cleanup_test_user(addr)
 
 

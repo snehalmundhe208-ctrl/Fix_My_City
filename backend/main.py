@@ -396,6 +396,58 @@ OTP_EXPIRY_MINUTES = 3
 OTP_MAX_ATTEMPTS = 5
 OTP_LOCK_MINUTES = 15
 
+LOGIN_MAX_ATTEMPTS = 5
+LOGIN_LOCK_MINUTES = 15
+LOGIN_LOCK_MESSAGE = "Too many failed attempts. Try again after 15 minutes."
+INVALID_CREDENTIALS_MESSAGE = "Incorrect email or password."
+
+
+def _check_login_lock(email_clean: str, db: Session) -> None:
+    """Enforce 15-minute login lockout after 5 incorrect password attempts."""
+    attempt = db.query(models.LoginAttempt).filter(models.LoginAttempt.email == email_clean).first()
+    if not attempt or not attempt.locked_until:
+        return
+    now = datetime.utcnow()
+    if now < attempt.locked_until:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=LOGIN_LOCK_MESSAGE,
+        )
+    attempt.failed_attempts = 0
+    attempt.locked_until = None
+    attempt.updated_at = now
+    db.commit()
+
+
+def _record_failed_login(email_clean: str, db: Session) -> None:
+    """Increment failed login attempts for an email and lock for 15 minutes at 5 failures."""
+    now = datetime.utcnow()
+    attempt = db.query(models.LoginAttempt).filter(models.LoginAttempt.email == email_clean).first()
+    if not attempt:
+        attempt = models.LoginAttempt(email=email_clean, failed_attempts=0, locked_until=None, updated_at=now)
+        db.add(attempt)
+    attempt.failed_attempts = (attempt.failed_attempts or 0) + 1
+    attempt.updated_at = now
+
+    if attempt.failed_attempts >= LOGIN_MAX_ATTEMPTS:
+        attempt.locked_until = now + timedelta(minutes=LOGIN_LOCK_MINUTES)
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=LOGIN_LOCK_MESSAGE,
+        )
+    db.commit()
+
+
+def _clear_login_attempts(email_clean: str, db: Session) -> None:
+    """Reset failed login counter on successful authentication."""
+    attempt = db.query(models.LoginAttempt).filter(models.LoginAttempt.email == email_clean).first()
+    if attempt and (attempt.failed_attempts or attempt.locked_until):
+        attempt.failed_attempts = 0
+        attempt.locked_until = None
+        attempt.updated_at = datetime.utcnow()
+        db.commit()
+
 
 def _serialize_user(user: models.User) -> dict:
     return {
@@ -525,33 +577,26 @@ def _validate_and_consume_otp(user: models.User, otp_input: str, db: Session) ->
 @app.post("/api/auth/login")
 def login(req: schemas.LoginRequest, db: Session = Depends(get_db)):
     email_clean = req.email.strip().lower()
+    _check_login_lock(email_clean, db)
+
     user = db.query(models.User).filter(models.User.email == email_clean).first()
 
-    if not user:
+    if not user or not user.hashed_password or not verify_password(req.password, user.hashed_password):
+        _record_failed_login(email_clean, db)
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Account not found. Please register first."
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=INVALID_CREDENTIALS_MESSAGE,
         )
 
-    # Verify bcrypt password
-    if user.hashed_password:
-        if not verify_password(req.password, user.hashed_password):
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Incorrect password."
-            )
-    else:
-        user.hashed_password = hash_password(req.password)
-        db.commit()
+    _clear_login_attempts(email_clean, db)
 
-    _issue_and_email_otp(user, db, purpose="Login Verification")
+    access_token = create_access_token(
+        data={"sub": user.id, "email": user.email, "role": user.role}
+    )
 
     return {
         "success": True,
-        "requireMfa": True,
-        "email": user.email,
-        "otpExpiresInSeconds": OTP_EXPIRY_MINUTES * 60,
-        "message": "A 6-digit verification code has been sent to your registered email.",
+        "token": access_token,
         "user": _serialize_user(user),
     }
 

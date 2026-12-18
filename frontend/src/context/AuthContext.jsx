@@ -43,15 +43,17 @@ export const AuthProvider = ({ children }) => {
 
   const initiateLogin = async (email, password, role = 'Citizen') => {
     const res = await apiClient.post('/auth/login', { email, password, role });
-    if (!res || !res.user) {
+    if (!res || !res.token || !res.user) {
       throw new Error("Invalid login response from server.");
     }
-    const targetUser = {
+    const loggedInUser = {
       ...res.user,
       initials: (res.user.name || "U").split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2)
     };
-    setPendingMfaUser(targetUser);
-    return { success: true, requireMfa: true, user: targetUser };
+    localStorage.setItem('fixmycity_token', res.token);
+    localStorage.setItem('fixmycity_user', JSON.stringify(loggedInUser));
+    setCurrentUser(loggedInUser);
+    return { success: true, token: res.token, user: loggedInUser };
   };
 
   const verifyMfaOtp = async (otp) => {

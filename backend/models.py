@@ -29,6 +29,15 @@ class OtpSession(Base):
     attempts = Column(Integer, default=0)
     created_at = Column(DateTime, default=datetime.utcnow)
 
+
+class LoginAttempt(Base):
+    __tablename__ = "login_attempts"
+
+    email = Column(String, primary_key=True, index=True)
+    failed_attempts = Column(Integer, default=0)
+    locked_until = Column(DateTime, nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow)
+
 class Officer(Base):
     __tablename__ = "officers"
 

@@ -30,8 +30,12 @@ export const LoginPage = () => {
 
     const role = email.toLowerCase().includes('admin') ? 'Admin' : 'Citizen';
     try {
-      await initiateLogin(email, password, role);
-      navigate(redirectPath ? `/mfa?redirect=${encodeURIComponent(redirectPath)}` : '/mfa');
+      const result = await initiateLogin(email, password, role);
+      const target =
+        result?.user?.role === 'Admin'
+          ? '/admin'
+          : (redirectPath || '/dashboard');
+      navigate(target, { replace: true });
     } catch (err) {
       setError(err.message || 'Login failed. Please check credentials.');
     } finally {
