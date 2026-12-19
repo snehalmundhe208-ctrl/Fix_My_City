@@ -10,6 +10,7 @@ import { AssignOfficerModal } from '../components/admin/AssignOfficerModal';
 import { UpdateStatusModal } from '../components/admin/UpdateStatusModal';
 import { CompensationModal } from '../components/admin/CompensationModal';
 import { useCivic } from '../context/CivicContext';
+import { formatUtcToKolkata } from '../utils/dateTime';
 
 export const AdminDashboard = () => {
   const { complaints, officers, stats } = useCivic();
@@ -210,7 +211,7 @@ export const AdminDashboard = () => {
                     Officer: <strong>{c.assignedOfficer ? c.assignedOfficer.name : "Unassigned"}</strong>
                   </span>
                   <span>•</span>
-                  <span className="text-amber-700 font-medium">Target: {c.slaDeadline || "48h"}</span>
+                  <span className="text-amber-700 font-medium">Target: {c.slaDeadline ? formatUtcToKolkata(c.slaDeadline) : "48h"}</span>
                 </div>
               </div>
 

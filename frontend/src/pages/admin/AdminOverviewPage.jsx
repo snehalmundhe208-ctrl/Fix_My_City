@@ -12,6 +12,7 @@ import { UpdateStatusModal } from '../../components/admin/UpdateStatusModal';
 import { CompensationModal } from '../../components/admin/CompensationModal';
 import { PageHeader } from '../../components/common/PageHeader';
 import { useCivic } from '../../context/CivicContext';
+import { formatUtcToKolkata } from '../../utils/dateTime';
 
 export const AdminOverviewPage = () => {
   const { complaints, officers, stats, statsLoading, statsError, refreshComplaints } = useCivic();
@@ -222,7 +223,7 @@ export const AdminOverviewPage = () => {
                     </h4>
 
                     <p className="text-xs text-portal-textMuted mt-0.5">
-                      Target: <strong className="text-status-breachedText">{c.slaDeadline || '24h statutory'}</strong> • Officer: {c.assignedOfficer ? c.assignedOfficer.name : 'Unassigned'}
+                      Target: <strong className="text-status-breachedText">{c.slaDeadline ? formatUtcToKolkata(c.slaDeadline) : '24h statutory'}</strong> • Officer: {c.assignedOfficer ? c.assignedOfficer.name : 'Unassigned'}
                     </p>
                   </div>
 

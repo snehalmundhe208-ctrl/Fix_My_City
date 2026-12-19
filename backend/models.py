@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, Text, Boolean, ForeignKey, DateTime, Float, UniqueConstraint
 from sqlalchemy.orm import relationship
-from datetime import datetime
+from datetime import datetime, timezone
 from database import Base
 
 class User(Base):
@@ -77,7 +77,7 @@ class Complaint(Base):
     sla_deadline = Column(String, default="")
     is_breached = Column(Boolean, default=False)
     image_url = Column(String, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     # Relationships
     timeline_events = relationship("TimelineEvent", back_populates="complaint", cascade="all, delete-orphan")
@@ -140,9 +140,29 @@ class ClaimedReward(Base):
     user_email = Column(String, nullable=False)
     reward_id = Column(String, nullable=False)
     title = Column(String, nullable=False)
-    code = Column(String, nullable=False)
+    code = Column(String, nullable=False, unique=True)
     points_spent = Column(Integer, nullable=False)
     claimed_at = Column(String, nullable=False)
+
+
+class RewardTransaction(Base):
+    __tablename__ = "reward_transactions"
+    __table_args__ = (
+        UniqueConstraint("user_id", "idempotency_key", name="uq_reward_tx_user_idempotency"),
+        UniqueConstraint("claimed_reward_id", name="uq_reward_tx_claimed_reward"),
+    )
+
+    id = Column(String, primary_key=True, index=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_email = Column(String, nullable=False)
+    reward_id = Column(String, nullable=False)
+    claimed_reward_id = Column(String, ForeignKey("claimed_rewards.id", ondelete="CASCADE"), nullable=False)
+    voucher_code = Column(String, nullable=False, unique=True)
+    points_deducted = Column(Integer, nullable=False)
+    balance_before = Column(Integer, nullable=False)
+    balance_after = Column(Integer, nullable=False)
+    idempotency_key = Column(String, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 class CompensationRecord(Base):
     __tablename__ = "compensation_records"

@@ -251,10 +251,14 @@ export const CivicProvider = ({ children }) => {
     }
   };
 
-  const redeemReward = async (reward) => {
+  const redeemReward = async (reward, idempotencyKey = null) => {
     setActionError(null);
     try {
-      const res = await apiClient.post('/rewards/redeem', { reward_id: reward.id });
+      const payload = { reward_id: reward.id };
+      if (idempotencyKey) {
+        payload.idempotency_key = idempotencyKey;
+      }
+      const res = await apiClient.post('/rewards/redeem', payload);
       if (typeof res.remainingPoints === 'number') {
         setRewardPoints(res.remainingPoints);
       }

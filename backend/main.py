@@ -5,8 +5,9 @@ import re
 import shutil
 import secrets
 import uuid
+import time
 from collections import Counter
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import List, Optional, Union
 
 from dotenv import load_dotenv
@@ -15,6 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 # Base directory & environment variables
@@ -64,10 +66,21 @@ def ensure_complaint_gps_columns():
             conn.execute(text("ALTER TABLE complaints ADD COLUMN longitude FLOAT"))
 
 
+def ensure_reward_security_schema():
+    """Safely add unique index on claimed_rewards.code for existing SQLite databases when safe."""
+    with engine.begin() as conn:
+        dup = conn.execute(
+            text("SELECT code FROM claimed_rewards GROUP BY code HAVING COUNT(*) > 1 LIMIT 1")
+        ).fetchone()
+        if not dup:
+            conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_claimed_rewards_code ON claimed_rewards (code)"))
+
+
 # Ensure database tables, schema updates, and initial seed data
 Base.metadata.create_all(bind=engine)
 ensure_otp_security_columns()
 ensure_complaint_gps_columns()
+ensure_reward_security_schema()
 seed_database()
 
 app = FastAPI(
@@ -100,14 +113,48 @@ SLA_HOURS = {
     "water": 12
 }
 
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def ensure_utc(dt: Optional[datetime]) -> Optional[datetime]:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def format_utc_iso(dt: datetime) -> str:
+    return ensure_utc(dt).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def parse_utc_timestamp(value: Optional[str]) -> Optional[datetime]:
+    raw = (value or "").strip()
+    if not raw:
+        return None
+    try:
+        iso_candidate = raw[:-1] + "+00:00" if raw.endswith("Z") else raw
+        parsed = datetime.fromisoformat(iso_candidate)
+        return ensure_utc(parsed)
+    except ValueError:
+        pass
+    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S"):
+        try:
+            return datetime.strptime(raw, fmt).replace(tzinfo=timezone.utc)
+        except ValueError:
+            continue
+    return None
+
+
 def get_sla_hours(category: str) -> int:
     cat = (category or "").lower().strip()
     return SLA_HOURS.get(cat, 48)
 
 def compute_sla_deadline(created_dt: datetime, category: str) -> str:
     hours = get_sla_hours(category)
-    deadline_dt = created_dt + timedelta(hours=hours)
-    return deadline_dt.strftime("%Y-%m-%d %H:%M")
+    deadline_dt = ensure_utc(created_dt) + timedelta(hours=hours)
+    return format_utc_iso(deadline_dt)
 
 BASE_URL = (os.getenv("BASE_URL") or "").strip().rstrip("/")
 
@@ -240,6 +287,66 @@ async def _validate_and_save_evidence_image(upload_file: UploadFile) -> str:
     return f"/uploads/{saved_filename}"
 
 
+_TRUSTED_UPLOAD_FILENAME_RE = re.compile(r"^[A-Za-z0-9._-]+\.(jpg|jpeg|png|webp)$", re.IGNORECASE)
+
+
+def _validate_trusted_image_url(raw_url) -> str:
+    """Allow only verified server-generated /uploads/<filename> image URLs; reject all external/untrusted values."""
+    if not isinstance(raw_url, str):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid imageUrl. Only uploaded evidence images are allowed.",
+        )
+
+    candidate = raw_url.strip()
+    if not candidate:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid imageUrl. Only uploaded evidence images are allowed.",
+        )
+
+    if any(ch.isspace() for ch in candidate) or "?" in candidate or "#" in candidate or "\\" in candidate or ".." in candidate:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Untrusted or malformed imageUrl rejected. Upload an image file instead.",
+        )
+
+    relative_path = candidate
+    if BASE_URL and candidate.startswith(f"{BASE_URL}/uploads/"):
+        relative_path = candidate[len(BASE_URL):]
+
+    if not relative_path.startswith("/uploads/"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="External or untrusted imageUrl values are not allowed. Upload a valid JPG, PNG, or WEBP file.",
+        )
+
+    filename = relative_path[len("/uploads/"):]
+    if "/" in filename or not _TRUSTED_UPLOAD_FILENAME_RE.match(filename):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Untrusted image storage path rejected.",
+        )
+
+    uploads_root = os.path.realpath(UPLOADS_DIR)
+    resolved_path = os.path.realpath(os.path.join(uploads_root, filename))
+    if not resolved_path.startswith(uploads_root + os.sep) or not os.path.isfile(resolved_path):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Referenced upload image does not exist on server storage.",
+        )
+
+    with open(resolved_path, "rb") as f:
+        header = f.read(16)
+    if _detect_image_magic_format(header) is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Referenced upload file is not a valid image.",
+        )
+
+    return f"/uploads/{filename}"
+
+
 def _can_view_private_fields(c: models.Complaint, current_user: Optional[models.User]) -> bool:
     if not current_user:
         return False
@@ -302,16 +409,25 @@ def format_complaint(
     if img and img.startswith("/uploads/") and BASE_URL:
         img = f"{BASE_URL}{img}"
 
-    # Calculate dynamic SLA deadline if not set or ensure proper calculation
-    sla_deadline_display = c.sla_deadline
-    if not sla_deadline_display and c.created_at:
-        sla_deadline_display = compute_sla_deadline(c.created_at, c.category)
+    created_at_utc = ensure_utc(c.created_at)
 
-    # Dynamic check if SLA is breached (past deadline and not resolved)
-    is_breached_dynamic = c.is_breached
-    if not is_breached_dynamic and c.status != "Resolved" and c.created_at:
-        sla_limit = c.created_at + timedelta(hours=get_sla_hours(c.category))
-        if datetime.utcnow() > sla_limit:
+    # Parse SLA deadline in UTC (falling back safely to created_at + SLA hours for legacy/empty records)
+    sla_limit_utc = parse_utc_timestamp(c.sla_deadline)
+    if sla_limit_utc is None and created_at_utc is not None:
+        sla_limit_utc = created_at_utc + timedelta(hours=get_sla_hours(c.category))
+
+    if sla_limit_utc is not None:
+        sla_deadline_display = format_utc_iso(sla_limit_utc)
+    else:
+        sla_deadline_display = c.sla_deadline or ""
+
+    reported_date_utc = parse_utc_timestamp(c.reported_date) or created_at_utc
+    reported_date_display = format_utc_iso(reported_date_utc) if reported_date_utc else (c.reported_date or "")
+
+    # Dynamic check if SLA is breached in UTC (past deadline and not resolved)
+    is_breached_dynamic = bool(c.is_breached)
+    if not is_breached_dynamic and c.status != "Resolved" and sla_limit_utc is not None:
+        if utc_now() > sla_limit_utc:
             is_breached_dynamic = True
 
     base_data = {
@@ -326,7 +442,7 @@ def format_complaint(
         "status": c.status,
         "urgency": c.urgency,
         "reportedAt": c.reported_at,
-        "reportedDate": c.reported_date or (c.created_at.strftime("%Y-%m-%d %H:%M") if c.created_at else ""),
+        "reportedDate": reported_date_display,
         "citizenName": c.citizen_name,
         "department": c.department,
         "assignedOfficer": assigned_officer_dict,
@@ -864,6 +980,8 @@ async def create_complaint(
     image_url = None
 
     content_type = request.headers.get("content-type", "")
+    raw_image_url = None
+    has_manual_image_url = False
     if "multipart/form-data" in content_type:
         form = await request.form()
         category = (form.get("category") or "Roads").strip()
@@ -875,8 +993,12 @@ async def create_complaint(
         contact = (form.get("contact") or current_user.phone or "").strip()
         urgency = (form.get("urgency") or "Medium").strip()
         title = form.get("title")
-        if form.get("imageUrl"):
-            image_url = form.get("imageUrl")
+        if "imageUrl" in form:
+            raw_image_url = form.get("imageUrl")
+            has_manual_image_url = raw_image_url not in (None, "")
+
+        if has_manual_image_url:
+            image_url = _validate_trusted_image_url(raw_image_url)
 
         upload_file = form.get("file")
         if upload_file and hasattr(upload_file, "filename") and upload_file.filename:
@@ -895,7 +1017,10 @@ async def create_complaint(
             contact = (body.get("contact") or current_user.phone or "").strip()
             urgency = (body.get("urgency") or "Medium").strip()
             title = body.get("title")
-            image_url = body.get("imageUrl")
+            if "imageUrl" in body and body.get("imageUrl") is not None:
+                raw_image_url = body.get("imageUrl")
+                if raw_image_url != "":
+                    image_url = _validate_trusted_image_url(raw_image_url)
         except HTTPException:
             raise
         except Exception as exc:
@@ -911,11 +1036,11 @@ async def create_complaint(
     complaint_id = _next_complaint_id(db)
     target_title = (title or "").strip() or f"{category} issue at {location}"
     department = get_department_for_category(category)
-    now_dt = datetime.now()
-    now_str = now_dt.strftime("%Y-%m-%d %H:%M")
+    now_utc = utc_now()
+    now_str = format_utc_iso(now_utc)
 
-    # Calculate SLA Deadline dynamically: created_at + SLA hours
-    sla_time = compute_sla_deadline(now_dt, category)
+    # Calculate SLA Deadline dynamically in UTC: created_at + SLA hours
+    sla_time = compute_sla_deadline(now_utc, category)
 
     new_c = models.Complaint(
         id=complaint_id,
@@ -939,6 +1064,7 @@ async def create_complaint(
         sla_deadline=sla_time,
         is_breached=False,
         image_url=image_url,
+        created_at=now_utc,
     )
     db.add(new_c)
     db.flush()
@@ -1164,7 +1290,7 @@ def trigger_compensation(
             amount=req.amount,
             comp_type=req.type,
             reason=req.reason,
-            date_credited=datetime.now().strftime("%Y-%m-%d")
+            date_credited=utc_now().strftime("%Y-%m-%d")
         )
         db.add(comp_rec)
     else:
@@ -1231,6 +1357,22 @@ def admin_reply_complaint(
     }
 
 # ==================== Rewards Endpoints ====================
+def _generate_unique_voucher_code(db: Session, static_catalog_code: Optional[str] = None) -> str:
+    """Generate a unique cryptographically random voucher code, never reusing static seeded codes."""
+    for _ in range(10):
+        candidate = f"FMC-{secrets.token_hex(2).upper()}-{secrets.token_hex(2).upper()}-{secrets.token_hex(2).upper()}"
+        if static_catalog_code and candidate == static_catalog_code:
+            continue
+        exists_claim = db.query(models.ClaimedReward.id).filter(models.ClaimedReward.code == candidate).first()
+        exists_tx = db.query(models.RewardTransaction.id).filter(models.RewardTransaction.voucher_code == candidate).first()
+        if not exists_claim and not exists_tx:
+            return candidate
+    raise HTTPException(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        detail="Unable to generate a unique voucher code. Please try again.",
+    )
+
+
 @app.get("/api/rewards")
 def list_rewards(db: Session = Depends(get_db)):
     rewards = db.query(models.RewardItem).all()
@@ -1242,52 +1384,157 @@ def list_rewards(db: Session = Depends(get_db)):
             "category": r.category,
             "icon": r.icon,
             "description": r.description,
-            "code": r.code
+            "code": ""
         } for r in rewards
     ]
+
 
 @app.post("/api/rewards/redeem")
 def redeem_reward(
     req: schemas.RedeemRequest,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user) # Must be authenticated citizen
 ):
-    reward = db.query(models.RewardItem).filter(models.RewardItem.id == req.reward_id).first()
-    if not reward:
-        raise HTTPException(status_code=404, detail="Reward catalog item not found")
+    idempotency_key = (request.headers.get("Idempotency-Key") or req.idempotency_key or "").strip() or None
 
-    if current_user.points_balance < reward.points:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Insufficient reward points: balance is {current_user.points_balance}, but {reward.points} required"
-        )
+    # End any prior read transaction (e.g. from get_current_user) before acquiring atomic write lock
+    db.rollback()
 
-    current_user.points_balance -= reward.points
+    is_sqlite = db.bind is not None and db.bind.dialect.name == "sqlite"
+    max_attempts = 5 if is_sqlite else 1
 
-    voucher_code = reward.code or f"FMC-{secrets.token_hex(2).upper()}"
-    claimed = models.ClaimedReward(
-        id=f"claim-{int(datetime.utcnow().timestamp())}-{secrets.token_hex(2)}",
-        user_email=current_user.email,
-        reward_id=reward.id,
-        title=reward.title,
-        code=voucher_code,
-        points_spent=reward.points,
-        claimed_at=datetime.now().strftime("%d %b %Y")
-    )
-    db.add(claimed)
-    db.commit()
+    for attempt in range(max_attempts):
+        try:
+            if is_sqlite:
+                db.execute(text("BEGIN IMMEDIATE"))
 
-    return {
-        "success": True,
-        "remainingPoints": current_user.points_balance,
-        "voucher": {
-            "id": claimed.id,
-            "title": claimed.title,
-            "code": claimed.code,
-            "pointsSpent": claimed.points_spent,
-            "claimedAt": claimed.claimed_at
-        }
-    }
+            reward = db.query(models.RewardItem).filter(models.RewardItem.id == req.reward_id).first()
+            if not reward:
+                db.rollback()
+                raise HTTPException(status_code=404, detail="Reward catalog item not found")
+
+            if reward.points is None or reward.points <= 0:
+                db.rollback()
+                raise HTTPException(status_code=400, detail="Invalid reward point configuration")
+
+            if idempotency_key is not None:
+                existing_tx = (
+                    db.query(models.RewardTransaction)
+                    .filter(
+                        models.RewardTransaction.user_id == current_user.id,
+                        models.RewardTransaction.idempotency_key == idempotency_key,
+                    )
+                    .first()
+                )
+                if existing_tx is not None:
+                    db.rollback()
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Duplicate redemption request detected.",
+                    )
+
+            user_row = db.query(models.User).filter(models.User.id == current_user.id).first()
+            if not user_row:
+                db.rollback()
+                raise HTTPException(status_code=404, detail="User not found")
+
+            balance_before = user_row.points_balance or 0
+            if balance_before < reward.points:
+                db.rollback()
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Insufficient reward points: balance is {balance_before}, but {reward.points} required"
+                )
+
+            updated_rows = (
+                db.query(models.User)
+                .filter(
+                    models.User.id == current_user.id,
+                    models.User.points_balance >= reward.points,
+                )
+                .update(
+                    {models.User.points_balance: models.User.points_balance - reward.points},
+                    synchronize_session=False,
+                )
+            )
+            if updated_rows != 1:
+                db.rollback()
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Insufficient reward points for redemption.",
+                )
+
+            balance_after = balance_before - reward.points
+            if balance_after < 0:
+                db.rollback()
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Insufficient reward points for redemption.",
+                )
+
+            now_utc = utc_now()
+            voucher_code = _generate_unique_voucher_code(db, reward.code)
+            claim_id = f"claim-{int(now_utc.timestamp())}-{secrets.token_hex(4)}"
+            tx_id = f"rtx-{int(now_utc.timestamp())}-{secrets.token_hex(4)}"
+
+            claimed = models.ClaimedReward(
+                id=claim_id,
+                user_email=user_row.email,
+                reward_id=reward.id,
+                title=reward.title,
+                code=voucher_code,
+                points_spent=reward.points,
+                claimed_at=now_utc.strftime("%d %b %Y"),
+            )
+            db.add(claimed)
+            db.flush()
+
+            tx = models.RewardTransaction(
+                id=tx_id,
+                user_id=user_row.id,
+                user_email=user_row.email,
+                reward_id=reward.id,
+                claimed_reward_id=claimed.id,
+                voucher_code=voucher_code,
+                points_deducted=reward.points,
+                balance_before=balance_before,
+                balance_after=balance_after,
+                idempotency_key=idempotency_key,
+                created_at=now_utc,
+            )
+            db.add(tx)
+            db.commit()
+
+            return {
+                "success": True,
+                "remainingPoints": balance_after,
+                "transactionId": tx.id,
+                "voucher": {
+                    "id": claimed.id,
+                    "title": claimed.title,
+                    "code": claimed.code,
+                    "pointsSpent": claimed.points_spent,
+                    "claimedAt": claimed.claimed_at
+                }
+            }
+        except HTTPException:
+            raise
+        except IntegrityError as exc:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Duplicate or conflicting reward redemption detected.",
+            ) from exc
+        except OperationalError as exc:
+            db.rollback()
+            if "locked" in str(exc).lower() and attempt < max_attempts - 1:
+                time.sleep(0.05 * (attempt + 1))
+                continue
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Reward service is temporarily busy. Please retry.",
+            ) from exc
 
 
 @app.get("/api/rewards/claimed")

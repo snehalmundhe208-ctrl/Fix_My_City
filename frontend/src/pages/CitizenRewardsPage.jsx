@@ -13,6 +13,7 @@ export const CitizenRewardsPage = () => {
   const { currentUser } = useAuth();
   const [activeModalVoucher, setActiveModalVoucher] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
+  const [isRedeeming, setIsRedeeming] = useState(false);
 
   const myComplaintsCount = complaints.filter(
     c => c.citizenEmail && currentUser?.email && c.citizenEmail.toLowerCase() === currentUser.email.toLowerCase()
@@ -35,12 +36,22 @@ export const CitizenRewardsPage = () => {
   ];
 
   const handleRedeem = async (reward) => {
+    if (isRedeeming) return;
     setErrorMessage('');
-    const result = await redeemReward(reward);
-    if (result.success) {
-      setActiveModalVoucher(result.voucher);
-    } else {
-      setErrorMessage(result.message);
+    setIsRedeeming(true);
+    const idempotencyKey =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `redeem-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    try {
+      const result = await redeemReward(reward, idempotencyKey);
+      if (result.success) {
+        setActiveModalVoucher(result.voucher);
+      } else {
+        setErrorMessage(result.message);
+      }
+    } finally {
+      setIsRedeeming(false);
     }
   };
 
@@ -190,10 +201,10 @@ export const CitizenRewardsPage = () => {
                   <button
                     type="button"
                     onClick={() => handleRedeem(reward)}
-                    disabled={!canAfford}
-                    className={canAfford ? 'btn-primary text-xs py-2 px-3' : 'btn bg-portal-surfaceMuted text-portal-textMuted border border-portal-border text-xs py-2 px-3 cursor-not-allowed'}
+                    disabled={!canAfford || isRedeeming}
+                    className={canAfford && !isRedeeming ? 'btn-primary text-xs py-2 px-3' : 'btn bg-portal-surfaceMuted text-portal-textMuted border border-portal-border text-xs py-2 px-3 cursor-not-allowed'}
                   >
-                    Redeem Voucher
+                    {isRedeeming ? 'Redeeming...' : 'Redeem Voucher'}
                   </button>
                 </div>
               </div>

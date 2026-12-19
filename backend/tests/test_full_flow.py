@@ -224,10 +224,12 @@ def run_tests():
         redeem_res = requests.post(f"{BASE_URL}/rewards/redeem", json={"reward_id": "r1"}, headers=citizen_headers)
         redeem_data = redeem_res.json()
         step12_pass = (
-            redeem_res.status_code == 200 
+            redeem_res.status_code == 200
             and redeem_data["success"] == True
             and redeem_data["remainingPoints"] == 15 # 115 - 100 = 15
-            and redeem_data["voucher"]["code"] == "BUS-PASS-7729"
+            and bool(redeem_data["voucher"]["code"])
+            and redeem_data["voucher"]["code"].startswith("FMC-")
+            and redeem_data["voucher"]["code"] != "BUS-PASS-7729"
         )
         print_step(12, "Redeem Reward (Points Deducted)", step12_pass, f"100 pts redeemed for Bus Pass. Voucher Code: {redeem_data.get('voucher', {}).get('code')}, Remaining Balance: {redeem_data.get('remainingPoints')} pts")
         results["12. Redeem Reward"] = step12_pass

@@ -12,6 +12,7 @@ import { PageHeader } from '../components/common/PageHeader';
 import { getCategoryIcon } from '../components/common/ComplaintRow';
 import { useCivic } from '../context/CivicContext';
 import { apiClient } from '../api/client';
+import { formatUtcToKolkata } from '../utils/dateTime';
 
 export const ComplaintTrackingPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -175,7 +176,9 @@ export const ComplaintTrackingPage = () => {
 
             <div className="flex items-center justify-between py-1.5 border-b border-portal-border">
               <span className="text-portal-textMuted font-medium">Reported On</span>
-              <span className="font-semibold text-portal-text">{activeComplaint.reportedDate || activeComplaint.reportedAt}</span>
+              <span className="font-semibold text-portal-text">
+                {activeComplaint.reportedDate ? formatUtcToKolkata(activeComplaint.reportedDate) : activeComplaint.reportedAt}
+              </span>
             </div>
 
             <div className="flex items-center justify-between py-1.5 border-b border-portal-border">
@@ -186,7 +189,7 @@ export const ComplaintTrackingPage = () => {
             <div className="flex items-center justify-between py-1.5 border-b border-portal-border">
               <span className="text-portal-textMuted font-medium">SLA Resolution Target</span>
               <span className="status-pending">
-                {activeComplaint.slaDeadline || "Within 48 Hours"}
+                {activeComplaint.slaDeadline ? formatUtcToKolkata(activeComplaint.slaDeadline) : "Within 48 Hours"}
               </span>
             </div>
 

@@ -191,13 +191,13 @@ def seed_database():
         status="In Progress",
         urgency="High",
         reported_at="2 hours ago",
-        reported_date="2026-10-29 19:15",
+        reported_date="2026-10-29T19:15:00Z",
         citizen_name="Amit Sharma",
         citizen_email="amit.sharma@example.com",
         department="Roads & Civil Infrastructure",
         assigned_officer_id="off-1",
         upvotes=42,
-        sla_deadline="2026-10-30 19:15",
+        sla_deadline="2026-10-30T19:15:00Z",
         is_breached=False,
         image_url="/images/pothole.svg"
     )
@@ -227,13 +227,13 @@ def seed_database():
         status="Pending",
         urgency="Medium",
         reported_at="3 hours ago",
-        reported_date="2026-10-29 18:15",
+        reported_date="2026-10-29T18:15:00Z",
         citizen_name="Amit Sharma",
         citizen_email="amit.sharma@example.com",
         department="Solid Waste Management",
         assigned_officer_id=None,
         upvotes=28,
-        sla_deadline="2026-10-31 18:15",
+        sla_deadline="2026-10-31T18:15:00Z",
         is_breached=False,
         image_url="/images/garbage.svg"
     )
@@ -260,13 +260,13 @@ def seed_database():
         status="Resolved",
         urgency="Critical",
         reported_at="5 days ago",
-        reported_date="2026-10-24 10:00",
+        reported_date="2026-10-24T10:00:00Z",
         citizen_name="Amit Sharma",
         citizen_email="amit.sharma@example.com",
         department="Stormwater Drainage Dept",
         assigned_officer_id="off-3",
         upvotes=68,
-        sla_deadline="2026-10-25 10:00",
+        sla_deadline="2026-10-25T10:00:00Z",
         is_breached=True,
         image_url="/images/drainage.svg"
     )

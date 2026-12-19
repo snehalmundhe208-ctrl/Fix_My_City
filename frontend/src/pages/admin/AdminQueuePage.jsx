@@ -10,6 +10,7 @@ import { CompensationModal } from '../../components/admin/CompensationModal';
 import { AdminReplyModal } from '../../components/admin/AdminReplyModal';
 import { PageHeader } from '../../components/common/PageHeader';
 import { useCivic } from '../../context/CivicContext';
+import { formatUtcToKolkata } from '../../utils/dateTime';
 
 export const AdminQueuePage = () => {
   const { complaints, officers, refreshComplaints, loading, error } = useCivic();
@@ -259,7 +260,7 @@ export const AdminQueuePage = () => {
                         {c.assignedOfficer ? c.assignedOfficer.name : 'Unassigned'}
                       </p>
                       <p className="text-[11px] text-status-pendingText font-mono mt-0.5">
-                        SLA: {c.slaDeadline || '48h'}
+                        SLA: {c.slaDeadline ? formatUtcToKolkata(c.slaDeadline) : '48h'}
                       </p>
                     </td>
 

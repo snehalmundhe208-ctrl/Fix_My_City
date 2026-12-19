@@ -169,6 +169,7 @@ class RewardItemResponse(BaseModel):
 class RedeemRequest(BaseModel):
     reward_id: str
     user_email: Optional[str] = None
+    idempotency_key: Optional[str] = None
 
 
 # --- CityAssist Chatbot Schemas ---
