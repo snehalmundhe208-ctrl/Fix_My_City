@@ -326,24 +326,47 @@ def run_otp_security_tests():
             assert unlocked_ok.status_code == 200, unlocked_ok.text
             assert unlocked_ok.json().get("token")
 
-            # Verify seeded Admin & Citizen direct password login
-            admin_ok = client.post("/api/auth/login", json={
-                "email": "admin@fixmycity.org",
-                "password": "adminSecure123"
-            })
-            assert admin_ok.status_code == 200, admin_ok.text
-            admin_json = admin_ok.json()
-            assert set(admin_json.keys()) == {"success", "token", "user"}
-            assert admin_json["user"]["role"] == "Admin"
+            # Verify Admin & Citizen direct password login using isolated test accounts (no default seed passwords)
+            temp_admin_email = "otp.test.admin@example.com"
+            cleanup_test_user(temp_admin_email)
+            db = SessionLocal()
+            try:
+                from auth_utils import hash_password as _hp
+                db.add(models.User(
+                    id="usr-otp-test-admin",
+                    name="OTP Test Admin",
+                    email=temp_admin_email,
+                    hashed_password=_hp("StrongTempAdmin#99"),
+                    ward="Ward 12",
+                    role="Admin",
+                    points_balance=0,
+                    must_change_password=False,
+                ))
+                db.commit()
+            finally:
+                db.close()
 
-            citizen_ok = client.post("/api/auth/login", json={
-                "email": "amit.sharma@example.com",
-                "password": "citizenPass123"
-            })
-            assert citizen_ok.status_code == 200, citizen_ok.text
-            citizen_json = citizen_ok.json()
-            assert set(citizen_json.keys()) == {"success", "token", "user"}
-            assert citizen_json["user"]["role"] == "Citizen"
+            try:
+                admin_ok = client.post("/api/auth/login", json={
+                    "email": temp_admin_email,
+                    "password": "StrongTempAdmin#99"
+                })
+                assert admin_ok.status_code == 200, admin_ok.text
+                admin_json = admin_ok.json()
+                assert set(admin_json.keys()) == {"success", "token", "user"}
+                assert admin_json["user"]["role"] == "Admin"
+                assert admin_json["user"]["mustChangePassword"] is False
+
+                citizen_ok = client.post("/api/auth/login", json={
+                    "email": test_email,
+                    "password": "TestPassword123!"
+                })
+                assert citizen_ok.status_code == 200, citizen_ok.text
+                citizen_json = citizen_ok.json()
+                assert set(citizen_json.keys()) == {"success", "token", "user"}
+                assert citizen_json["user"]["role"] == "Citizen"
+            finally:
+                cleanup_test_user(temp_admin_email)
 
             # Verify Forgot Password -> Email OTP -> Reset Password -> Direct Login with new password
             fp_ok = client.post("/api/auth/forgot-password", json={"email": test_email})

@@ -14,6 +14,7 @@ class User(Base):
     ward = Column(String, default="Ward 12")
     role = Column(String, default="Citizen") # "Citizen" | "Admin"
     points_balance = Column(Integer, default=450)
+    must_change_password = Column(Boolean, default=False, nullable=False)
     otp_failed_attempts = Column(Integer, default=0)
     otp_locked_until = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
@@ -63,7 +64,7 @@ class Complaint(Base):
     longitude = Column(Float, nullable=True)
     ward = Column(String, nullable=False)
     contact = Column(String, nullable=False)
-    status = Column(String, default="Pending") # "Pending", "In Progress", "Resolved"
+    status = Column(String, default="Submitted") # "Submitted", "Assigned", "In Progress", "Resolved", "Closed"
     urgency = Column(String, default="Medium")
     reported_at = Column(String, default="Recently")
     reported_date = Column(String, default="")

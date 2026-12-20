@@ -31,8 +31,8 @@ export const CitizenDashboard = () => {
     c => Boolean(c.citizenEmail && currentUser?.email && c.citizenEmail.toLowerCase() === currentUser.email.toLowerCase())
   );
 
-  const activeCount = citizenComplaints.filter(c => c.status !== 'Resolved').length;
-  const resolvedCount = citizenComplaints.filter(c => c.status === 'Resolved').length;
+  const activeCount = citizenComplaints.filter(c => c.status !== 'Resolved' && c.status !== 'Closed').length;
+  const resolvedCount = citizenComplaints.filter(c => c.status === 'Resolved' || c.status === 'Closed').length;
 
   return (
     <div className="space-y-6">

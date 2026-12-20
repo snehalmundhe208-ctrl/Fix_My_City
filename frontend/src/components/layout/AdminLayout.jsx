@@ -11,10 +11,39 @@ import { CityPinLogo } from '../common/CityPinLogo';
 import { CityAssistChat } from '../common/CityAssistChat';
 
 export const AdminLayout = () => {
-  const { currentUser, logout } = useAuth();
+  const { currentUser, logout, changeUserPassword } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [curPw, setCurPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [confirmPw, setConfirmPw] = useState('');
+  const [pwError, setPwError] = useState('');
+  const [pwSaving, setPwSaving] = useState(false);
+
+  const handleForcedPasswordChange = async (e) => {
+    e.preventDefault();
+    setPwError('');
+    if (newPw.length < 10) {
+      setPwError('New password must be at least 10 characters.');
+      return;
+    }
+    if (newPw !== confirmPw) {
+      setPwError('New passwords do not match.');
+      return;
+    }
+    setPwSaving(true);
+    try {
+      await changeUserPassword(curPw, newPw);
+      setCurPw('');
+      setNewPw('');
+      setConfirmPw('');
+    } catch (err) {
+      setPwError(err.message || 'Failed to update password.');
+    } finally {
+      setPwSaving(false);
+    }
+  };
 
   const handleLogout = () => {
     setMobileMenuOpen(false);
@@ -199,7 +228,58 @@ export const AdminLayout = () => {
 
           {/* Main Content Area */}
           <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1200px] w-full mx-auto focus:outline-none">
-            <Outlet />
+            {currentUser?.mustChangePassword ? (
+              <div className="portal-card max-w-md mx-auto p-6 space-y-4">
+                <div>
+                  <h2 className="text-lg font-bold text-navy-800">Change Initial Admin Password</h2>
+                  <p className="text-xs text-portal-textMuted mt-1">
+                    You must change the bootstrap password before accessing administrative operations.
+                  </p>
+                </div>
+                {pwError && (
+                  <div className="p-3 bg-status-breachedBg border border-status-breachedBorder/60 rounded-portal text-xs text-status-breachedText">
+                    {pwError}
+                  </div>
+                )}
+                <form onSubmit={handleForcedPasswordChange} className="space-y-3">
+                  <div>
+                    <label className="portal-label">Initial Password</label>
+                    <input
+                      type="password"
+                      value={curPw}
+                      onChange={(e) => setCurPw(e.target.value)}
+                      className="portal-input text-sm"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="portal-label">New Password (min 10 chars)</label>
+                    <input
+                      type="password"
+                      value={newPw}
+                      onChange={(e) => setNewPw(e.target.value)}
+                      className="portal-input text-sm"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="portal-label">Confirm New Password</label>
+                    <input
+                      type="password"
+                      value={confirmPw}
+                      onChange={(e) => setConfirmPw(e.target.value)}
+                      className="portal-input text-sm"
+                      required
+                    />
+                  </div>
+                  <button type="submit" disabled={pwSaving} className="btn-primary w-full min-h-[44px]">
+                    {pwSaving ? 'Updating...' : 'Update Password & Continue'}
+                  </button>
+                </form>
+              </div>
+            ) : (
+              <Outlet />
+            )}
           </main>
         </div>
       </div>

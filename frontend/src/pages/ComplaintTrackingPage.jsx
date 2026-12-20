@@ -359,7 +359,7 @@ export const ComplaintTrackingPage = () => {
           <div className="bg-white rounded-card border border-gray-200/90 shadow-card p-6 sm:p-8">
             <div className="flex items-center justify-between pb-6 border-b border-gray-100 mb-6 gap-3">
               <div className="flex items-center gap-3.5">
-                {activeComplaint.status === 'Resolved' && (
+                {(activeComplaint.status === 'Resolved' || activeComplaint.status === 'Closed') && (
                   <div className="hidden sm:flex items-center justify-center w-14 h-14 rounded-xl bg-emerald-50 border border-emerald-200 shrink-0">
                     <Mascot mood="happy" className="w-12 h-12" />
                   </div>
@@ -436,7 +436,7 @@ export const ComplaintTrackingPage = () => {
                     </p>
                   )}
                 </div>
-              ) : !feedbackLoading && activeComplaint.status !== 'Resolved' ? (
+              ) : !feedbackLoading && activeComplaint.status !== 'Resolved' && activeComplaint.status !== 'Closed' ? (
                 <p className="text-xs text-gray-500 italic">
                   Feedback will be unlocked once this complaint is marked as Resolved.
                 </p>

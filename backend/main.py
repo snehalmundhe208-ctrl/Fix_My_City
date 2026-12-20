@@ -50,6 +50,8 @@ def ensure_otp_security_columns():
             conn.execute(text("ALTER TABLE users ADD COLUMN otp_failed_attempts INTEGER DEFAULT 0"))
         if "otp_locked_until" not in user_cols:
             conn.execute(text("ALTER TABLE users ADD COLUMN otp_locked_until DATETIME"))
+        if "must_change_password" not in user_cols:
+            conn.execute(text("ALTER TABLE users ADD COLUMN must_change_password BOOLEAN DEFAULT 0 NOT NULL"))
 
         otp_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(otp_sessions)")).fetchall()}
         if "attempts" not in otp_cols:
@@ -114,13 +116,36 @@ def ensure_bugfix_schema_migrations():
                 )
 
 
+def ensure_complaint_status_migration():
+    """Safely migrate legacy complaint statuses (e.g. 'Pending') into the validated workflow."""
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE complaints SET status = 'Assigned' "
+                "WHERE (status IS NULL OR TRIM(status) = '' OR LOWER(TRIM(status)) = 'pending') "
+                "AND assigned_officer_id IS NOT NULL AND TRIM(assigned_officer_id) != ''"
+            )
+        )
+        conn.execute(
+            text(
+                "UPDATE complaints SET status = 'Submitted' "
+                "WHERE status IS NULL OR TRIM(status) = '' OR LOWER(TRIM(status)) = 'pending'"
+            )
+        )
+        for canonical in ("Submitted", "Assigned", "In Progress", "Resolved", "Closed"):
+            conn.execute(
+                text("UPDATE complaints SET status = :canonical WHERE LOWER(TRIM(status)) = :lower_val AND status != :canonical"),
+                {"canonical": canonical, "lower_val": canonical.lower()},
+            )
+
+
 def recalculate_officer_workloads(db: Session) -> list:
-    """Recalculate every officer's active_cases from non-resolved assigned complaints."""
+    """Recalculate every officer's active_cases from active (non-terminal) assigned complaints."""
     counts_rows = (
         db.query(models.Complaint.assigned_officer_id, func.count(models.Complaint.id))
         .filter(
             models.Complaint.assigned_officer_id.isnot(None),
-            models.Complaint.status != "Resolved",
+            models.Complaint.status.notin_(schemas.TERMINAL_STATUSES),
         )
         .group_by(models.Complaint.assigned_officer_id)
         .all()
@@ -160,7 +185,9 @@ ensure_otp_security_columns()
 ensure_complaint_gps_columns()
 ensure_reward_security_schema()
 ensure_bugfix_schema_migrations()
+ensure_complaint_status_migration()
 seed_database()
+ensure_complaint_status_migration()
 ensure_officer_workload_consistency()
 
 app = FastAPI(
@@ -520,9 +547,9 @@ def format_complaint(
     reported_date_utc = parse_utc_timestamp(c.reported_date) or created_at_utc
     reported_date_display = format_utc_iso(reported_date_utc) if reported_date_utc else (c.reported_date or "")
 
-    # Dynamic check if SLA is breached in UTC (past deadline and not resolved)
+    # Dynamic check if SLA is breached in UTC (past deadline and not resolved/closed)
     is_breached_dynamic = bool(c.is_breached)
-    if not is_breached_dynamic and c.status != "Resolved" and sla_limit_utc is not None:
+    if not is_breached_dynamic and c.status not in schemas.TERMINAL_STATUSES and sla_limit_utc is not None:
         if utc_now() > sla_limit_utc:
             is_breached_dynamic = True
 
@@ -672,6 +699,7 @@ def _serialize_user(user: models.User) -> dict:
         "role": user.role,
         "ward": user.ward,
         "pointsBalance": user.points_balance,
+        "mustChangePassword": bool(user.must_change_password),
     }
 
 
@@ -923,6 +951,7 @@ def reset_password(req: schemas.ResetPasswordRequest, db: Session = Depends(get_
     _validate_and_consume_otp(user, req.otp, db)
 
     user.hashed_password = hash_password(req.new_password)
+    user.must_change_password = False
     db.commit()
 
     return {"success": True, "message": "Password reset successfully. You may now log in with your new password."}
@@ -930,15 +959,7 @@ def reset_password(req: schemas.ResetPasswordRequest, db: Session = Depends(get_
 # ==================== Profile Management ====================
 @app.get("/api/auth/me")
 def get_current_user_profile(current_user: models.User = Depends(get_current_user)):
-    return {
-        "id": current_user.id,
-        "name": current_user.name,
-        "email": current_user.email,
-        "phone": current_user.phone,
-        "role": current_user.role,
-        "ward": current_user.ward,
-        "pointsBalance": current_user.points_balance
-    }
+    return _serialize_user(current_user)
 
 @app.put("/api/auth/profile")
 def update_profile(
@@ -958,15 +979,7 @@ def update_profile(
 
     return {
         "success": True,
-        "user": {
-            "id": current_user.id,
-            "name": current_user.name,
-            "email": current_user.email,
-            "phone": current_user.phone,
-            "role": current_user.role,
-            "ward": current_user.ward,
-            "pointsBalance": current_user.points_balance
-        }
+        "user": _serialize_user(current_user)
     }
 
 @app.put("/api/auth/change-password")
@@ -978,13 +991,23 @@ def change_password(
     if current_user.hashed_password and not verify_password(req.current_password, current_user.hashed_password):
         raise HTTPException(status_code=400, detail="Current password is incorrect.")
 
-    if len(req.new_password) < 6:
-        raise HTTPException(status_code=400, detail="New password must be at least 6 characters.")
+    min_len = 10 if current_user.must_change_password else 6
+    if len(req.new_password) < min_len:
+        raise HTTPException(status_code=400, detail=f"New password must be at least {min_len} characters.")
+
+    if current_user.must_change_password and req.new_password == req.current_password:
+        raise HTTPException(status_code=400, detail="New password must be different from the initial password.")
 
     current_user.hashed_password = hash_password(req.new_password)
+    current_user.must_change_password = False
     db.commit()
+    db.refresh(current_user)
 
-    return {"success": True, "message": "Password changed successfully."}
+    return {
+        "success": True,
+        "message": "Password changed successfully.",
+        "user": _serialize_user(current_user),
+    }
 
 # ==================== Complaints Endpoints ====================
 @app.get("/api/complaints")
@@ -1150,7 +1173,7 @@ async def create_complaint(
         longitude=longitude,
         ward=ward,
         contact=contact,
-        status="Pending",
+        status=schemas.ComplaintStatus.SUBMITTED.value,
         urgency=urgency,
         reported_at="Just now",
         reported_date=now_str,
@@ -1286,7 +1309,7 @@ def submit_complaint_feedback(
             detail="Only the citizen who owns this complaint can submit feedback.",
         )
 
-    if c.status != "Resolved":
+    if c.status not in schemas.TERMINAL_STATUSES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Feedback can only be submitted after the complaint is resolved.",
@@ -1406,7 +1429,7 @@ def _adjust_officer_active_cases(db: Session, officer_id: Optional[str], delta: 
 def _is_complaint_sla_eligible(c: models.Complaint) -> bool:
     if c.is_breached:
         return True
-    if c.status == "Resolved":
+    if c.status in schemas.TERMINAL_STATUSES:
         return False
     created_at_utc = ensure_utc(c.created_at)
     sla_limit_utc = parse_utc_timestamp(c.sla_deadline)
@@ -1508,11 +1531,11 @@ def assign_officer(
                     detail="Selected officer is inactive and not eligible for assignment.",
                 )
 
-            if c.status == "Resolved":
+            if c.status in schemas.TERMINAL_STATUSES:
                 db.rollback()
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Cannot assign an officer to a resolved complaint. Reopen the complaint first.",
+                    detail=f"Cannot assign an officer to a {c.status.lower()} complaint. Reopen the complaint first.",
                 )
 
             prev_officer_id = c.assigned_officer_id
@@ -1540,17 +1563,14 @@ def assign_officer(
             _adjust_officer_active_cases(db, officer.id, 1)
 
             c.assigned_officer_id = officer.id
-            if c.status == "Pending":
-                c.status = "In Progress"
+            if c.status == schemas.ComplaintStatus.SUBMITTED.value:
+                c.status = schemas.ComplaintStatus.ASSIGNED.value
 
             for event in c.timeline_events:
                 if event.step == "Assigned to Ward Officer":
                     event.status = "completed"
                     event.time_str = "Just now"
                     event.description = f"Assigned to {officer.name} ({officer.department}). {instructions_clean}".strip()
-                elif event.step == "Work in Progress" and event.status == "pending":
-                    event.status = "current"
-                    event.time_str = "Underway"
 
             update_title = (
                 f"Officer reassigned from {prev_officer_name} to {officer.name} ({officer.department})"
@@ -1607,19 +1627,19 @@ def unassign_officer(
                 return format_complaint(c, admin_user, db=db)
 
             prev_officer_name = c.officer.name if c.officer else prev_officer_id
-            if c.status != "Resolved":
+            if c.status not in schemas.TERMINAL_STATUSES:
                 _adjust_officer_active_cases(db, prev_officer_id, -1)
 
             c.assigned_officer_id = None
-            if c.status == "In Progress":
-                c.status = "Pending"
+            if c.status in (schemas.ComplaintStatus.ASSIGNED.value, schemas.ComplaintStatus.IN_PROGRESS.value):
+                c.status = schemas.ComplaintStatus.SUBMITTED.value
 
             for event in c.timeline_events:
                 if event.step == "Assigned to Ward Officer":
                     event.status = "pending"
                     event.time_str = "Pending"
                     event.description = "Awaiting field officer assignment."
-                elif event.step == "Work in Progress" and c.status != "Resolved":
+                elif event.step == "Work in Progress" and c.status not in schemas.TERMINAL_STATUSES:
                     event.status = "pending"
                     event.time_str = "Pending"
 
@@ -1653,12 +1673,8 @@ def update_status(
     db: Session = Depends(get_db),
     admin_user: models.User = Depends(require_admin) # ROLE PROTECTED: 403 Forbidden for Citizen
 ):
-    allowed_statuses = {"Pending", "In Progress", "Resolved"}
-    if req.status not in allowed_statuses:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid status. Allowed values: Pending, In Progress, Resolved.",
-        )
+    new_status_enum = req.status
+    new_status = new_status_enum.value
 
     db.rollback()
     is_sqlite = db.bind is not None and db.bind.dialect.name == "sqlite"
@@ -1675,11 +1691,33 @@ def update_status(
                 raise HTTPException(status_code=404, detail="Complaint not found")
 
             prev_status = c.status
-            new_status = req.status
+            try:
+                prev_status_enum = schemas.ComplaintStatus(prev_status)
+            except ValueError:
+                # Normalize any legacy record before validating transition
+                prev_status_enum = (
+                    schemas.ComplaintStatus.ASSIGNED
+                    if c.assigned_officer_id
+                    else schemas.ComplaintStatus.SUBMITTED
+                )
+                prev_status = prev_status_enum.value
+
+            allowed_next = schemas.ALLOWED_STATUS_TRANSITIONS.get(prev_status_enum, set())
+            if new_status_enum != prev_status_enum and new_status_enum not in allowed_next:
+                db.rollback()
+                allowed_list = sorted(s.value for s in allowed_next)
+                allowed_msg = ", ".join(allowed_list) if allowed_list else "none (terminal status)"
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=(
+                        f"Invalid status transition from '{prev_status}' to '{new_status}'. "
+                        f"Allowed next status: {allowed_msg}."
+                    ),
+                )
 
             if c.assigned_officer_id:
-                was_active = (prev_status != "Resolved")
-                will_be_active = (new_status != "Resolved")
+                was_active = prev_status not in schemas.TERMINAL_STATUSES
+                will_be_active = new_status not in schemas.TERMINAL_STATUSES
                 if was_active and not will_be_active:
                     _adjust_officer_active_cases(db, c.assigned_officer_id, -1)
                 elif not was_active and will_be_active:
@@ -1687,18 +1725,21 @@ def update_status(
 
             c.status = new_status
 
+            has_closed_event = False
             for event in c.timeline_events:
-                if new_status == "Pending":
-                    if event.step == "Work in Progress":
-                        event.status = "pending"
-                        event.time_str = "Pending"
-                        event.description = req.notes or "Reopened and queued for field action."
-                    elif event.step == "Resolved & Verified":
-                        event.status = "pending"
-                        event.time_str = "Pending"
-                        event.description = "Final photo proof & citizen sign-off pending."
-                elif new_status == "In Progress":
-                    if event.step == "Work in Progress":
+                if new_status_enum == schemas.ComplaintStatus.ASSIGNED:
+                    if event.step == "Assigned to Ward Officer":
+                        event.status = "completed"
+                        event.time_str = "Just now"
+                        if req.notes:
+                            event.description = req.notes
+                        elif event.description in ("Awaiting field triage.", "Awaiting field officer assignment."):
+                            event.description = "Complaint assigned for field action."
+                elif new_status_enum == schemas.ComplaintStatus.IN_PROGRESS:
+                    if event.step == "Assigned to Ward Officer" and event.status == "pending":
+                        event.status = "completed"
+                        event.time_str = "Just now"
+                    elif event.step == "Work in Progress":
                         event.status = "current"
                         event.time_str = "In Progress"
                         event.description = req.notes or "Work underway on site."
@@ -1706,19 +1747,36 @@ def update_status(
                         event.status = "pending"
                         event.time_str = "Pending"
                         event.description = "Final photo proof & citizen sign-off pending."
-                elif new_status == "Resolved":
-                    if event.step == "Work in Progress":
+                elif new_status_enum == schemas.ComplaintStatus.RESOLVED:
+                    if event.step in ("Assigned to Ward Officer", "Work in Progress"):
                         event.status = "completed"
                     elif event.step == "Resolved & Verified":
                         event.status = "completed"
                         event.time_str = "Just now"
                         event.description = req.notes or "Resolution verified with photo proof."
+                elif new_status_enum == schemas.ComplaintStatus.CLOSED:
+                    event.status = "completed"
+                    if event.step == "Ticket Closed":
+                        has_closed_event = True
+                        event.time_str = "Just now"
+                        event.description = req.notes or "Complaint closed and archived."
+
+            if new_status_enum == schemas.ComplaintStatus.CLOSED and not has_closed_event:
+                max_order = max((e.order_idx for e in c.timeline_events), default=5)
+                db.add(models.TimelineEvent(
+                    complaint_id=c.id,
+                    step="Ticket Closed",
+                    status="completed",
+                    time_str="Just now",
+                    description=req.notes or "Complaint closed and archived.",
+                    order_idx=max_order + 1,
+                ))
 
             update_log = models.ComplaintUpdate(
                 complaint_id=c.id,
                 title=req.notes or f"Status changed to {new_status}",
                 time_str="Just now",
-                icon="check-circle" if new_status == "Resolved" else "activity"
+                icon="check-circle" if new_status in schemas.TERMINAL_STATUSES else "activity"
             )
             db.add(update_log)
 
@@ -1735,6 +1793,75 @@ def update_status(
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="Status update service is temporarily busy. Please retry.",
+            ) from exc
+
+
+@app.post("/api/complaints/{complaint_id}/reopen")
+def reopen_complaint(
+    complaint_id: str,
+    req: Optional[schemas.ReopenComplaintRequest] = None,
+    db: Session = Depends(get_db),
+    admin_user: models.User = Depends(require_admin),
+):
+    """Explicit admin action to reopen a Resolved complaint for further work."""
+    db.rollback()
+    is_sqlite = db.bind is not None and db.bind.dialect.name == "sqlite"
+    max_attempts = 5 if is_sqlite else 1
+
+    for attempt in range(max_attempts):
+        try:
+            if is_sqlite:
+                db.execute(text("BEGIN IMMEDIATE"))
+
+            c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+            if not c:
+                db.rollback()
+                raise HTTPException(status_code=404, detail="Complaint not found")
+
+            if c.status != schemas.ComplaintStatus.RESOLVED.value:
+                db.rollback()
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Only resolved complaints can be reopened.",
+                )
+
+            notes_clean = ((req.notes if req else "") or "").strip()
+            if c.assigned_officer_id:
+                c.status = schemas.ComplaintStatus.IN_PROGRESS.value
+                _adjust_officer_active_cases(db, c.assigned_officer_id, 1)
+            else:
+                c.status = schemas.ComplaintStatus.SUBMITTED.value
+
+            for event in c.timeline_events:
+                if event.step == "Work in Progress":
+                    event.status = "current" if c.assigned_officer_id else "pending"
+                    event.time_str = "In Progress" if c.assigned_officer_id else "Pending"
+                    event.description = notes_clean or "Reopened by administrator for follow-up action."
+                elif event.step == "Resolved & Verified":
+                    event.status = "pending"
+                    event.time_str = "Pending"
+                    event.description = "Final photo proof & citizen sign-off pending."
+
+            db.add(models.ComplaintUpdate(
+                complaint_id=c.id,
+                title=notes_clean or f"Complaint reopened by admin ({c.status})",
+                time_str="Just now",
+                icon="activity",
+            ))
+
+            db.commit()
+            db.refresh(c)
+            return format_complaint(c, admin_user, db=db)
+        except HTTPException:
+            raise
+        except OperationalError as exc:
+            db.rollback()
+            if "locked" in str(exc).lower() and attempt < max_attempts - 1:
+                time.sleep(0.05 * (attempt + 1))
+                continue
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Reopen service is temporarily busy. Please retry.",
             ) from exc
 
 
@@ -2279,9 +2406,12 @@ def get_stats(
 ):
     is_admin = bool(current_user and current_user.role == "Admin")
     total = db.query(models.Complaint).count()
-    resolved = db.query(models.Complaint).filter(models.Complaint.status == "Resolved").count()
-    in_progress = db.query(models.Complaint).filter(models.Complaint.status == "In Progress").count()
-    pending = db.query(models.Complaint).filter(models.Complaint.status == "Pending").count()
+    submitted = db.query(models.Complaint).filter(models.Complaint.status == schemas.ComplaintStatus.SUBMITTED.value).count()
+    assigned = db.query(models.Complaint).filter(models.Complaint.status == schemas.ComplaintStatus.ASSIGNED.value).count()
+    in_progress = db.query(models.Complaint).filter(models.Complaint.status == schemas.ComplaintStatus.IN_PROGRESS.value).count()
+    resolved = db.query(models.Complaint).filter(models.Complaint.status == schemas.ComplaintStatus.RESOLVED.value).count()
+    closed = db.query(models.Complaint).filter(models.Complaint.status == schemas.ComplaintStatus.CLOSED.value).count()
+    pending = submitted + assigned
     sla_breached = db.query(models.Complaint).filter(models.Complaint.is_breached == True).count()
 
     distinct_categories = [
@@ -2309,8 +2439,11 @@ def get_stats(
 
     return {
         "total": total,
-        "resolved": resolved,
+        "submitted": submitted,
+        "assigned": assigned,
         "inProgress": in_progress,
+        "resolved": resolved,
+        "closed": closed,
         "pending": pending,
         "slaBreached": sla_breached,
         "byCategory": by_category,

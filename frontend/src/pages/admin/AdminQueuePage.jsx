@@ -26,7 +26,7 @@ export const AdminQueuePage = () => {
   };
 
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'Pending' | 'In Progress' | 'Resolved' | 'breached'
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'Submitted' | 'Assigned' | 'In Progress' | 'Resolved' | 'Closed' | 'breached'
   const [categoryFilter, setCategoryFilter] = useState('all');
 
   // Modals state
@@ -158,14 +158,25 @@ export const AdminQueuePage = () => {
           </button>
           <button
             type="button"
-            onClick={() => setStatusFilter('Pending')}
+            onClick={() => setStatusFilter('Submitted')}
             className={`px-3 py-1.5 rounded-[2px] border transition-colors whitespace-nowrap ${
-              statusFilter === 'Pending'
+              statusFilter === 'Submitted'
                 ? 'bg-status-pendingBg text-status-pendingText border-status-pendingBorder font-bold'
                 : 'bg-white text-portal-textSecondary border-portal-border hover:border-navy-800'
             }`}
           >
-            Pending ({complaints.filter(c => c.status === 'Pending').length})
+            Submitted ({complaints.filter(c => c.status === 'Submitted').length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('Assigned')}
+            className={`px-3 py-1.5 rounded-[2px] border transition-colors whitespace-nowrap ${
+              statusFilter === 'Assigned'
+                ? 'bg-status-progressBg text-status-progressText border-status-progressBorder font-bold'
+                : 'bg-white text-portal-textSecondary border-portal-border hover:border-navy-800'
+            }`}
+          >
+            Assigned ({complaints.filter(c => c.status === 'Assigned').length})
           </button>
           <button
             type="button"
@@ -200,6 +211,17 @@ export const AdminQueuePage = () => {
             }`}
           >
             Resolved ({complaints.filter(c => c.status === 'Resolved').length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('Closed')}
+            className={`px-3 py-1.5 rounded-[2px] border transition-colors whitespace-nowrap ${
+              statusFilter === 'Closed'
+                ? 'bg-status-resolvedBg text-status-resolvedText border-status-resolvedBorder font-bold'
+                : 'bg-white text-portal-textSecondary border-portal-border hover:border-navy-800'
+            }`}
+          >
+            Closed ({complaints.filter(c => c.status === 'Closed').length})
           </button>
         </div>
       </div>

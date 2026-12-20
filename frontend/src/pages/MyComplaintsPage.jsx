@@ -17,8 +17,8 @@ export const MyComplaintsPage = () => {
   );
 
   const filtered = citizenComplaints.filter(c => {
-    if (statusFilter === 'active') return c.status !== 'Resolved';
-    if (statusFilter === 'resolved') return c.status === 'Resolved';
+    if (statusFilter === 'active') return c.status !== 'Resolved' && c.status !== 'Closed';
+    if (statusFilter === 'resolved') return c.status === 'Resolved' || c.status === 'Closed';
     return true;
   });
 
@@ -61,7 +61,7 @@ export const MyComplaintsPage = () => {
               : 'bg-white text-portal-textSecondary border-portal-border hover:border-navy-800'
           }`}
         >
-          Active / In Progress ({citizenComplaints.filter(c => c.status !== 'Resolved').length})
+          Active / In Progress ({citizenComplaints.filter(c => c.status !== 'Resolved' && c.status !== 'Closed').length})
         </button>
         <button
           type="button"
@@ -72,7 +72,7 @@ export const MyComplaintsPage = () => {
               : 'bg-white text-portal-textSecondary border-portal-border hover:border-navy-800'
           }`}
         >
-          Resolved ({citizenComplaints.filter(c => c.status === 'Resolved').length})
+          Resolved ({citizenComplaints.filter(c => c.status === 'Resolved' || c.status === 'Closed').length})
         </button>
       </div>
 

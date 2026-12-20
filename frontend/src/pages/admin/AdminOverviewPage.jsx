@@ -35,7 +35,7 @@ export const AdminOverviewPage = () => {
   const [isCompensationOpen, setIsCompensationOpen] = useState(false);
 
   // Breached or high-risk complaints
-  const breachedTickets = complaints.filter(c => c.isBreached || (c.status !== 'Resolved' && c.urgency === 'Critical'));
+  const breachedTickets = complaints.filter(c => c.isBreached || (c.status !== 'Resolved' && c.status !== 'Closed' && c.urgency === 'Critical'));
 
   // Category counts directly from /api/stats
   const categoryCounts = stats?.byCategory || {};

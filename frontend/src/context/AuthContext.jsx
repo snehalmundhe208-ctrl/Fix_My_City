@@ -127,7 +127,16 @@ export const AuthProvider = ({ children }) => {
 
   // Change password
   const changeUserPassword = async (current_password, new_password) => {
-    return await apiClient.put('/auth/change-password', { current_password, new_password });
+    const res = await apiClient.put('/auth/change-password', { current_password, new_password });
+    if (res && res.user) {
+      const updated = {
+        ...currentUser,
+        ...res.user,
+        initials: (res.user.name || "U").split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2)
+      };
+      setCurrentUser(updated);
+    }
+    return res;
   };
 
   // Request password reset OTP
