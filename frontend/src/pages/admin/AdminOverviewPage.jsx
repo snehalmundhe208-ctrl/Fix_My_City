@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   Layers, CheckCircle2, Clock, AlertTriangle, Users,
   ArrowRight, UserCheck, Award, CheckSquare, BarChart3,
-  Phone, ShieldAlert, Sparkles
+  Phone, ShieldAlert, Sparkles, MessageSquare
 } from 'lucide-react';
 import { StatCard } from '../../components/common/StatCard';
 import { StatusPill } from '../../components/common/StatusPill';
@@ -15,7 +15,18 @@ import { useCivic } from '../../context/CivicContext';
 import { formatUtcToKolkata } from '../../utils/dateTime';
 
 export const AdminOverviewPage = () => {
-  const { complaints, officers, stats, statsLoading, statsError, refreshComplaints } = useCivic();
+  const { complaints, officers, adminFeedbacks, stats, statsLoading, statsError, refreshComplaints } = useCivic();
+
+  const feedbackRows = adminFeedbacks && adminFeedbacks.length > 0
+    ? adminFeedbacks
+    : complaints
+        .filter((c) => c.feedback)
+        .map((c) => ({
+          ...c.feedback,
+          complaintTitle: c.title,
+          category: c.category,
+          ward: c.ward,
+        }));
 
   // Modals state
   const [selectedComplaint, setSelectedComplaint] = useState(null);
@@ -237,10 +248,11 @@ export const AdminOverviewPage = () => {
                     </button>
                     <button
                       type="button"
+                      disabled={Boolean(c.compensationCredited)}
                       onClick={() => handleOpenCompensation(c)}
                       className={`px-2.5 py-1.5 rounded-[2px] text-xs font-bold border transition-colors ${
                         c.compensationCredited
-                          ? 'bg-status-resolvedBg text-status-resolvedText border-status-resolvedBorder/50'
+                          ? 'bg-status-resolvedBg text-status-resolvedText border-status-resolvedBorder/50 opacity-80 cursor-not-allowed'
                           : 'bg-status-pendingBg text-status-pendingText hover:opacity-90 border-status-pendingBorder/60'
                       }`}
                     >
@@ -319,6 +331,70 @@ export const AdminOverviewPage = () => {
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* 5. Submitted Citizen Feedback */}
+      <div className="portal-card p-6 space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-portal-border">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-portal bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center font-bold">
+              <MessageSquare className="w-4 h-4" aria-hidden="true" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-navy-800">
+                Citizen Resolution Feedback
+              </h3>
+              <p className="text-xs text-portal-textMuted">Post-resolution satisfaction ratings and citizen comments</p>
+            </div>
+          </div>
+          <span className="text-xs bg-navy-50 text-navy-800 border border-navy-200 px-2.5 py-1 rounded-[2px] font-bold">
+            {feedbackRows.length} Submitted
+          </span>
+        </div>
+
+        {feedbackRows.length === 0 ? (
+          <div className="text-center py-6 text-portal-textMuted text-sm">
+            No citizen feedback submitted yet. Feedback becomes available once complaints are resolved.
+          </div>
+        ) : (
+          <div className="divide-y divide-portal-border">
+            {feedbackRows.map((fb) => (
+              <div key={fb.id || fb.complaintId} className="py-3 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-bold text-navy-800 bg-navy-50 border border-navy-200 px-1.5 py-0.5 rounded-[2px]">
+                      #{fb.complaintId}
+                    </span>
+                    <span className="text-xs font-semibold text-portal-textSecondary">{fb.citizenName}</span>
+                    {fb.category && <span className="text-xs text-portal-textMuted">• {fb.category}</span>}
+                    {fb.ward && <span className="text-xs text-portal-textMuted">• {fb.ward}</span>}
+                  </div>
+                  {fb.complaintTitle && (
+                    <p className="text-xs font-bold text-portal-text line-clamp-1">{fb.complaintTitle}</p>
+                  )}
+                  {fb.comment && (
+                    <p className="text-xs text-portal-textSecondary italic">“{fb.comment}”</p>
+                  )}
+                </div>
+
+                <div className="flex flex-col sm:items-end gap-1 shrink-0">
+                  <span className={`px-2 py-0.5 rounded-[2px] text-xs font-bold border ${
+                    fb.rating >= 4
+                      ? 'bg-status-resolvedBg text-status-resolvedText border-status-resolvedBorder/60'
+                      : 'bg-status-pendingBg text-status-pendingText border-status-pendingBorder/60'
+                  }`}>
+                    {fb.rating >= 4 ? '👍 Satisfied' : '👎 Needs Attention'} ({fb.rating}/5)
+                  </span>
+                  {fb.createdAt && (
+                    <span className="text-[11px] text-portal-textMuted">
+                      {formatUtcToKolkata(fb.createdAt)}
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Admin Modals */}

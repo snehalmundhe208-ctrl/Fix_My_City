@@ -15,7 +15,7 @@ from fastapi import FastAPI, Depends, HTTPException, Query, UploadFile, File, Fo
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps, UnidentifiedImageError
-from sqlalchemy import text
+from sqlalchemy import text, case, func
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(BACKEND_DIR, ".env"))
 
-from database import engine, get_db, Base
+from database import engine, get_db, Base, SessionLocal
 import models
 import schemas
 from auth_utils import (
@@ -76,12 +76,92 @@ def ensure_reward_security_schema():
             conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_claimed_rewards_code ON claimed_rewards (code)"))
 
 
+def ensure_bugfix_schema_migrations():
+    """Safely add columns and unique indexes for feedback, compensation idempotency, and officer eligibility."""
+    with engine.begin() as conn:
+        officer_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(officers)")).fetchall()}
+        if "is_active" not in officer_cols:
+            conn.execute(text("ALTER TABLE officers ADD COLUMN is_active BOOLEAN DEFAULT 1 NOT NULL"))
+
+        comp_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(compensation_records)")).fetchall()}
+        if "created_at" not in comp_cols:
+            conn.execute(text("ALTER TABLE compensation_records ADD COLUMN created_at DATETIME"))
+
+        dup_comp = conn.execute(
+            text("SELECT complaint_id FROM compensation_records GROUP BY complaint_id HAVING COUNT(*) > 1 LIMIT 1")
+        ).fetchone()
+        if not dup_comp:
+            conn.execute(
+                text("CREATE UNIQUE INDEX IF NOT EXISTS uq_compensation_complaint_id ON compensation_records (complaint_id)")
+            )
+
+        fb_tables = conn.execute(
+            text("SELECT name FROM sqlite_master WHERE type='table' AND name='complaint_feedback'")
+        ).fetchone()
+        if fb_tables:
+            dup_fb = conn.execute(
+                text(
+                    "SELECT complaint_id, citizen_id FROM complaint_feedback "
+                    "GROUP BY complaint_id, citizen_id HAVING COUNT(*) > 1 LIMIT 1"
+                )
+            ).fetchone()
+            if not dup_fb:
+                conn.execute(
+                    text(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS uq_feedback_complaint_citizen "
+                        "ON complaint_feedback (complaint_id, citizen_id)"
+                    )
+                )
+
+
+def recalculate_officer_workloads(db: Session) -> list:
+    """Recalculate every officer's active_cases from non-resolved assigned complaints."""
+    counts_rows = (
+        db.query(models.Complaint.assigned_officer_id, func.count(models.Complaint.id))
+        .filter(
+            models.Complaint.assigned_officer_id.isnot(None),
+            models.Complaint.status != "Resolved",
+        )
+        .group_by(models.Complaint.assigned_officer_id)
+        .all()
+    )
+    actual_by_officer = {officer_id: int(cnt) for officer_id, cnt in counts_rows}
+
+    changes = []
+    officers = db.query(models.Officer).all()
+    for off in officers:
+        expected = actual_by_officer.get(off.id, 0)
+        previous = off.active_cases if off.active_cases is not None else 0
+        if previous != expected or previous < 0:
+            off.active_cases = max(0, expected)
+            changes.append({
+                "officerId": off.id,
+                "name": off.name,
+                "previousActiveCases": previous,
+                "recalculatedActiveCases": off.active_cases,
+            })
+    return changes
+
+
+def ensure_officer_workload_consistency():
+    """Verify and repair inconsistent officer active_cases counts safely on startup."""
+    db = SessionLocal()
+    try:
+        changes = recalculate_officer_workloads(db)
+        if changes:
+            db.commit()
+    finally:
+        db.close()
+
+
 # Ensure database tables, schema updates, and initial seed data
 Base.metadata.create_all(bind=engine)
 ensure_otp_security_columns()
 ensure_complaint_gps_columns()
 ensure_reward_security_schema()
+ensure_bugfix_schema_migrations()
 seed_database()
+ensure_officer_workload_consistency()
 
 app = FastAPI(
     title="FixMyCity Civic API",
@@ -359,6 +439,22 @@ def _can_view_private_fields(c: models.Complaint, current_user: Optional[models.
     )
 
 
+def _serialize_feedback(fb: models.ComplaintFeedback) -> schemas.FeedbackSchema:
+    citizen_name = fb.citizen.name if fb.citizen else "Citizen"
+    created_utc = ensure_utc(fb.created_at) or utc_now()
+    updated_utc = ensure_utc(fb.updated_at) or created_utc
+    return schemas.FeedbackSchema(
+        id=fb.id,
+        complaintId=fb.complaint_id,
+        citizenId=fb.citizen_id,
+        citizenName=citizen_name,
+        rating=fb.rating,
+        comment=fb.comment,
+        createdAt=format_utc_iso(created_utc),
+        updatedAt=format_utc_iso(updated_utc),
+    )
+
+
 def format_complaint(
     c: models.Complaint,
     current_user: Optional[models.User] = None,
@@ -480,10 +576,12 @@ def format_complaint(
     }
 
     if include_private:
+        feedback_obj = _serialize_feedback(c.feedback) if c.feedback else None
         return schemas.ComplaintResponse(
             **base_data,
             contact=c.contact or "",
             citizenEmail=c.citizen_email or "",
+            feedback=feedback_obj,
         ).model_dump()
 
     return schemas.PublicComplaintResponse(**base_data).model_dump()
@@ -1163,6 +1261,160 @@ def add_comment(
         "isOfficial": new_cm.is_official
     }
 
+
+# ==================== Complaint Feedback Endpoints ====================
+@app.post("/api/complaints/{complaint_id}/feedback")
+def submit_complaint_feedback(
+    complaint_id: str,
+    req: schemas.FeedbackCreateRequest,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+    if not c:
+        raise HTTPException(status_code=404, detail="Complaint ticket not found")
+
+    is_owner = bool(
+        current_user.role == "Citizen"
+        and c.citizen_email
+        and current_user.email
+        and c.citizen_email.strip().lower() == current_user.email.strip().lower()
+    )
+    if not is_owner:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the citizen who owns this complaint can submit feedback.",
+        )
+
+    if c.status != "Resolved":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Feedback can only be submitted after the complaint is resolved.",
+        )
+
+    existing = (
+        db.query(models.ComplaintFeedback)
+        .filter(
+            models.ComplaintFeedback.complaint_id == c.id,
+            models.ComplaintFeedback.citizen_id == current_user.id,
+        )
+        .first()
+    )
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Feedback has already been submitted for this complaint.",
+        )
+
+    clean_comment = req.comment.strip() if req.comment and req.comment.strip() else None
+    now_utc = utc_now()
+    fb = models.ComplaintFeedback(
+        complaint_id=c.id,
+        citizen_id=current_user.id,
+        rating=req.rating,
+        comment=clean_comment,
+        created_at=now_utc,
+        updated_at=now_utc,
+    )
+    try:
+        db.add(fb)
+        db.commit()
+        db.refresh(fb)
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Feedback has already been submitted for this complaint.",
+        ) from exc
+
+    return _serialize_feedback(fb).model_dump()
+
+
+@app.get("/api/complaints/{complaint_id}/feedback")
+def get_complaint_feedback(
+    complaint_id: str,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+    if not c:
+        raise HTTPException(status_code=404, detail="Complaint ticket not found")
+
+    if not _can_view_private_fields(c, current_user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not authorized to view feedback for this complaint.",
+        )
+
+    fb = (
+        db.query(models.ComplaintFeedback)
+        .filter(models.ComplaintFeedback.complaint_id == c.id)
+        .first()
+    )
+    if not fb:
+        return None
+    return _serialize_feedback(fb).model_dump()
+
+
+@app.get("/api/admin/feedback")
+def list_all_feedback_for_admin(
+    db: Session = Depends(get_db),
+    admin_user: models.User = Depends(require_admin),
+):
+    rows = (
+        db.query(models.ComplaintFeedback)
+        .order_by(models.ComplaintFeedback.created_at.desc())
+        .all()
+    )
+    results = []
+    for fb in rows:
+        item = _serialize_feedback(fb).model_dump()
+        comp = fb.complaint
+        item["complaintTitle"] = comp.title if comp else ""
+        item["category"] = comp.category if comp else ""
+        item["ward"] = comp.ward if comp else ""
+        item["complaintStatus"] = comp.status if comp else ""
+        item["assignedOfficerName"] = comp.officer.name if (comp and comp.officer) else None
+        results.append(item)
+    return results
+
+
+def _adjust_officer_active_cases(db: Session, officer_id: Optional[str], delta: int) -> None:
+    if not officer_id or delta == 0:
+        return
+    if delta > 0:
+        db.query(models.Officer).filter(models.Officer.id == officer_id).update(
+            {models.Officer.active_cases: func.coalesce(models.Officer.active_cases, 0) + delta},
+            synchronize_session=False,
+        )
+    else:
+        dec = abs(delta)
+        db.query(models.Officer).filter(models.Officer.id == officer_id).update(
+            {
+                models.Officer.active_cases: case(
+                    (
+                        func.coalesce(models.Officer.active_cases, 0) >= dec,
+                        func.coalesce(models.Officer.active_cases, 0) - dec,
+                    ),
+                    else_=0,
+                )
+            },
+            synchronize_session=False,
+        )
+
+
+def _is_complaint_sla_eligible(c: models.Complaint) -> bool:
+    if c.is_breached:
+        return True
+    if c.status == "Resolved":
+        return False
+    created_at_utc = ensure_utc(c.created_at)
+    sla_limit_utc = parse_utc_timestamp(c.sla_deadline)
+    if sla_limit_utc is None and created_at_utc is not None:
+        sla_limit_utc = created_at_utc + timedelta(hours=get_sla_hours(c.category))
+    return sla_limit_utc is not None and utc_now() > sla_limit_utc
+
+
 # ==================== Protected Admin Endpoints ====================
 # Citizen cannot call these endpoints -> 403 Forbidden
 @app.get("/api/officers")
@@ -1179,15 +1431,45 @@ def list_officers(
             "name": off.name,
             "department": off.department,
             "ward": off.ward,
-            "activeCases": db.query(models.Complaint).filter(
-                models.Complaint.assigned_officer_id == off.id,
-                models.Complaint.status != "Resolved"
-            ).count()
+            "activeCases": max(0, off.active_cases or 0),
+            "isActive": bool(True if off.is_active is None else off.is_active),
         }
         if is_admin:
             item["phone"] = off.phone
         results.append(item)
     return results
+
+
+@app.post("/api/admin/officers/recalculate-workload")
+def recalculate_officers_workload_endpoint(
+    db: Session = Depends(get_db),
+    admin_user: models.User = Depends(require_admin),
+):
+    db.rollback()
+    is_sqlite = db.bind is not None and db.bind.dialect.name == "sqlite"
+    max_attempts = 5 if is_sqlite else 1
+
+    for attempt in range(max_attempts):
+        try:
+            if is_sqlite:
+                db.execute(text("BEGIN IMMEDIATE"))
+            changes = recalculate_officer_workloads(db)
+            db.commit()
+            return {
+                "success": True,
+                "updatedCount": len(changes),
+                "changes": changes,
+            }
+        except OperationalError as exc:
+            db.rollback()
+            if "locked" in str(exc).lower() and attempt < max_attempts - 1:
+                time.sleep(0.05 * (attempt + 1))
+                continue
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Database temporarily busy. Please retry.",
+            ) from exc
+
 
 @app.post("/api/complaints/{complaint_id}/assign-officer")
 def assign_officer(
@@ -1196,39 +1478,173 @@ def assign_officer(
     db: Session = Depends(get_db),
     admin_user: models.User = Depends(require_admin) # ROLE PROTECTED: 403 Forbidden for Citizen
 ):
-    c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
-    if not c:
-        raise HTTPException(status_code=404, detail="Complaint not found")
+    officer_id_clean = (req.officer_id or "").strip()
+    if not officer_id_clean:
+        raise HTTPException(status_code=404, detail="Officer not found")
 
-    officer = db.query(models.Officer).filter(models.Officer.id == req.officer_id).first()
-    if not officer:
-        officer = db.query(models.Officer).first()
+    db.rollback()
+    is_sqlite = db.bind is not None and db.bind.dialect.name == "sqlite"
+    max_attempts = 5 if is_sqlite else 1
 
-    c.assigned_officer_id = officer.id
-    if c.status == "Pending":
-        c.status = "In Progress"
+    for attempt in range(max_attempts):
+        try:
+            if is_sqlite:
+                db.execute(text("BEGIN IMMEDIATE"))
 
-    for event in c.timeline_events:
-        if event.step == "Assigned to Ward Officer":
-            event.status = "completed"
-            event.time_str = "Just now"
-            event.description = f"Assigned to {officer.name} ({officer.department}). {req.instructions or ''}".strip()
-        elif event.step == "Work in Progress" and event.status == "pending":
-            event.status = "current"
-            event.time_str = "Underway"
+            c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+            if not c:
+                db.rollback()
+                raise HTTPException(status_code=404, detail="Complaint not found")
 
-    update_log = models.ComplaintUpdate(
-        complaint_id=c.id,
-        title=f"Officer assigned: {officer.name} ({officer.department})",
-        time_str="Just now",
-        icon="user-check"
-    )
-    db.add(update_log)
-    officer.active_cases += 1
+            officer = db.query(models.Officer).filter(models.Officer.id == officer_id_clean).first()
+            if not officer:
+                db.rollback()
+                raise HTTPException(status_code=404, detail=f"Officer '{officer_id_clean}' not found")
 
-    db.commit()
-    db.refresh(c)
-    return format_complaint(c, admin_user, db=db)
+            if officer.is_active is False:
+                db.rollback()
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Selected officer is inactive and not eligible for assignment.",
+                )
+
+            if c.status == "Resolved":
+                db.rollback()
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Cannot assign an officer to a resolved complaint. Reopen the complaint first.",
+                )
+
+            prev_officer_id = c.assigned_officer_id
+            prev_officer_name = c.officer.name if c.officer else None
+            instructions_clean = (req.instructions or "").strip()
+
+            if prev_officer_id == officer.id:
+                # Repeated assignment to the same officer: do not alter either counter
+                if instructions_clean:
+                    for event in c.timeline_events:
+                        if event.step == "Assigned to Ward Officer":
+                            event.description = f"Assigned to {officer.name} ({officer.department}). {instructions_clean}".strip()
+                    db.add(models.ComplaintUpdate(
+                        complaint_id=c.id,
+                        title=f"Dispatch instructions updated for {officer.name}",
+                        time_str="Just now",
+                        icon="user-check",
+                    ))
+                db.commit()
+                db.refresh(c)
+                return format_complaint(c, admin_user, db=db)
+
+            if prev_officer_id:
+                _adjust_officer_active_cases(db, prev_officer_id, -1)
+            _adjust_officer_active_cases(db, officer.id, 1)
+
+            c.assigned_officer_id = officer.id
+            if c.status == "Pending":
+                c.status = "In Progress"
+
+            for event in c.timeline_events:
+                if event.step == "Assigned to Ward Officer":
+                    event.status = "completed"
+                    event.time_str = "Just now"
+                    event.description = f"Assigned to {officer.name} ({officer.department}). {instructions_clean}".strip()
+                elif event.step == "Work in Progress" and event.status == "pending":
+                    event.status = "current"
+                    event.time_str = "Underway"
+
+            update_title = (
+                f"Officer reassigned from {prev_officer_name} to {officer.name} ({officer.department})"
+                if prev_officer_name
+                else f"Officer assigned: {officer.name} ({officer.department})"
+            )
+            db.add(models.ComplaintUpdate(
+                complaint_id=c.id,
+                title=update_title,
+                time_str="Just now",
+                icon="user-check",
+            ))
+
+            db.commit()
+            db.refresh(c)
+            return format_complaint(c, admin_user, db=db)
+        except HTTPException:
+            raise
+        except OperationalError as exc:
+            db.rollback()
+            if "locked" in str(exc).lower() and attempt < max_attempts - 1:
+                time.sleep(0.05 * (attempt + 1))
+                continue
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Assignment service is temporarily busy. Please retry.",
+            ) from exc
+
+
+@app.post("/api/complaints/{complaint_id}/unassign-officer")
+def unassign_officer(
+    complaint_id: str,
+    db: Session = Depends(get_db),
+    admin_user: models.User = Depends(require_admin),
+):
+    db.rollback()
+    is_sqlite = db.bind is not None and db.bind.dialect.name == "sqlite"
+    max_attempts = 5 if is_sqlite else 1
+
+    for attempt in range(max_attempts):
+        try:
+            if is_sqlite:
+                db.execute(text("BEGIN IMMEDIATE"))
+
+            c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+            if not c:
+                db.rollback()
+                raise HTTPException(status_code=404, detail="Complaint not found")
+
+            prev_officer_id = c.assigned_officer_id
+            if not prev_officer_id:
+                db.rollback()
+                c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+                return format_complaint(c, admin_user, db=db)
+
+            prev_officer_name = c.officer.name if c.officer else prev_officer_id
+            if c.status != "Resolved":
+                _adjust_officer_active_cases(db, prev_officer_id, -1)
+
+            c.assigned_officer_id = None
+            if c.status == "In Progress":
+                c.status = "Pending"
+
+            for event in c.timeline_events:
+                if event.step == "Assigned to Ward Officer":
+                    event.status = "pending"
+                    event.time_str = "Pending"
+                    event.description = "Awaiting field officer assignment."
+                elif event.step == "Work in Progress" and c.status != "Resolved":
+                    event.status = "pending"
+                    event.time_str = "Pending"
+
+            db.add(models.ComplaintUpdate(
+                complaint_id=c.id,
+                title=f"Officer unassigned ({prev_officer_name})",
+                time_str="Just now",
+                icon="user-minus",
+            ))
+
+            db.commit()
+            db.refresh(c)
+            return format_complaint(c, admin_user, db=db)
+        except HTTPException:
+            raise
+        except OperationalError as exc:
+            db.rollback()
+            if "locked" in str(exc).lower() and attempt < max_attempts - 1:
+                time.sleep(0.05 * (attempt + 1))
+                continue
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Assignment service is temporarily busy. Please retry.",
+            ) from exc
+
 
 @app.put("/api/complaints/{complaint_id}/status")
 def update_status(
@@ -1237,37 +1653,90 @@ def update_status(
     db: Session = Depends(get_db),
     admin_user: models.User = Depends(require_admin) # ROLE PROTECTED: 403 Forbidden for Citizen
 ):
-    c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
-    if not c:
-        raise HTTPException(status_code=404, detail="Complaint not found")
+    allowed_statuses = {"Pending", "In Progress", "Resolved"}
+    if req.status not in allowed_statuses:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid status. Allowed values: Pending, In Progress, Resolved.",
+        )
 
-    c.status = req.status
+    db.rollback()
+    is_sqlite = db.bind is not None and db.bind.dialect.name == "sqlite"
+    max_attempts = 5 if is_sqlite else 1
 
-    for event in c.timeline_events:
-        if req.status == "In Progress":
-            if event.step == "Work in Progress":
-                event.status = "current"
-                event.time_str = "In Progress"
-                event.description = req.notes or "Work underway on site."
-        elif req.status == "Resolved":
-            if event.step == "Work in Progress":
-                event.status = "completed"
-            elif event.step == "Resolved & Verified":
-                event.status = "completed"
-                event.time_str = "Just now"
-                event.description = req.notes or "Resolution verified with photo proof."
+    for attempt in range(max_attempts):
+        try:
+            if is_sqlite:
+                db.execute(text("BEGIN IMMEDIATE"))
 
-    update_log = models.ComplaintUpdate(
-        complaint_id=c.id,
-        title=req.notes or f"Status changed to {req.status}",
-        time_str="Just now",
-        icon="check-circle" if req.status == "Resolved" else "activity"
-    )
-    db.add(update_log)
+            c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+            if not c:
+                db.rollback()
+                raise HTTPException(status_code=404, detail="Complaint not found")
 
-    db.commit()
-    db.refresh(c)
-    return format_complaint(c, admin_user, db=db)
+            prev_status = c.status
+            new_status = req.status
+
+            if c.assigned_officer_id:
+                was_active = (prev_status != "Resolved")
+                will_be_active = (new_status != "Resolved")
+                if was_active and not will_be_active:
+                    _adjust_officer_active_cases(db, c.assigned_officer_id, -1)
+                elif not was_active and will_be_active:
+                    _adjust_officer_active_cases(db, c.assigned_officer_id, 1)
+
+            c.status = new_status
+
+            for event in c.timeline_events:
+                if new_status == "Pending":
+                    if event.step == "Work in Progress":
+                        event.status = "pending"
+                        event.time_str = "Pending"
+                        event.description = req.notes or "Reopened and queued for field action."
+                    elif event.step == "Resolved & Verified":
+                        event.status = "pending"
+                        event.time_str = "Pending"
+                        event.description = "Final photo proof & citizen sign-off pending."
+                elif new_status == "In Progress":
+                    if event.step == "Work in Progress":
+                        event.status = "current"
+                        event.time_str = "In Progress"
+                        event.description = req.notes or "Work underway on site."
+                    elif event.step == "Resolved & Verified":
+                        event.status = "pending"
+                        event.time_str = "Pending"
+                        event.description = "Final photo proof & citizen sign-off pending."
+                elif new_status == "Resolved":
+                    if event.step == "Work in Progress":
+                        event.status = "completed"
+                    elif event.step == "Resolved & Verified":
+                        event.status = "completed"
+                        event.time_str = "Just now"
+                        event.description = req.notes or "Resolution verified with photo proof."
+
+            update_log = models.ComplaintUpdate(
+                complaint_id=c.id,
+                title=req.notes or f"Status changed to {new_status}",
+                time_str="Just now",
+                icon="check-circle" if new_status == "Resolved" else "activity"
+            )
+            db.add(update_log)
+
+            db.commit()
+            db.refresh(c)
+            return format_complaint(c, admin_user, db=db)
+        except HTTPException:
+            raise
+        except OperationalError as exc:
+            db.rollback()
+            if "locked" in str(exc).lower() and attempt < max_attempts - 1:
+                time.sleep(0.05 * (attempt + 1))
+                continue
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Status update service is temporarily busy. Please retry.",
+            ) from exc
+
 
 @app.post("/api/complaints/{complaint_id}/compensate")
 def trigger_compensation(
@@ -1276,43 +1745,91 @@ def trigger_compensation(
     db: Session = Depends(get_db),
     admin_user: models.User = Depends(require_admin) # ROLE PROTECTED: 403 Forbidden for Citizen
 ):
-    c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
-    if not c:
-        raise HTTPException(status_code=404, detail="Complaint not found")
+    db.rollback()
+    is_sqlite = db.bind is not None and db.bind.dialect.name == "sqlite"
+    max_attempts = 5 if is_sqlite else 1
 
-    c.is_breached = True
+    for attempt in range(max_attempts):
+        try:
+            if is_sqlite:
+                db.execute(text("BEGIN IMMEDIATE"))
 
-    comp_rec = db.query(models.CompensationRecord).filter(models.CompensationRecord.complaint_id == c.id).first()
-    if not comp_rec:
-        comp_rec = models.CompensationRecord(
-            complaint_id=c.id,
-            citizen_email=c.citizen_email,
-            amount=req.amount,
-            comp_type=req.type,
-            reason=req.reason,
-            date_credited=utc_now().strftime("%Y-%m-%d")
-        )
-        db.add(comp_rec)
-    else:
-        comp_rec.amount = req.amount
-        comp_rec.comp_type = req.type
-        comp_rec.reason = req.reason
+            c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+            if not c:
+                db.rollback()
+                raise HTTPException(status_code=404, detail="Complaint not found")
 
-    update_log = models.ComplaintUpdate(
-        complaint_id=c.id,
-        title=f"Statutory Compensation {req.amount} ({req.type}) credited for SLA delay",
-        time_str="Just now",
-        icon="award"
-    )
-    db.add(update_log)
+            existing_comp = (
+                db.query(models.CompensationRecord)
+                .filter(models.CompensationRecord.complaint_id == c.id)
+                .first()
+            )
+            if existing_comp:
+                # Idempotent: return existing compensation result without adding duplicate points or records
+                db.rollback()
+                c_existing = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+                return format_complaint(c_existing, admin_user, db=db)
 
-    citizen = db.query(models.User).filter(models.User.email == c.citizen_email.lower()).first()
-    if citizen:
-        citizen.points_balance += 50
+            if not _is_complaint_sla_eligible(c):
+                db.rollback()
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Complaint is not eligible for compensation: SLA deadline has not been breached.",
+                )
 
-    db.commit()
-    db.refresh(c)
-    return format_complaint(c, admin_user, db=db)
+            c.is_breached = True
+            now_utc = utc_now()
+            comp_rec = models.CompensationRecord(
+                complaint_id=c.id,
+                citizen_email=c.citizen_email,
+                amount=req.amount,
+                comp_type=req.type,
+                reason=req.reason,
+                date_credited=now_utc.strftime("%Y-%m-%d"),
+                created_at=now_utc,
+            )
+            db.add(comp_rec)
+
+            update_log = models.ComplaintUpdate(
+                complaint_id=c.id,
+                title=f"Statutory Compensation {req.amount} ({req.type}) credited for SLA delay",
+                time_str="Just now",
+                icon="award"
+            )
+            db.add(update_log)
+
+            if c.citizen_email:
+                db.query(models.User).filter(
+                    models.User.email == c.citizen_email.strip().lower(),
+                    models.User.role == "Citizen",
+                ).update(
+                    {models.User.points_balance: func.coalesce(models.User.points_balance, 0) + 50},
+                    synchronize_session=False,
+                )
+
+            db.commit()
+            db.refresh(c)
+            return format_complaint(c, admin_user, db=db)
+        except HTTPException:
+            raise
+        except IntegrityError:
+            db.rollback()
+            c_existing = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+            if c_existing and c_existing.compensation:
+                return format_complaint(c_existing, admin_user, db=db)
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Compensation already processed for this complaint.",
+            )
+        except OperationalError as exc:
+            db.rollback()
+            if "locked" in str(exc).lower() and attempt < max_attempts - 1:
+                time.sleep(0.05 * (attempt + 1))
+                continue
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Compensation service is temporarily busy. Please retry.",
+            ) from exc
 
 # Admin can reply to complaints from admin panel
 @app.post("/api/admin/complaints/{complaint_id}/reply")
@@ -1783,10 +2300,8 @@ def get_stats(
             "name": off.name,
             "department": off.department,
             "ward": off.ward,
-            "activeCases": db.query(models.Complaint).filter(
-                models.Complaint.assigned_officer_id == off.id,
-                models.Complaint.status != "Resolved"
-            ).count()
+            "activeCases": max(0, off.active_cases or 0),
+            "isActive": bool(True if off.is_active is None else off.is_active),
         }
         if is_admin:
             entry["phone"] = off.phone

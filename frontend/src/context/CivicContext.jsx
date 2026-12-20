@@ -13,6 +13,7 @@ export const CivicProvider = ({ children }) => {
   const [rewardsCatalog, setRewardsCatalog] = useState([]);
   const [rewardPoints, setRewardPoints] = useState(0);
   const [redeemedRewards, setRedeemedRewards] = useState([]);
+  const [adminFeedbacks, setAdminFeedbacks] = useState([]);
   const [recentActivities, setRecentActivities] = useState([]);
   const [portalContent, setPortalContent] = useState({
     categories: [],
@@ -104,12 +105,23 @@ export const CivicProvider = ({ children }) => {
         if (Array.isArray(claimed)) {
           setRedeemedRewards(claimed);
         }
+        if (me?.role === 'Admin') {
+          try {
+            const fbList = await apiClient.get('/admin/feedback');
+            setAdminFeedbacks(Array.isArray(fbList) ? fbList : []);
+          } catch {
+            setAdminFeedbacks([]);
+          }
+        } else {
+          setAdminFeedbacks([]);
+        }
       } catch (e) {
         setActionError(e.message || 'Failed to load citizen account data.');
       }
     } else {
       setRewardPoints(0);
       setRedeemedRewards([]);
+      setAdminFeedbacks([]);
     }
 
     setLoading(false);
@@ -205,6 +217,21 @@ export const CivicProvider = ({ children }) => {
     }
   };
 
+  const submitComplaintFeedback = async (complaintId, { rating, comment }) => {
+    setActionError(null);
+    try {
+      const saved = await apiClient.post(`/complaints/${complaintId}/feedback`, {
+        rating,
+        comment: comment?.trim() || null
+      });
+      await refreshComplaints();
+      return saved;
+    } catch (e) {
+      setActionError(e.message || 'Failed to submit feedback.');
+      throw e;
+    }
+  };
+
   const toggleUpvote = async (complaintId) => {
     setActionError(null);
     try {
@@ -292,6 +319,7 @@ export const CivicProvider = ({ children }) => {
         rewardsCatalog,
         rewardPoints,
         redeemedRewards,
+        adminFeedbacks,
         recentActivities,
         portalContent,
         loading,
@@ -305,6 +333,7 @@ export const CivicProvider = ({ children }) => {
         assignOfficerToComplaint,
         updateComplaintStatus,
         triggerCompensation,
+        submitComplaintFeedback,
         toggleUpvote,
         addComment,
         redeemReward,

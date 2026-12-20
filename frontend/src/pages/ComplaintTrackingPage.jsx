@@ -11,12 +11,14 @@ import { Mascot } from '../components/common/Mascot';
 import { PageHeader } from '../components/common/PageHeader';
 import { getCategoryIcon } from '../components/common/ComplaintRow';
 import { useCivic } from '../context/CivicContext';
+import { useAuth } from '../context/AuthContext';
 import { apiClient } from '../api/client';
 import { formatUtcToKolkata } from '../utils/dateTime';
 
 export const ComplaintTrackingPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { complaints, refreshComplaints } = useCivic();
+  const { complaints, refreshComplaints, submitComplaintFeedback } = useCivic();
+  const { currentUser, isAuthenticated } = useAuth();
 
   const queryId = searchParams.get('id') || (complaints[0]?.id || '');
   const isNew = searchParams.get('new') === 'true';
@@ -24,7 +26,12 @@ export const ComplaintTrackingPage = () => {
   const [inputTicketId, setInputTicketId] = useState(queryId);
   const [fetchedComplaint, setFetchedComplaint] = useState(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [feedbackGiven, setFeedbackGiven] = useState(false);
+  const [feedbackData, setFeedbackData] = useState(null);
+  const [feedbackComment, setFeedbackComment] = useState('');
+  const [feedbackLoading, setFeedbackLoading] = useState(false);
+  const [feedbackSubmitting, setFeedbackSubmitting] = useState(false);
+  const [feedbackError, setFeedbackError] = useState(null);
+  const [feedbackSuccess, setFeedbackSuccess] = useState('');
 
   const listMatch = queryId
     ? complaints.find(c => c.id.toLowerCase() === queryId.toLowerCase())
@@ -34,6 +41,17 @@ export const ComplaintTrackingPage = () => {
     : listMatch;
   const CategoryIcon = getCategoryIcon(activeComplaint?.category);
 
+  const isComplaintOwner = Boolean(
+    isAuthenticated &&
+    currentUser?.role === 'Citizen' &&
+    activeComplaint?.citizenEmail &&
+    currentUser?.email &&
+    activeComplaint.citizenEmail.trim().toLowerCase() === currentUser.email.trim().toLowerCase()
+  );
+  const canViewFeedback = Boolean(
+    isAuthenticated && (currentUser?.role === 'Admin' || isComplaintOwner)
+  );
+
   useEffect(() => {
     if (queryId) {
       setInputTicketId(queryId);
@@ -42,6 +60,71 @@ export const ComplaintTrackingPage = () => {
         .catch(() => setFetchedComplaint(null));
     }
   }, [queryId]);
+
+  useEffect(() => {
+    setFeedbackError(null);
+    setFeedbackSuccess('');
+    setFeedbackComment('');
+
+    if (!activeComplaint?.id) {
+      setFeedbackData(null);
+      return;
+    }
+
+    if (activeComplaint.feedback) {
+      setFeedbackData(activeComplaint.feedback);
+      return;
+    }
+
+    if (!canViewFeedback) {
+      setFeedbackData(null);
+      return;
+    }
+
+    let cancelled = false;
+    setFeedbackLoading(true);
+    apiClient.get(`/complaints/${encodeURIComponent(activeComplaint.id)}/feedback`)
+      .then((res) => {
+        if (!cancelled) {
+          setFeedbackData(res || null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setFeedbackData(activeComplaint.feedback || null);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setFeedbackLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeComplaint?.id, activeComplaint?.feedback, canViewFeedback]);
+
+  const handleSubmitFeedback = async (ratingValue) => {
+    if (!activeComplaint?.id || feedbackSubmitting) return;
+    setFeedbackSubmitting(true);
+    setFeedbackError(null);
+    setFeedbackSuccess('');
+    try {
+      const saved = await submitComplaintFeedback(activeComplaint.id, {
+        rating: ratingValue,
+        comment: feedbackComment
+      });
+      setFeedbackData(saved);
+      setFeedbackComment('');
+      setFeedbackSuccess('Thank you! Your feedback has been recorded.');
+      setFetchedComplaint((prev) => (prev && prev.id === activeComplaint.id ? { ...prev, feedback: saved } : prev));
+    } catch (err) {
+      setFeedbackError(err.message || 'Failed to submit feedback.');
+    } finally {
+      setFeedbackSubmitting(false);
+    }
+  };
 
   const handleSearchTicket = (e) => {
     e.preventDefault();
@@ -307,34 +390,94 @@ export const ComplaintTrackingPage = () => {
             </div>
 
             {/* Satisfaction Rating / Citizen Sign-off */}
-            <div className="mt-8 pt-6 border-t border-gray-100 bg-gray-50/70 p-4 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold text-gray-900">Are you satisfied with this update?</p>
-                <p className="text-[11px] text-gray-500">Provide feedback to help rate the assigned ward team</p>
+            <div className="mt-8 pt-6 border-t border-gray-100 bg-gray-50/70 p-4 rounded-xl space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold text-gray-900">Are you satisfied with this resolution?</p>
+                  <p className="text-[11px] text-gray-500">Provide feedback to help rate the assigned ward team</p>
+                </div>
+
+                {feedbackLoading && (
+                  <span className="text-xs text-gray-500 font-medium">Loading saved feedback...</span>
+                )}
               </div>
-              {feedbackGiven ? (
-                <span className="text-xs font-bold text-emerald-600 flex items-center gap-1">
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Thank you for your rating!</span>
-                </span>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setFeedbackGiven(true)}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold hover:bg-emerald-100 transition-colors"
-                  >
-                    👍 Satisfied
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFeedbackGiven(true)}
-                    className="px-3 py-1.5 rounded-lg bg-red-50 text-red-700 border border-red-200 text-xs font-bold hover:bg-red-100 transition-colors"
-                  >
-                    👎 Needs Attention
-                  </button>
+
+              {feedbackError && (
+                <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+                  {feedbackError}
                 </div>
               )}
+
+              {feedbackSuccess && (
+                <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-700 font-semibold flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>{feedbackSuccess}</span>
+                </div>
+              )}
+
+              {!feedbackLoading && feedbackData ? (
+                <div className="bg-white border border-emerald-200 rounded-lg p-3.5 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className={`text-xs font-bold flex items-center gap-1.5 ${
+                      feedbackData.rating >= 4 ? 'text-emerald-700' : 'text-amber-700'
+                    }`}>
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>
+                        {feedbackData.rating >= 4 ? '👍 Satisfied' : '👎 Needs Attention'} ({feedbackData.rating}/5)
+                      </span>
+                    </span>
+                    <span className="text-[11px] text-gray-500">
+                      Submitted {feedbackData.createdAt ? formatUtcToKolkata(feedbackData.createdAt) : ''}
+                    </span>
+                  </div>
+                  {feedbackData.comment && (
+                    <p className="text-xs text-gray-700 bg-gray-50 px-2.5 py-2 rounded border border-gray-100">
+                      “{feedbackData.comment}”
+                    </p>
+                  )}
+                </div>
+              ) : !feedbackLoading && activeComplaint.status !== 'Resolved' ? (
+                <p className="text-xs text-gray-500 italic">
+                  Feedback will be unlocked once this complaint is marked as Resolved.
+                </p>
+              ) : !feedbackLoading && !isAuthenticated ? (
+                <p className="text-xs text-gray-600">
+                  Please <Link to="/login" className="text-navy-800 font-bold underline">log in</Link> as the reporting citizen to submit feedback.
+                </p>
+              ) : !feedbackLoading && !isComplaintOwner ? (
+                <p className="text-xs text-gray-500 italic">
+                  Only the citizen who submitted this complaint can rate the resolution.
+                </p>
+              ) : !feedbackLoading ? (
+                <div className="space-y-3">
+                  <textarea
+                    rows={2}
+                    value={feedbackComment}
+                    onChange={(e) => setFeedbackComment(e.target.value)}
+                    disabled={feedbackSubmitting}
+                    placeholder="Optional comment about the resolution quality..."
+                    className="w-full text-xs p-2.5 rounded-lg border border-gray-300 bg-white focus:outline-none focus:border-navy-800 focus:ring-2 focus:ring-navy-800/20 disabled:opacity-60"
+                  />
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      disabled={feedbackSubmitting}
+                      onClick={() => handleSubmitFeedback(5)}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold hover:bg-emerald-100 transition-colors disabled:opacity-50"
+                    >
+                      {feedbackSubmitting ? 'Saving...' : '👍 Satisfied'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={feedbackSubmitting}
+                      onClick={() => handleSubmitFeedback(1)}
+                      className="px-3 py-1.5 rounded-lg bg-red-50 text-red-700 border border-red-200 text-xs font-bold hover:bg-red-100 transition-colors disabled:opacity-50"
+                    >
+                      {feedbackSubmitting ? 'Saving...' : '👎 Needs Attention'}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
             </div>
           </div>
 

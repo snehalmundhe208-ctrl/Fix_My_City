@@ -9,12 +9,22 @@ export const AssignOfficerModal = ({ isOpen, onClose, complaint }) => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
+  const eligibleOfficers = officers.filter((o) => o.isActive !== false);
+  const isResolvedComplaint = complaint?.status === "Resolved";
+
   useEffect(() => {
-    if (isOpen && officers.length > 0 && !selectedOfficerId) {
-      setSelectedOfficerId(officers[0].id);
+    if (isOpen && complaint) {
+      setError("");
+      const matched = eligibleOfficers.find(
+        (o) => complaint.assignedOfficer && o.name === complaint.assignedOfficer.name
+      );
+      if (matched) {
+        setSelectedOfficerId(matched.id);
+      } else if (eligibleOfficers.length > 0 && !eligibleOfficers.some((o) => o.id === selectedOfficerId)) {
+        setSelectedOfficerId(eligibleOfficers[0].id);
+      }
     }
-    if (isOpen) setError("");
-  }, [isOpen, officers, selectedOfficerId]);
+  }, [isOpen, complaint, officers]);
 
   if (!isOpen || !complaint) return null;
 
@@ -62,7 +72,7 @@ export const AssignOfficerModal = ({ isOpen, onClose, complaint }) => {
               Select Qualified Ward Officer
             </label>
             <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-              {officers.map((officer) => (
+              {eligibleOfficers.map((officer) => (
                 <label
                   key={officer.id}
                   className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${
@@ -112,6 +122,13 @@ export const AssignOfficerModal = ({ isOpen, onClose, complaint }) => {
             />
           </div>
 
+          {isResolvedComplaint && (
+            <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>This complaint is resolved. Reopen the ticket before assigning an officer.</span>
+            </div>
+          )}
+
           {error && (
             <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -129,7 +146,7 @@ export const AssignOfficerModal = ({ isOpen, onClose, complaint }) => {
             </button>
             <button
               type="submit"
-              disabled={submitting || !selectedOfficerId}
+              disabled={submitting || !selectedOfficerId || isResolvedComplaint}
               className="px-4 py-2 rounded-lg bg-navy-800 hover:bg-navy-900 text-xs font-semibold text-white shadow-sm transition-colors disabled:opacity-50"
             >
               {submitting ? "Assigning..." : "Confirm Assignment"}

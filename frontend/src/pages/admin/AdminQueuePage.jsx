@@ -247,11 +247,25 @@ export const AdminQueuePage = () => {
                             Compensated {c.compensationCredited.amount}
                           </span>
                         )}
+                        {c.feedback && (
+                          <span className={`px-1.5 py-0.5 rounded-[2px] text-[11px] font-bold border ${
+                            c.feedback.rating >= 4
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-amber-50 text-amber-700 border-amber-200'
+                          }`}>
+                            {c.feedback.rating >= 4 ? '👍' : '👎'} {c.feedback.rating}/5
+                          </span>
+                        )}
                       </div>
                       <p className="font-semibold text-portal-text leading-snug">{c.title}</p>
                       <p className="text-xs text-portal-textMuted mt-0.5">
                         Citizen: <strong className="text-portal-textSecondary">{c.citizenName}</strong> • {c.reportedAt}
                       </p>
+                      {c.feedback?.comment && (
+                        <p className="text-xs text-emerald-800 bg-emerald-50/70 border border-emerald-100 rounded px-2 py-1 mt-1">
+                          Feedback: “{c.feedback.comment}”
+                        </p>
+                      )}
                     </td>
 
                     <td className="py-3 px-3.5 align-top whitespace-nowrap">
@@ -302,10 +316,11 @@ export const AdminQueuePage = () => {
 
                         <button
                           type="button"
+                          disabled={Boolean(c.compensationCredited)}
                           onClick={() => handleOpenCompensation(c)}
                           className={`px-2.5 py-1.5 rounded-[2px] text-xs font-bold transition-colors inline-flex items-center gap-1 border ${
                             c.compensationCredited
-                              ? 'bg-status-resolvedBg text-status-resolvedText border-status-resolvedBorder/50'
+                              ? 'bg-status-resolvedBg text-status-resolvedText border-status-resolvedBorder/50 opacity-80 cursor-not-allowed'
                               : 'bg-status-pendingBg hover:opacity-90 text-status-pendingText border-status-pendingBorder/60'
                           }`}
                           title="Award statutory delay compensation"

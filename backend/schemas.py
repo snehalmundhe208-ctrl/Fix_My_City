@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from typing import List, Optional, Any
 from datetime import datetime
 
@@ -82,6 +82,20 @@ class CompensationSchema(BaseModel):
     reason: str
     date: str
 
+class FeedbackSchema(BaseModel):
+    id: int
+    complaintId: str
+    citizenId: str
+    citizenName: str
+    rating: int
+    comment: Optional[str] = None
+    createdAt: str
+    updatedAt: str
+
+class FeedbackCreateRequest(BaseModel):
+    rating: int = Field(..., ge=1, le=5)
+    comment: Optional[str] = None
+
 class PublicOfficerInfo(BaseModel):
     name: str
     designation: Optional[str] = None
@@ -133,6 +147,7 @@ class ComplaintResponse(PublicComplaintResponse):
     contact: str
     citizenEmail: str
     assignedOfficer: Optional[OfficerInfo] = None
+    feedback: Optional[FeedbackSchema] = None
 
 # --- Admin Action Schemas ---
 class AssignOfficerRequest(BaseModel):

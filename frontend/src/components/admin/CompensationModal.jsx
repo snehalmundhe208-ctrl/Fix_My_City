@@ -12,6 +12,9 @@ export const CompensationModal = ({ isOpen, onClose, complaint }) => {
 
   if (!isOpen || !complaint) return null;
 
+  const alreadyCompensated = Boolean(complaint.compensationCredited);
+  const isSlaEligible = Boolean(complaint.isBreached);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
@@ -123,6 +126,19 @@ export const CompensationModal = ({ isOpen, onClose, complaint }) => {
             />
           </div>
 
+          {alreadyCompensated && (
+            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800">
+              Compensation already credited ({complaint.compensationCredited.amount} via {complaint.compensationCredited.type}). Duplicate credits are blocked.
+            </div>
+          )}
+
+          {!alreadyCompensated && !isSlaEligible && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>This complaint has not breached its SLA deadline and is not eligible for compensation.</span>
+            </div>
+          )}
+
           {error && (
             <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -140,10 +156,10 @@ export const CompensationModal = ({ isOpen, onClose, complaint }) => {
             </button>
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || alreadyCompensated || !isSlaEligible}
               className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white shadow-sm transition-colors disabled:opacity-50"
             >
-              {submitting ? "Processing..." : "Approve & Credit Compensation"}
+              {submitting ? "Processing..." : alreadyCompensated ? "Already Compensated" : "Approve & Credit Compensation"}
             </button>
           </div>
         </form>

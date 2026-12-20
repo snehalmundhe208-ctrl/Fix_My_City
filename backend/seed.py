@@ -162,11 +162,11 @@ def seed_database():
     db.add_all([citizen, admin])
 
     officers = [
-        models.Officer(id="off-1", name="Mr. R. Kumar", department="Roads & Civil Infrastructure", ward="Ward 12", phone="+91 98450 78901", active_cases=4),
-        models.Officer(id="off-2", name="Ms. S. Patil", department="Water Supply & Sewage Board", ward="Ward 3", phone="+91 94223 11223", active_cases=2),
-        models.Officer(id="off-3", name="Mr. V. Deshmukh", department="Solid Waste Management", ward="Ward 5", phone="+91 98900 12344", active_cases=5),
-        models.Officer(id="off-4", name="Mr. A. Joshi", department="Electrical Engineering Dept", ward="Ward 14", phone="+91 98221 44556", active_cases=3),
-        models.Officer(id="off-5", name="Mrs. Meera Kadam", department="Stormwater Drainage Dept", ward="Ward 8", phone="+91 97655 44332", active_cases=3),
+        models.Officer(id="off-1", name="Mr. R. Kumar", department="Roads & Civil Infrastructure", ward="Ward 12", phone="+91 98450 78901", active_cases=1, is_active=True),
+        models.Officer(id="off-2", name="Ms. S. Patil", department="Water Supply & Sewage Board", ward="Ward 3", phone="+91 94223 11223", active_cases=0, is_active=True),
+        models.Officer(id="off-3", name="Mr. V. Deshmukh", department="Solid Waste Management", ward="Ward 5", phone="+91 98900 12344", active_cases=0, is_active=True),
+        models.Officer(id="off-4", name="Mr. A. Joshi", department="Electrical Engineering Dept", ward="Ward 14", phone="+91 98221 44556", active_cases=0, is_active=True),
+        models.Officer(id="off-5", name="Mrs. Meera Kadam", department="Stormwater Drainage Dept", ward="Ward 8", phone="+91 97655 44332", active_cases=0, is_active=True),
     ]
     db.add_all(officers)
 

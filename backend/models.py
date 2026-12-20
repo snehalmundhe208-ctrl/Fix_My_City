@@ -47,6 +47,7 @@ class Officer(Base):
     ward = Column(String, nullable=False)
     phone = Column(String, nullable=False)
     active_cases = Column(Integer, default=0)
+    is_active = Column(Boolean, default=True, nullable=False)
 
     complaints = relationship("Complaint", back_populates="officer")
 
@@ -84,6 +85,7 @@ class Complaint(Base):
     updates = relationship("ComplaintUpdate", back_populates="complaint", cascade="all, delete-orphan")
     comments = relationship("Comment", back_populates="complaint", cascade="all, delete-orphan")
     compensation = relationship("CompensationRecord", back_populates="complaint", uselist=False, cascade="all, delete-orphan")
+    feedback = relationship("ComplaintFeedback", back_populates="complaint", uselist=False, cascade="all, delete-orphan")
 
 class TimelineEvent(Base):
     __tablename__ = "timeline_events"
@@ -166,16 +168,38 @@ class RewardTransaction(Base):
 
 class CompensationRecord(Base):
     __tablename__ = "compensation_records"
+    __table_args__ = (
+        UniqueConstraint("complaint_id", name="uq_compensation_complaint_id"),
+    )
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    complaint_id = Column(String, ForeignKey("complaints.id"))
+    complaint_id = Column(String, ForeignKey("complaints.id"), nullable=False, unique=True)
     citizen_email = Column(String, nullable=False)
     amount = Column(String, default="₹250")
     comp_type = Column(String, default="Cash DBT Bank Transfer")
     reason = Column(Text, default="SLA turnaround target exceeded")
     date_credited = Column(String, default="")
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     complaint = relationship("Complaint", back_populates="compensation")
+
+
+class ComplaintFeedback(Base):
+    __tablename__ = "complaint_feedback"
+    __table_args__ = (
+        UniqueConstraint("complaint_id", "citizen_id", name="uq_feedback_complaint_citizen"),
+    )
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    complaint_id = Column(String, ForeignKey("complaints.id", ondelete="CASCADE"), nullable=False, index=True)
+    citizen_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    rating = Column(Integer, nullable=False)
+    comment = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc), nullable=False)
+
+    complaint = relationship("Complaint", back_populates="feedback")
+    citizen = relationship("User")
 
 
 class ComplaintUpvote(Base):
