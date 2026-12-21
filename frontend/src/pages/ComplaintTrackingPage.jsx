@@ -319,17 +319,32 @@ export const ComplaintTrackingPage = () => {
 
           {/* SLA Breach or Compensation status */}
           {activeComplaint.compensationCredited ? (
-            <div className="p-3.5 bg-status-resolvedBg rounded-portal border border-status-resolvedBorder space-y-1">
-              <div className="flex items-center gap-2 text-status-resolvedText font-bold text-xs">
-                <Award className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Statutory Civic Compensation Credited</span>
+            <div className={`p-3.5 rounded-portal border space-y-1 ${
+              activeComplaint.compensationCredited.status === 'Offered'
+                ? 'bg-status-pendingBg border-status-pendingBorder text-status-pendingText'
+                : 'bg-status-resolvedBg border-status-resolvedBorder text-status-resolvedText'
+            }`}>
+              <div className="flex items-center justify-between gap-2 font-bold text-xs">
+                <span className="flex items-center gap-1.5">
+                  <Award className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {activeComplaint.compensationCredited.status === 'Offered'
+                      ? 'Compensation Offer Ready'
+                      : `Compensation (${activeComplaint.compensationCredited.status || 'Paid'})`}
+                  </span>
+                </span>
               </div>
-              <p className="text-xs text-status-resolvedText">
-                <strong>{activeComplaint.compensationCredited.amount}</strong> via {activeComplaint.compensationCredited.type}
+              <p className="text-xs">
+                <strong>{activeComplaint.compensationCredited.amount}</strong> • {activeComplaint.compensationCredited.type}
               </p>
-              <p className="text-xs text-status-resolvedText">
+              <p className="text-xs">
                 Reason: {activeComplaint.compensationCredited.reason}
               </p>
+              {activeComplaint.compensationCredited.status === 'Offered' && isComplaintOwner && (
+                <Link to="/dashboard" className="inline-block text-xs font-bold underline mt-1">
+                  Choose Reward Points, UPI Payout, or Ward Donation →
+                </Link>
+              )}
             </div>
           ) : activeComplaint.isBreached ? (
             <div className="p-3.5 bg-status-breachedBg rounded-portal border border-status-breachedBorder text-xs text-status-breachedText flex items-start gap-2.5">

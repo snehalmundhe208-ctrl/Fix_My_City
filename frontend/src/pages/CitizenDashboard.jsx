@@ -8,6 +8,7 @@ import { StatCard } from '../components/common/StatCard';
 import { ComplaintRow } from '../components/common/ComplaintRow';
 import { Mascot } from '../components/common/Mascot';
 import { PageHeader } from '../components/common/PageHeader';
+import { CompensationOffersCard } from '../components/citizen/CompensationOffersCard';
 import { useCivic } from '../context/CivicContext';
 import { useAuth } from '../context/AuthContext';
 
@@ -105,6 +106,9 @@ export const CitizenDashboard = () => {
           valueColor="text-amber-500"
         />
       </div>
+
+      {/* Compensation Offers Card */}
+      <CompensationOffersCard onOfferUpdated={refreshComplaints} />
 
       {/* Recent Activity Card */}
       <div className="bg-white rounded-2xl border border-gray-200 shadow-xs p-6 space-y-4">
