@@ -97,10 +97,20 @@ class CommentSchema(BaseModel):
     isOfficial: Optional[bool] = False
 
 class CompensationSchema(BaseModel):
+    id: Optional[int] = None
     amount: str
+    amountInr: Optional[int] = None
     type: str
     reason: str
     date: str
+    status: Optional[str] = "Paid"
+    chosenOption: Optional[str] = None
+    chosenAt: Optional[str] = None
+    expiresAt: Optional[str] = None
+    payoutId: Optional[str] = None
+    pointsAwarded: Optional[int] = None
+    donationWard: Optional[str] = None
+    maskedUpiId: Optional[str] = None
 
 class FeedbackSchema(BaseModel):
     id: int

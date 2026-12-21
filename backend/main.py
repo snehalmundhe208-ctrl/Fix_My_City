@@ -16,7 +16,7 @@ from fastapi import FastAPI, Depends, HTTPException, Query, UploadFile, File, Fo
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps, UnidentifiedImageError
-from sqlalchemy import text, case, func
+from sqlalchemy import text, case, func, inspect
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
@@ -54,25 +54,32 @@ def ensure_user_points_column():
 
 
 def ensure_otp_security_columns():
-    """Safely add OTP attempt/lockout columns to existing SQLite tables if missing."""
+    """Safely add OTP attempt/lockout columns to existing tables if missing (SQLite & PostgreSQL)."""
+    inspector = inspect(engine)
+    dt_type = "TIMESTAMP" if engine.dialect.name == "postgresql" else "DATETIME"
     with engine.begin() as conn:
-        user_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(users)")).fetchall()}
+        user_cols = {col["name"] for col in inspector.get_columns("users")}
         if "otp_failed_attempts" not in user_cols:
             conn.execute(text("ALTER TABLE users ADD COLUMN otp_failed_attempts INTEGER DEFAULT 0"))
         if "otp_locked_until" not in user_cols:
+<<<<<<< HEAD
+            conn.execute(text(f"ALTER TABLE users ADD COLUMN otp_locked_until {dt_type}"))
+=======
             conn.execute(text("ALTER TABLE users ADD COLUMN otp_locked_until DATETIME"))
         if "must_change_password" not in user_cols:
             conn.execute(text("ALTER TABLE users ADD COLUMN must_change_password BOOLEAN DEFAULT 0 NOT NULL"))
+>>>>>>> 85c375c71af0ca00d37757f32dffddc9867fa892
 
-        otp_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(otp_sessions)")).fetchall()}
+        otp_cols = {col["name"] for col in inspector.get_columns("otp_sessions")}
         if "attempts" not in otp_cols:
             conn.execute(text("ALTER TABLE otp_sessions ADD COLUMN attempts INTEGER DEFAULT 0"))
 
 
 def ensure_complaint_gps_columns():
-    """Safely add latitude and longitude columns to existing SQLite complaints table if missing."""
+    """Safely add latitude and longitude columns to existing complaints table if missing."""
+    inspector = inspect(engine)
     with engine.begin() as conn:
-        complaint_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(complaints)")).fetchall()}
+        complaint_cols = {col["name"] for col in inspector.get_columns("complaints")}
         if "latitude" not in complaint_cols:
             conn.execute(text("ALTER TABLE complaints ADD COLUMN latitude FLOAT"))
         if "longitude" not in complaint_cols:
@@ -88,7 +95,7 @@ def ensure_complaint_duplicate_columns():
 
 
 def ensure_reward_security_schema():
-    """Safely add unique index on claimed_rewards.code for existing SQLite databases when safe."""
+    """Safely add unique index on claimed_rewards.code when safe."""
     with engine.begin() as conn:
         dup = conn.execute(
             text("SELECT code FROM claimed_rewards GROUP BY code HAVING COUNT(*) > 1 LIMIT 1")
@@ -99,14 +106,18 @@ def ensure_reward_security_schema():
 
 def ensure_bugfix_schema_migrations():
     """Safely add columns and unique indexes for feedback, compensation idempotency, and officer eligibility."""
+    inspector = inspect(engine)
+    is_pg = engine.dialect.name == "postgresql"
+    dt_tz_type = "TIMESTAMP WITH TIME ZONE" if is_pg else "DATETIME"
+    bool_true = "TRUE" if is_pg else "1"
     with engine.begin() as conn:
-        officer_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(officers)")).fetchall()}
+        officer_cols = {col["name"] for col in inspector.get_columns("officers")}
         if "is_active" not in officer_cols:
-            conn.execute(text("ALTER TABLE officers ADD COLUMN is_active BOOLEAN DEFAULT 1 NOT NULL"))
+            conn.execute(text(f"ALTER TABLE officers ADD COLUMN is_active BOOLEAN DEFAULT {bool_true} NOT NULL"))
 
-        comp_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(compensation_records)")).fetchall()}
+        comp_cols = {col["name"] for col in inspector.get_columns("compensation_records")}
         if "created_at" not in comp_cols:
-            conn.execute(text("ALTER TABLE compensation_records ADD COLUMN created_at DATETIME"))
+            conn.execute(text(f"ALTER TABLE compensation_records ADD COLUMN created_at {dt_tz_type}"))
 
         dup_comp = conn.execute(
             text("SELECT complaint_id FROM compensation_records GROUP BY complaint_id HAVING COUNT(*) > 1 LIMIT 1")
@@ -116,10 +127,7 @@ def ensure_bugfix_schema_migrations():
                 text("CREATE UNIQUE INDEX IF NOT EXISTS uq_compensation_complaint_id ON compensation_records (complaint_id)")
             )
 
-        fb_tables = conn.execute(
-            text("SELECT name FROM sqlite_master WHERE type='table' AND name='complaint_feedback'")
-        ).fetchone()
-        if fb_tables:
+        if inspector.has_table("complaint_feedback"):
             dup_fb = conn.execute(
                 text(
                     "SELECT complaint_id, citizen_id FROM complaint_feedback "
@@ -216,6 +224,9 @@ app = FastAPI(
     description="Backend API with JWT auth, role protection, SLA tracking and redressal management",
     version="1.0.0"
 )
+
+from routers.compensation import router as compensation_router
+app.include_router(compensation_router)
 
 # Configure CORS strictly from ALLOWED_ORIGINS environment variable (comma-separated)
 _raw_allowed_origins = os.getenv("ALLOWED_ORIGINS") or ""
@@ -541,10 +552,20 @@ def format_complaint(
     compensation_dict = None
     if c.compensation:
         compensation_dict = schemas.CompensationSchema(
+            id=c.compensation.id,
             amount=c.compensation.amount,
+            amountInr=c.compensation.amount_inr,
             type=c.compensation.comp_type,
             reason=c.compensation.reason,
-            date=c.compensation.date_credited or (c.created_at.strftime("%Y-%m-%d") if c.created_at else "")
+            date=c.compensation.date_credited or (c.created_at.strftime("%Y-%m-%d") if c.created_at else ""),
+            status=c.compensation.status or "Paid",
+            chosenOption=c.compensation.chosen_option,
+            chosenAt=format_utc_iso(c.compensation.chosen_at) if c.compensation.chosen_at else None,
+            expiresAt=format_utc_iso(c.compensation.expires_at) if c.compensation.expires_at else None,
+            payoutId=c.compensation.payout_id if include_private else None,
+            pointsAwarded=c.compensation.points_awarded,
+            donationWard=c.compensation.donation_ward,
+            maskedUpiId=c.compensation.masked_upi_id if include_private else None,
         )
 
     sorted_timeline = sorted(c.timeline_events, key=lambda t: t.order_idx)
@@ -1135,7 +1156,9 @@ def list_complaints(
 
 def _next_complaint_id(db: Session) -> str:
     """Generate unique sequential complaint ID in CM-0001 format backed by ticket_counters table."""
-    counter = db.query(models.TicketCounter).filter(models.TicketCounter.name == "complaint").first()
+    is_sqlite = db.bind is not None and db.bind.dialect.name == "sqlite"
+    q = db.query(models.TicketCounter).filter(models.TicketCounter.name == "complaint")
+    counter = q.first() if is_sqlite else q.with_for_update().first()
     if not counter:
         counter = models.TicketCounter(name="complaint", last_number=0)
         db.add(counter)
@@ -1743,7 +1766,8 @@ def assign_officer(
             if is_sqlite:
                 db.execute(text("BEGIN IMMEDIATE"))
 
-            c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+            cq = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper())
+            c = cq.first() if is_sqlite else cq.with_for_update().first()
             if not c:
                 db.rollback()
                 raise HTTPException(status_code=404, detail="Complaint not found")
@@ -1849,7 +1873,8 @@ def unassign_officer(
             if is_sqlite:
                 db.execute(text("BEGIN IMMEDIATE"))
 
-            c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+            cq = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper())
+            c = cq.first() if is_sqlite else cq.with_for_update().first()
             if not c:
                 db.rollback()
                 raise HTTPException(status_code=404, detail="Complaint not found")
@@ -1993,7 +2018,8 @@ def update_status(
             if is_sqlite:
                 db.execute(text("BEGIN IMMEDIATE"))
 
-            c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+            cq = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper())
+            c = cq.first() if is_sqlite else cq.with_for_update().first()
             if not c:
                 db.rollback()
                 raise HTTPException(status_code=404, detail="Complaint not found")
@@ -2133,7 +2159,8 @@ def trigger_compensation(
             if is_sqlite:
                 db.execute(text("BEGIN IMMEDIATE"))
 
-            c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+            cq = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper())
+            c = cq.first() if is_sqlite else cq.with_for_update().first()
             if not c:
                 db.rollback()
                 raise HTTPException(status_code=404, detail="Complaint not found")
@@ -2341,7 +2368,8 @@ def redeem_reward(
                         detail="Duplicate redemption request detected.",
                     )
 
-            user_row = db.query(models.User).filter(models.User.id == current_user.id).first()
+            user_q = db.query(models.User).filter(models.User.id == current_user.id)
+            user_row = user_q.first() if is_sqlite else user_q.with_for_update().first()
             if not user_row:
                 db.rollback()
                 raise HTTPException(status_code=404, detail="User not found")

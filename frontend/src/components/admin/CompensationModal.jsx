@@ -1,19 +1,27 @@
 import React, { useState } from 'react';
-import { X, Award, AlertCircle, DollarSign, Fuel, ShoppingBag } from 'lucide-react';
+import { X, Award, AlertCircle } from 'lucide-react';
 import { useCivic } from '../../context/CivicContext';
+
+const SERVER_STATUTORY_PREVIEW = {
+  Critical: '₹500',
+  High: '₹300',
+  Medium: '₹200',
+  Low: '₹200',
+};
 
 export const CompensationModal = ({ isOpen, onClose, complaint }) => {
   const { triggerCompensation } = useCivic();
-  const [amount, setAmount] = useState("₹250");
-  const [compensationType, setCompensationType] = useState("Cash DBT Bank Transfer");
   const [reason, setReason] = useState("Statutory SLA turnaround time exceeded for civic issue.");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
   if (!isOpen || !complaint) return null;
 
-  const alreadyCompensated = Boolean(complaint.compensationCredited);
+  const existingStatus = complaint.compensationCredited?.status;
+  const canReoffer = existingStatus === 'Expired' || existingStatus === 'Failed';
+  const alreadyOfferedOrPaid = Boolean(complaint.compensationCredited) && !canReoffer;
   const isSlaEligible = Boolean(complaint.isBreached);
+  const statutoryPreview = SERVER_STATUTORY_PREVIEW[complaint.urgency] || '₹200';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -21,13 +29,11 @@ export const CompensationModal = ({ isOpen, onClose, complaint }) => {
     setError("");
     try {
       await triggerCompensation(complaint.id, {
-        amount,
-        type: compensationType,
         reason
       });
       onClose();
     } catch (err) {
-      setError(err.message || "Failed to credit compensation.");
+      setError(err.message || "Failed to approve compensation offer.");
     } finally {
       setSubmitting(false);
     }
@@ -42,7 +48,7 @@ export const CompensationModal = ({ isOpen, onClose, complaint }) => {
               <Award className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-lg font-bold text-gray-900">Issue SLA Compensation</h3>
+              <h3 className="text-lg font-bold text-gray-900">Approve SLA Compensation Offer</h3>
               <p className="text-xs text-gray-500">Citizen Guarantee Protection • #{complaint.id}</p>
             </div>
           </div>
@@ -59,58 +65,8 @@ export const CompensationModal = ({ isOpen, onClose, complaint }) => {
           <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-900 flex items-start gap-2">
             <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
             <p>
-              Under the FixMyCity Citizen Charter, municipal service delays entitle the reporting citizen to statutory civic compensation.
+              Approving creates a 7-day <strong>{statutoryPreview}</strong> compensation offer ({complaint.urgency || 'Medium'} urgency tier). The citizen chooses between Reward Points, Bank/UPI Payout, or Ward Civic Fund Donation.
             </p>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-2">
-              Compensation Type
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              {[
-                { label: "Cash DBT", value: "Cash DBT Bank Transfer", icon: DollarSign },
-                { label: "Fuel Discount", value: "Petrol/Diesel Fuel Voucher", icon: Fuel },
-                { label: "Ration Subsidies", value: "Community Ration Credit", icon: ShoppingBag }
-              ].map(item => {
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.value}
-                    type="button"
-                    onClick={() => setCompensationType(item.value)}
-                    className={`p-2.5 rounded-lg border text-center flex flex-col items-center gap-1 text-xs font-semibold transition-all ${
-                      compensationType === item.value
-                        ? 'border-navy-800 bg-navy-50 text-navy-900 ring-1 ring-navy-800'
-                        : 'border-gray-200 text-gray-600 hover:bg-gray-50'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 text-amber-600" />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
-              Compensation Amount / Credit Value
-            </label>
-            <div className="flex gap-2">
-              {["₹150", "₹250", "₹500"].map(val => (
-                <button
-                  key={val}
-                  type="button"
-                  onClick={() => setAmount(val)}
-                  className={`flex-1 py-1.5 text-xs font-bold rounded-lg border transition-all ${
-                    amount === val ? 'bg-navy-800 text-white border-navy-800' : 'bg-gray-50 text-gray-700 border-gray-200'
-                  }`}
-                >
-                  {val}
-                </button>
-              ))}
-            </div>
           </div>
 
           <div>
@@ -126,13 +82,13 @@ export const CompensationModal = ({ isOpen, onClose, complaint }) => {
             />
           </div>
 
-          {alreadyCompensated && (
+          {alreadyOfferedOrPaid && (
             <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800">
-              Compensation already credited ({complaint.compensationCredited.amount} via {complaint.compensationCredited.type}). Duplicate credits are blocked.
+              Compensation offer already exists ({existingStatus}: {complaint.compensationCredited.amount}). Duplicate offers are blocked.
             </div>
           )}
 
-          {!alreadyCompensated && !isSlaEligible && (
+          {!alreadyOfferedOrPaid && !isSlaEligible && (
             <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>This complaint has not breached its SLA deadline and is not eligible for compensation.</span>
@@ -156,10 +112,10 @@ export const CompensationModal = ({ isOpen, onClose, complaint }) => {
             </button>
             <button
               type="submit"
-              disabled={submitting || alreadyCompensated || !isSlaEligible}
+              disabled={submitting || alreadyOfferedOrPaid || !isSlaEligible}
               className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white shadow-sm transition-colors disabled:opacity-50"
             >
-              {submitting ? "Processing..." : alreadyCompensated ? "Already Compensated" : "Approve & Credit Compensation"}
+              {submitting ? "Sending Offer..." : canReoffer ? "Re-offer Compensation" : "Approve & Send Offer"}
             </button>
           </div>
         </form>

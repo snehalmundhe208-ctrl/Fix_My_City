@@ -348,17 +348,17 @@ export const AdminQueuePage = () => {
 
                         <button
                           type="button"
-                          disabled={Boolean(c.compensationCredited)}
+                          disabled={Boolean(c.compensationCredited && !['Expired', 'Failed'].includes(c.compensationCredited.status))}
                           onClick={() => handleOpenCompensation(c)}
                           className={`px-2.5 py-1.5 rounded-[2px] text-xs font-bold transition-colors inline-flex items-center gap-1 border ${
-                            c.compensationCredited
+                            c.compensationCredited && !['Expired', 'Failed'].includes(c.compensationCredited.status)
                               ? 'bg-status-resolvedBg text-status-resolvedText border-status-resolvedBorder/50 opacity-80 cursor-not-allowed'
                               : 'bg-status-pendingBg hover:opacity-90 text-status-pendingText border-status-pendingBorder/60'
                           }`}
                           title="Award statutory delay compensation"
                         >
                           <Award className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>{c.compensationCredited ? 'Compensated' : 'Compensate'}</span>
+                          <span>{c.compensationCredited ? c.compensationCredited.status || 'Offered' : 'Compensate'}</span>
                         </button>
                       </div>
                     </td>

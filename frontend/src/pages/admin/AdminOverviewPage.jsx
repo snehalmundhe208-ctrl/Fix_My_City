@@ -249,15 +249,15 @@ export const AdminOverviewPage = () => {
                     </button>
                     <button
                       type="button"
-                      disabled={Boolean(c.compensationCredited)}
+                      disabled={Boolean(c.compensationCredited && !['Expired', 'Failed'].includes(c.compensationCredited.status))}
                       onClick={() => handleOpenCompensation(c)}
                       className={`px-2.5 py-1.5 rounded-[2px] text-xs font-bold border transition-colors ${
-                        c.compensationCredited
+                        c.compensationCredited && !['Expired', 'Failed'].includes(c.compensationCredited.status)
                           ? 'bg-status-resolvedBg text-status-resolvedText border-status-resolvedBorder/50 opacity-80 cursor-not-allowed'
                           : 'bg-status-pendingBg text-status-pendingText hover:opacity-90 border-status-pendingBorder/60'
                       }`}
                     >
-                      {c.compensationCredited ? 'Compensated' : 'Compensate'}
+                      {c.compensationCredited ? c.compensationCredited.status || 'Offered' : 'Compensate'}
                     </button>
                   </div>
                 </div>
