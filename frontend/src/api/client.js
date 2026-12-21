@@ -30,6 +30,32 @@ const getHeaders = (isFormData = false) => {
   return headers;
 };
 
+const PUBLIC_PATHS = new Set([
+  '/',
+  '/services',
+  '/community',
+  '/track',
+  '/about',
+  '/contact',
+  '/login',
+  '/register',
+  '/forgot-password',
+  '/mfa',
+  '/403',
+]);
+
+const handleUnauthorized = () => {
+  localStorage.removeItem('fixmycity_token');
+  localStorage.removeItem('fixmycity_user');
+  window.dispatchEvent(new CustomEvent('fixmycity_session_expired'));
+  if (typeof window !== 'undefined') {
+    const path = window.location.pathname;
+    if (!PUBLIC_PATHS.has(path)) {
+      window.location.href = '/login?expired=true';
+    }
+  }
+};
+
 export const apiClient = {
   getIsBackendOnline() {
     return isBackendOnline;
@@ -56,12 +82,7 @@ export const apiClient = {
       });
       if (!res.ok) {
         if (res.status === 401) {
-          localStorage.removeItem('fixmycity_token');
-          localStorage.removeItem('fixmycity_user');
-          window.dispatchEvent(new CustomEvent('fixmycity_session_expired'));
-          if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
-            window.location.href = '/login?expired=true';
-          }
+          handleUnauthorized();
         }
         const errorData = await res.json().catch(() => ({ detail: res.statusText }));
         const err = new Error(errorData.detail || `HTTP ${res.status}`);
@@ -100,12 +121,7 @@ export const apiClient = {
       const res = await fetch(`${API_BASE_URL}${endpoint}`, options);
       if (!res.ok) {
         if (res.status === 401) {
-          localStorage.removeItem('fixmycity_token');
-          localStorage.removeItem('fixmycity_user');
-          window.dispatchEvent(new CustomEvent('fixmycity_session_expired'));
-          if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
-            window.location.href = '/login?expired=true';
-          }
+          handleUnauthorized();
         }
         const errorData = await res.json().catch(() => ({ detail: res.statusText }));
         const err = new Error(errorData.detail || `HTTP ${res.status}`);
@@ -136,12 +152,7 @@ export const apiClient = {
       });
       if (!res.ok) {
         if (res.status === 401) {
-          localStorage.removeItem('fixmycity_token');
-          localStorage.removeItem('fixmycity_user');
-          window.dispatchEvent(new CustomEvent('fixmycity_session_expired'));
-          if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
-            window.location.href = '/login?expired=true';
-          }
+          handleUnauthorized();
         }
         const errorData = await res.json().catch(() => ({ detail: res.statusText }));
         const err = new Error(errorData.detail || `HTTP ${res.status}`);

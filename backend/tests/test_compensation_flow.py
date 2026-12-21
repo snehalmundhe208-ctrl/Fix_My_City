@@ -139,7 +139,7 @@ def run_compensation_flow_tests():
         c_expire = _create_ticket("Medium")      # Statutory ₹200 -> expire -> re-offer
 
         # Owner created 5 complaints: 100 + 5*15 = 175 pts
-        # 1. Offer blocked when SLA is NOT breached (400) and blocked for Citizens (403)
+        # 1. Citizens are blocked from offering (403); Admin can offer anytime (even before SLA breach), but only ONCE
         res_citizen_offer = client.post(
             f"/api/admin/compensation/{c_non_breached}/offer",
             json={"reason": "Unauthorized attempt"},
@@ -147,12 +147,21 @@ def run_compensation_flow_tests():
         )
         assert res_citizen_offer.status_code == 403
 
-        res_no_breach = client.post(
+        res_admin_anytime = client.post(
             f"/api/admin/compensation/{c_non_breached}/offer",
-            json={"reason": "Not breached"},
+            json={"reason": "Admin discretionary compensation"},
             headers=admin_headers,
         )
-        assert res_no_breach.status_code == 400, f"Expected 400 without SLA breach, got {res_no_breach.status_code}"
+        assert res_admin_anytime.status_code == 200, f"Admin should be able to offer compensation anytime, got {res_admin_anytime.text}"
+        assert res_admin_anytime.json()["offer"]["status"] == "Offered"
+
+        # Second offer on the same complaint is strictly blocked (409)
+        res_admin_repeat = client.post(
+            f"/api/admin/compensation/{c_non_breached}/offer",
+            json={"reason": "Duplicate offer attempt"},
+            headers=admin_headers,
+        )
+        assert res_admin_repeat.status_code == 409, f"Expected 409 on second offer, got {res_admin_repeat.status_code}"
 
         # Mark test complaints SLA breached
         past_deadline = (datetime.now(timezone.utc) - timedelta(hours=6)).strftime("%Y-%m-%dT%H:%M:%SZ")

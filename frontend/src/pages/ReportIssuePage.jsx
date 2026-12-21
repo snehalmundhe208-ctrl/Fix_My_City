@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import {
   ArrowLeft, MapPin, Phone, UploadCloud, CheckCircle2,
   AlertCircle, Trash2, Truck, Waves, Lightbulb, Droplets,
-  Crosshair, Image, X, Sparkles
+  Crosshair, Image, X, Sparkles, PlusCircle
 } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -47,6 +47,7 @@ export const ReportIssuePage = () => {
   };
 
   const [category, setCategory] = useState(categoryMap[initialCat.toLowerCase()] || 'Roads');
+  const [customCategory, setCustomCategory] = useState('');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState('');
@@ -70,6 +71,7 @@ export const ReportIssuePage = () => {
     { label: 'Drainage', icon: Waves },
     { label: 'Water Supply', icon: Droplets },
     { label: 'Streetlights', icon: Lightbulb },
+    { label: 'Other', icon: PlusCircle },
   ];
 
   useEffect(() => {
@@ -182,6 +184,11 @@ export const ReportIssuePage = () => {
 
   const handleSubmit = async (e, masterId = null) => {
     if (e) e.preventDefault();
+    const resolvedCategory = category === 'Other' ? customCategory.trim() : category;
+    if (category === 'Other' && !resolvedCategory) {
+      setSubmitError('Please specify your custom issue category.');
+      return;
+    }
     if (!description.trim()) {
       setSubmitError('Please provide an issue description.');
       return;
@@ -194,7 +201,7 @@ export const ReportIssuePage = () => {
       setIsSubmitting(true);
       try {
         const matches = await checkDuplicates({
-          category,
+          category: resolvedCategory,
           description,
           latitude: gpsCoords ? gpsCoords.lat : null,
           longitude: gpsCoords ? gpsCoords.lng : null,
@@ -216,8 +223,8 @@ export const ReportIssuePage = () => {
     setIsSubmitting(true);
     try {
       const created = await addComplaint({
-        title: title || `${category} issue at ${location || ward}`,
-        category,
+        title: title || `${resolvedCategory} issue at ${location || ward}`,
+        category: resolvedCategory,
         description,
         location: location || ward,
         latitude: gpsCoords ? gpsCoords.lat : null,
@@ -275,7 +282,7 @@ export const ReportIssuePage = () => {
               </span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
               {categories.map((cat) => {
                 const Icon = cat.icon;
                 const isSelected = category === cat.label;
@@ -284,18 +291,32 @@ export const ReportIssuePage = () => {
                     key={cat.label}
                     type="button"
                     onClick={() => setCategory(cat.label)}
-                    className={`flex flex-col sm:flex-row items-center justify-center gap-2 min-h-[44px] p-3 rounded-portal border text-xs sm:text-sm font-semibold transition-colors ${
+                    className={`flex flex-col sm:flex-row items-center justify-center gap-2 min-h-[44px] p-3 rounded-[12px] border text-xs sm:text-sm font-semibold transition-colors ${
                       isSelected
-                        ? 'bg-navy-800 text-white border-navy-800 border-b-[3px] border-b-portal-saffron'
-                        : 'bg-white text-portal-textSecondary border-portal-borderStrong hover:bg-portal-surfaceMuted hover:border-navy-800'
+                        ? 'bg-[#3D312A] text-[#FAF6F0] border-[#3D312A]'
+                        : 'bg-[#FAF6F0] text-[#4A3F35] border-[#D8CCB9] hover:bg-[#E9DFD1] hover:border-[#3D312A]'
                     }`}
                   >
-                    <Icon className={`w-4 h-4 ${isSelected ? 'text-portal-saffron' : 'text-navy-800'}`} aria-hidden="true" />
+                    <Icon className={`w-4 h-4 ${isSelected ? 'text-[#FAF6F0]' : 'text-[#3D312A]'}`} aria-hidden="true" />
                     <span>{cat.label}</span>
                   </button>
                 );
               })}
             </div>
+
+            {category === 'Other' && (
+              <div className="mt-3">
+                <label className="portal-label">Specify Custom Issue Category</label>
+                <input
+                  type="text"
+                  value={customCategory}
+                  onChange={(e) => setCustomCategory(e.target.value)}
+                  placeholder="e.g. Stray Animals, Park Maintenance, Noise Pollution"
+                  className="portal-input text-sm"
+                  required
+                />
+              </div>
+            )}
           </div>
 
           {/* 2. Issue Title (optional quick summary) */}

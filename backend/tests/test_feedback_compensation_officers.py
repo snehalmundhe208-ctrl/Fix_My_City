@@ -432,23 +432,9 @@ def run_bugfix_tests():
         )
         assert res_comp_citizen.status_code == 403
 
-        # 3b. Ineligible (not SLA breached) complaint rejected with 400; points unchanged
-        res_comp_inelig = client.post(
-            f"/api/complaints/{c2_id}/compensate",
-            json={"amount": "₹250", "type": "Cash DBT Bank Transfer", "reason": "Not breached yet"},
-            headers=admin_headers,
-        )
-        assert res_comp_inelig.status_code == 400, f"Expected 400 for non-breached complaint, got {res_comp_inelig.status_code}"
-
-        # Make c2_id and c3_id SLA-breached via past sla_deadline in DB
-        past_deadline = (datetime.now(timezone.utc) - timedelta(hours=4)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        # 3b. Read citizen starting points
         db = SessionLocal()
         try:
-            db.query(models.Complaint).filter(models.Complaint.id.in_([c2_id, c3_id])).update(
-                {models.Complaint.sla_deadline: past_deadline},
-                synchronize_session=False,
-            )
-            db.commit()
             pts_before = db.query(models.User).filter(models.User.id == owner_id).first().points_balance
         finally:
             db.close()
@@ -461,7 +447,7 @@ def run_bugfix_tests():
         )
         assert res_comp1.status_code == 200, res_comp1.text
         comp1_data = res_comp1.json()
-        assert comp1_data["isBreached"] is True
+        assert comp1_data["isBreached"] is False
         assert comp1_data["compensationCredited"]["status"] == "Offered"
         assert comp1_data["compensationCredited"]["amount"] == "₹200"
 

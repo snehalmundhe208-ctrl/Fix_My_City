@@ -303,3 +303,16 @@ class WardCivicFund(Base):
     total_donated_inr = Column(Integer, default=0, nullable=False)
     donations_count = Column(Integer, default=0, nullable=False)
     updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    complaint_id = Column(String, ForeignKey("complaints.id", ondelete="CASCADE"), nullable=True, index=True)
+    event_type = Column(String, default="general", nullable=False)
+    title = Column(String, default="Notification", nullable=False)
+    message = Column(Text, nullable=False)
+    is_read = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)

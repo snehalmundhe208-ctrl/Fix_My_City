@@ -36,6 +36,28 @@ export const CompensationChoiceModal = ({ isOpen, onClose, offer, onSuccess, onR
       const res = await compensationApi.chooseOption(offer.id, payload);
       if (onSuccess) await onSuccess(res);
       onClose();
+
+      if (selectedOption === 'payout') {
+        if (typeof window !== 'undefined' && window.Razorpay && res?.razorpayKeyId && res?.payoutId?.startsWith('order_')) {
+          const rzp = new window.Razorpay({
+            key: res.razorpayKeyId,
+            amount: res.amountPaise || (offer.amountInr || 200) * 100,
+            currency: 'INR',
+            name: 'FixMyCity Civic Portal',
+            description: `SLA Compensation Payout #${offer.complaintId}`,
+            order_id: res.payoutId,
+            prefill: {
+              vpa: upiId.trim(),
+            },
+            theme: {
+              color: '#0F1F3D',
+            },
+          });
+          rzp.open();
+        } else if (res?.paymentUrl) {
+          window.open(res.paymentUrl, '_blank', 'noopener,noreferrer');
+        }
+      }
     } catch (err) {
       setError(err.message || 'Failed to submit compensation choice.');
       if (onRefresh) {

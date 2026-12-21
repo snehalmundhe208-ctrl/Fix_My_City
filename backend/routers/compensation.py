@@ -143,6 +143,7 @@ ensure_compensation_schema_migrations()
 
 class OfferCompensationRequest(BaseModel):
     reason: Optional[str] = "Statutory SLA turnaround target exceeded"
+    amount_inr: Optional[int] = None
     type: Optional[str] = None  # Accepted for backward-compat payload tolerance; server controls workflow
 
 
@@ -309,6 +310,7 @@ def _create_or_reissue_offer(
     reason_text: Optional[str],
     db: Session,
     admin_user: models.User,
+    custom_amount_inr: Optional[int] = None,
 ) -> models.CompensationRecord:
     db.rollback()
     is_sqlite = db.bind is not None and db.bind.dialect.name == "sqlite"
@@ -341,17 +343,20 @@ def _create_or_reissue_offer(
                         detail=f"Compensation has already been offered ({existing.status}) for this complaint.",
                     )
 
-            if not is_complaint_sla_breached(c):
-                db.rollback()
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Complaint is not eligible for compensation: SLA deadline has not been breached.",
-                )
-
-            c.is_breached = True
+            if is_complaint_sla_breached(c):
+                c.is_breached = True
             now_utc = _utc_now()
             expires_utc = now_utc + timedelta(days=OFFER_EXPIRY_DAYS)
-            amount_inr = compute_statutory_amount_inr(c)
+            if custom_amount_inr is not None:
+                if custom_amount_inr < 50 or custom_amount_inr > 50000:
+                    db.rollback()
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail="Compensation amount must be between ₹50 and ₹50,000.",
+                    )
+                amount_inr = int(custom_amount_inr)
+            else:
+                amount_inr = compute_statutory_amount_inr(c)
             amount_display = f"₹{amount_inr}"
 
             if existing and existing.status in ("Expired", "Failed"):
@@ -757,7 +762,11 @@ def choose_compensation_option(
                 )
                 db.commit()
                 db.refresh(comp)
-                return _serialize_compensation(comp)
+                res_payload = _serialize_compensation(comp)
+                res_payload["paymentUrl"] = payout_res.payment_url
+                res_payload["razorpayKeyId"] = payout_res.razorpay_key_id
+                res_payload["amountPaise"] = payout_res.amount_paise
+                return res_payload
 
             comp.status = "Failed"
             comp.failure_reason = payout_res.error or "Payment gateway failed."
@@ -818,6 +827,18 @@ def list_admin_compensations(
     serialized_offers = [_serialize_compensation(comp) for comp in rows]
 
     total_paid_inr = sum(o["amountInr"] for o in serialized_offers if o["status"] == "Paid")
+    total_offered_inr = sum(
+        o["amountInr"] for o in serialized_offers if o["status"] in ("Offered", "Chosen", "Processing")
+    )
+    total_disbursed_cash_inr = sum(
+        o["amountInr"] for o in serialized_offers if o["status"] == "Paid" and o.get("chosenOption") == "payout"
+    )
+    total_donated_inr = sum(
+        o["amountInr"] for o in serialized_offers if o["status"] == "Paid" and o.get("chosenOption") == "donate"
+    )
+    total_points_value_inr = sum(
+        o["amountInr"] for o in serialized_offers if o["status"] == "Paid" and o.get("chosenOption") == "points"
+    )
     total_offered = sum(1 for o in serialized_offers if o["status"] == "Offered")
     total_paid = sum(1 for o in serialized_offers if o["status"] == "Paid")
     total_expired = sum(1 for o in serialized_offers if o["status"] == "Expired")
@@ -841,6 +862,10 @@ def list_admin_compensations(
             "expiredCount": total_expired,
             "failedCount": total_failed,
             "totalPaidInr": total_paid_inr,
+            "totalOfferedInr": total_offered_inr,
+            "totalDisbursedCashInr": total_disbursed_cash_inr,
+            "totalDonatedInr": total_donated_inr,
+            "totalPointsValueInr": total_points_value_inr,
         },
     }
 
@@ -854,7 +879,8 @@ def admin_offer_compensation(
     admin_user: models.User = Depends(require_admin),
 ):
     reason = req.reason if req else None
-    comp = _create_or_reissue_offer(complaint_id, reason, db, admin_user)
+    amount_inr = req.amount_inr if req else None
+    comp = _create_or_reissue_offer(complaint_id, reason, db, admin_user, custom_amount_inr=amount_inr)
     return {
         "success": True,
         "offer": _serialize_compensation(comp),
@@ -870,7 +896,8 @@ def offer_compensation_compat(
 ):
     """Approve & offer statutory SLA compensation for a breached complaint (returns updated complaint view)."""
     reason = req.reason if req else None
-    comp = _create_or_reissue_offer(complaint_id, reason, db, admin_user)
+    amount_inr = req.amount_inr if req else None
+    comp = _create_or_reissue_offer(complaint_id, reason, db, admin_user, custom_amount_inr=amount_inr)
     import main as main_module
     c = db.query(models.Complaint).filter(models.Complaint.id == comp.complaint_id).first()
     return main_module.format_complaint(c, admin_user, db=db)

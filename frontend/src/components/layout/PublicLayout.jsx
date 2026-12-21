@@ -1,6 +1,5 @@
 import React from 'react';
 import { Outlet } from 'react-router-dom';
-import { TopBar } from './TopBar';
 import { Header } from './Header';
 import { Footer } from './Footer';
 import { BackendOfflineBanner } from '../common/BackendOfflineBanner';
@@ -8,9 +7,8 @@ import { CityAssistChat } from '../common/CityAssistChat';
 
 export const PublicLayout = () => {
   return (
-    <div className="min-h-screen flex flex-col bg-portal-bg text-portal-text font-sans selection:bg-amber-100 selection:text-navy-900">
+    <div className="min-h-screen flex flex-col bg-[#F3ECE2] text-[#191C1E] font-sans selection:bg-[#4A3F35] selection:text-white">
       <BackendOfflineBanner />
-      <TopBar />
       <Header />
       <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
         <Outlet />

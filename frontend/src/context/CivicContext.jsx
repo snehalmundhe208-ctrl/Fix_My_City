@@ -241,6 +241,30 @@ export const CivicProvider = ({ children }) => {
     }
   };
 
+  const addOfficer = async ({ name, department, ward, phone }) => {
+    setActionError(null);
+    try {
+      const created = await apiClient.post('/admin/officers', { name, department, ward, phone });
+      setOfficers((prev) => [...prev, created]);
+      return created;
+    } catch (e) {
+      setActionError(e.message || 'Failed to add officer.');
+      throw e;
+    }
+  };
+
+  const removeOfficer = async (officerId) => {
+    setActionError(null);
+    try {
+      await apiClient.delete(`/admin/officers/${encodeURIComponent(officerId)}`);
+      setOfficers((prev) => prev.filter((o) => o.id !== officerId));
+      await refreshComplaints();
+    } catch (e) {
+      setActionError(e.message || 'Failed to remove officer.');
+      throw e;
+    }
+  };
+
   const submitComplaintFeedback = async (complaintId, { rating, comment }) => {
     setActionError(null);
     try {
@@ -356,6 +380,8 @@ export const CivicProvider = ({ children }) => {
         addComplaint,
         checkDuplicates,
         assignOfficerToComplaint,
+        addOfficer,
+        removeOfficer,
         updateComplaintStatus,
         reopenComplaint,
         triggerCompensation,

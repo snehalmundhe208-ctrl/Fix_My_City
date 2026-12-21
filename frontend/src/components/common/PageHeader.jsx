@@ -7,30 +7,30 @@ import { ChevronRight } from 'lucide-react';
  */
 export const PageHeader = ({ title, subtitle, breadcrumb = [], rightContent = null }) => {
   return (
-    <div className="bg-white border border-portal-border rounded-card mb-6">
-      <div className="px-4 sm:px-6 py-2.5 bg-portal-surfaceMuted border-b border-portal-border">
-        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs text-portal-textMuted">
-          <Link to="/" className="font-semibold text-navy-800 hover:underline">
+    <div className="bg-[#FAF6F0] border border-[#D8CCB9] rounded-[16px] mb-6 overflow-hidden">
+      <div className="px-4 sm:px-6 py-2.5 bg-[#E9DFD1] border-b border-[#D8CCB9]">
+        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs text-[#5C5045]">
+          <Link to="/" className="font-semibold text-[#3D312A] hover:underline">
             Home
           </Link>
           {breadcrumb.map((item, idx) => (
             <React.Fragment key={idx}>
-              <ChevronRight className="w-3.5 h-3.5 text-portal-textMuted shrink-0" aria-hidden="true" />
+              <ChevronRight className="w-3.5 h-3.5 text-[#5C5045] shrink-0" aria-hidden="true" />
               {item.to ? (
-                <Link to={item.to} className="font-medium text-navy-800 hover:underline">
+                <Link to={item.to} className="font-medium text-[#3D312A] hover:underline">
                   {item.label}
                 </Link>
               ) : (
-                <span className="font-semibold text-portal-text">{item.label}</span>
+                <span className="font-semibold text-[#2B211B]">{item.label}</span>
               )}
             </React.Fragment>
           ))}
         </nav>
       </div>
 
-      <div className="px-4 sm:px-6 py-4 sm:py-5 border-l-4 border-portal-saffron flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="px-4 sm:px-6 py-4 sm:py-5 border-l-4 border-[#B39B80] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-navy-800 tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-bold text-[#2B211B] tracking-tight">
             {title}
           </h1>
           {subtitle && (

@@ -45,9 +45,10 @@ os.makedirs(UPLOADS_DIR, exist_ok=True)
 
 
 def ensure_user_points_column():
-    """Safely add points_balance column and ensure it is not null for existing SQLite users table."""
+    """Safely add points_balance column and ensure it is not null for existing users table."""
+    inspector = inspect(engine)
     with engine.begin() as conn:
-        user_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(users)")).fetchall()}
+        user_cols = {col["name"] for col in inspector.get_columns("users")}
         if "points_balance" not in user_cols:
             conn.execute(text("ALTER TABLE users ADD COLUMN points_balance INTEGER DEFAULT 450"))
         conn.execute(text("UPDATE users SET points_balance = 450 WHERE points_balance IS NULL"))
@@ -85,11 +86,12 @@ def ensure_complaint_gps_columns():
 
 
 def ensure_complaint_duplicate_columns():
-    """Safely add master_id column to existing SQLite complaints table if missing."""
+    """Safely add master_id column to existing complaints table if missing."""
+    inspector = inspect(engine)
     with engine.begin() as conn:
-        complaint_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(complaints)")).fetchall()}
+        complaint_cols = {col["name"] for col in inspector.get_columns("complaints")}
         if "master_id" not in complaint_cols:
-            conn.execute(text("ALTER TABLE complaints ADD COLUMN master_id STRING REFERENCES complaints(id)"))
+            conn.execute(text("ALTER TABLE complaints ADD COLUMN master_id VARCHAR REFERENCES complaints(id)"))
 
 
 def ensure_reward_security_schema():
@@ -1742,6 +1744,82 @@ def recalculate_officers_workload_endpoint(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="Database temporarily busy. Please retry.",
             ) from exc
+
+
+class OfficerCreateRequest(BaseModel):
+    name: str
+    department: str
+    ward: str
+    phone: Optional[str] = ""
+
+
+@app.post("/api/admin/officers", status_code=status.HTTP_201_CREATED)
+def create_officer(
+    req: OfficerCreateRequest,
+    db: Session = Depends(get_db),
+    admin_user: models.User = Depends(require_admin),
+):
+    name = (req.name or "").strip()
+    department = (req.department or "").strip()
+    ward = (req.ward or "").strip()
+    phone = (req.phone or "").strip()
+    if not name or not department or not ward:
+        raise HTTPException(status_code=400, detail="Officer name, department, and ward are required.")
+
+    officer_id = f"off-{uuid.uuid4().hex[:6]}"
+    new_off = models.Officer(
+        id=officer_id,
+        name=name,
+        department=department,
+        ward=ward,
+        phone=phone or "Not provided",
+        active_cases=0,
+        is_active=True,
+    )
+    db.add(new_off)
+    db.commit()
+    db.refresh(new_off)
+    return {
+        "id": new_off.id,
+        "name": new_off.name,
+        "department": new_off.department,
+        "ward": new_off.ward,
+        "phone": new_off.phone,
+        "activeCases": 0,
+        "isActive": True,
+    }
+
+
+@app.delete("/api/admin/officers/{officer_id}")
+def delete_officer(
+    officer_id: str,
+    db: Session = Depends(get_db),
+    admin_user: models.User = Depends(require_admin),
+):
+    off = db.query(models.Officer).filter(models.Officer.id == officer_id).first()
+    if not off:
+        raise HTTPException(status_code=404, detail="Officer not found.")
+
+    assigned_complaints = (
+        db.query(models.Complaint)
+        .filter(models.Complaint.assigned_officer_id == officer_id)
+        .all()
+    )
+    now_str = format_ist_display()
+    for c in assigned_complaints:
+        c.assigned_officer_id = None
+        db.add(models.TimelineEvent(
+            complaint_id=c.id,
+            title="Officer Unassigned",
+            description=f"{off.name} was removed from the active roster. Complaint awaits reassignment.",
+            timestamp=now_str,
+            is_completed=True,
+            is_current=False,
+        ))
+
+    db.delete(off)
+    db.commit()
+    return {"success": True, "deletedId": officer_id}
 
 
 @app.post("/api/complaints/{complaint_id}/assign-officer")

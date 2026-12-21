@@ -13,7 +13,11 @@ export const compensationApi = {
     return apiClient.get('/admin/compensation');
   },
 
-  offerCompensation(complaintId, reason = 'Citizen Charter SLA Deadline Exceeded') {
-    return apiClient.post(`/admin/compensation/${encodeURIComponent(complaintId)}/offer`, { reason });
+  offerCompensation(complaintId, reason = 'Citizen Charter SLA Deadline Exceeded', amountInr = null) {
+    const payload = { reason };
+    if (amountInr !== null && amountInr !== undefined && amountInr !== '') {
+      payload.amount_inr = Number(amountInr);
+    }
+    return apiClient.post(`/admin/compensation/${encodeURIComponent(complaintId)}/offer`, payload);
   },
 };

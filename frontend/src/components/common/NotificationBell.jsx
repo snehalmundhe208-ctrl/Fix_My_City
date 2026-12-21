@@ -70,22 +70,23 @@ export const NotificationBell = () => {
   return (
     <div className="relative" ref={dropdownRef}>
       <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2 rounded-portal hover:bg-navy-700 text-white transition-colors border border-transparent hover:border-white/20"
+        className="relative inline-flex items-center justify-center w-10 h-10 rounded-full bg-[#E9DFD1] hover:bg-[#D8CCB9]/70 text-[#3D312A] border border-[#D8CCB9] transition-colors"
         aria-label="Notifications"
       >
         <Bell className="w-5 h-5" />
         {unreadCount > 0 && (
-          <span className="absolute top-1.5 right-1.5 w-4 h-4 bg-portal-saffron text-navy-950 text-[10px] font-bold rounded-full flex items-center justify-center border border-navy-800">
+          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-[#9E473D] text-[#FAF6F0] text-[10px] font-bold rounded-full flex items-center justify-center border border-[#FAF6F0]">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 bg-white rounded-card shadow-xl border border-portal-border z-50 overflow-hidden ring-1 ring-black ring-opacity-5">
-          <div className="px-4 py-3 border-b border-portal-border bg-portal-surfaceMuted flex items-center justify-between">
-            <h3 className="text-xs font-bold text-navy-800 uppercase tracking-wider">Notifications</h3>
+        <div className="absolute right-0 mt-2 w-80 bg-[#FAF6F0] rounded-[16px] shadow-xl border border-[#D8CCB9] z-50 overflow-hidden">
+          <div className="px-4 py-3 border-b border-[#D8CCB9] bg-[#E9DFD1] flex items-center justify-between">
+            <h3 className="text-xs font-bold text-[#2B211B] uppercase tracking-wider">Notifications</h3>
             {unreadCount > 0 && (
               <button
                 onClick={markAllAsRead}

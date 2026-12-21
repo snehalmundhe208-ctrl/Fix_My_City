@@ -45,38 +45,48 @@ export const RegisterPage = () => {
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Left Flat Navy Info Panel */}
-        <div className="lg:col-span-5 bg-navy-800 text-white rounded-card border border-navy-900 p-6 sm:p-8 flex flex-col justify-between gap-6">
-          <div className="flex items-center gap-3">
-            <CityPinLogo className="w-10 h-10 shrink-0 border border-navy-600 rounded-portal" />
-            <span className="text-xl font-bold tracking-tight">FixMyCity</span>
+        {/* Left Warm Espresso / Secretariat Info Panel */}
+        <div className="lg:col-span-5 relative overflow-hidden bg-[#2B1F17] text-[#FAF6F0] rounded-[24px] border border-[#D8CCB9] p-6 sm:p-8 flex flex-col justify-between gap-6 shadow-sm">
+          <img
+            src="/images/hero-building.jpg"
+            alt="Civic secretariat"
+            className="absolute inset-0 w-full h-full object-cover opacity-35"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-br from-[#2B1F17]/95 via-[#3D312A]/85 to-[#2B1F17]/75"
+          />
+
+          <div className="relative z-10 flex items-center gap-3">
+            <CityPinLogo className="w-10 h-10 shrink-0 border border-[#D8CCB9]/30 rounded-[12px]" />
+            <span className="text-xl font-bold tracking-tight text-[#FAF6F0]">FixMyCity</span>
           </div>
 
-          <div className="flex items-center justify-between gap-4">
-            <div className="space-y-2">
-              <span className="inline-block px-2.5 py-0.5 rounded-[2px] text-xs font-bold bg-portal-saffron text-navy-950">
+          <div className="relative z-10 flex items-center justify-between gap-4">
+            <div className="space-y-2.5">
+              <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-[#FAF6F0] text-[#3D312A]">
                 Citizen Registration
               </span>
-              <h2 className="text-xl sm:text-2xl font-bold leading-snug">
+              <h2 className="text-xl sm:text-2xl font-bold leading-snug text-[#FAF6F0]">
                 Become an Active Citizen Guardian in Your Ward
               </h2>
-              <p className="text-xs sm:text-sm text-gray-200 leading-relaxed">
+              <p className="text-xs sm:text-sm text-[#E9DFD1] leading-relaxed">
                 Report civic bottlenecks, earn verified community points, and receive statutory delay compensation when deadlines are breached.
               </p>
             </div>
-            <div className="hidden sm:flex items-center justify-center shrink-0 bg-white rounded-card p-1.5 border border-navy-600">
+            <div className="hidden sm:flex items-center justify-center shrink-0 bg-[#FAF6F0] rounded-[16px] p-1.5 border border-[#D8CCB9]">
               <Mascot mood="wave" className="w-16 h-16" />
             </div>
           </div>
 
-          <div className="text-xs text-gray-200 flex items-center gap-2 pt-4 border-t border-navy-700">
-            <ShieldCheck className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
+          <div className="relative z-10 text-xs text-[#E9DFD1] flex items-center gap-2 pt-4 border-t border-[#D8CCB9]/25">
+            <ShieldCheck className="w-4 h-4 text-[#D8CCB9] shrink-0" aria-hidden="true" />
             <span>Citizen role verification via email OTP</span>
           </div>
         </div>
 
         {/* Right Form Card */}
-        <div className="lg:col-span-7 portal-card p-6 sm:p-8">
+        <div className="lg:col-span-7 rounded-[24px] bg-[#FAF6F0] border border-[#D8CCB9] shadow-sm p-6 sm:p-8">
           <div className="max-w-md mx-auto">
             <div className="mb-5">
               <h2 className="text-xl font-bold text-navy-800">Citizen Registration Form</h2>
@@ -174,7 +184,7 @@ export const RegisterPage = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="btn-primary w-full min-h-[44px]"
+                className="w-full min-h-[44px] rounded-full bg-[#3D312A] hover:bg-[#4A3F35] text-[#FAF6F0] text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
               >
                 <span>{loading ? 'Registering...' : 'Create Citizen Account'}</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />

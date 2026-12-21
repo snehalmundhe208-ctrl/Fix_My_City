@@ -105,29 +105,29 @@ export const AdminCompensationPage = () => {
         </div>
       )}
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+      {/* Summary Cards — Disbursed Amount & Offer Record */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="portal-card p-5">
-          <p className="text-xs font-bold text-portal-textMuted uppercase tracking-wider">Settled Amount (Paid)</p>
-          <p className="text-2xl font-bold text-status-resolvedText mt-1">₹{summary.totalPaidInr ?? 0}</p>
-          <p className="text-xs text-portal-textMuted mt-1">{summary.paidCount ?? 0} payouts completed</p>
+          <p className="text-xs font-bold text-portal-textMuted uppercase tracking-wider">Total Disbursed (Paid)</p>
+          <p className="text-2xl font-bold text-status-resolvedText mt-1">₹{(summary.totalPaidInr ?? 0).toLocaleString()}</p>
+          <p className="text-xs text-portal-textMuted mt-1">{summary.paidCount ?? 0} settled across all modes</p>
         </div>
         <div className="portal-card p-5">
-          <p className="text-xs font-bold text-portal-textMuted uppercase tracking-wider">Awaiting Citizen Choice</p>
-          <p className="text-2xl font-bold text-status-pendingText mt-1">{summary.offeredCount ?? 0}</p>
-          <p className="text-xs text-portal-textMuted mt-1">7-day citizen selection window</p>
+          <p className="text-xs font-bold text-portal-textMuted uppercase tracking-wider">Cash / UPI Payouts</p>
+          <p className="text-2xl font-bold text-[#2B211B] mt-1">₹{(summary.totalDisbursedCashInr ?? 0).toLocaleString()}</p>
+          <p className="text-xs text-portal-textMuted mt-1">Ward Fund Donated: ₹{(summary.totalDonatedInr ?? 0).toLocaleString()}</p>
         </div>
         <div className="portal-card p-5">
-          <p className="text-xs font-bold text-portal-textMuted uppercase tracking-wider">Eligible Breached</p>
-          <p className="text-2xl font-bold text-navy-800 mt-1">{eligibleBreachedComplaints.length}</p>
-          <p className="text-xs text-portal-textMuted mt-1">Ready for offer / re-offer</p>
+          <p className="text-xs font-bold text-portal-textMuted uppercase tracking-wider">Pending Offered</p>
+          <p className="text-2xl font-bold text-status-pendingText mt-1">₹{(summary.totalOfferedInr ?? 0).toLocaleString()}</p>
+          <p className="text-xs text-portal-textMuted mt-1">{summary.offeredCount ?? 0} awaiting citizen choice</p>
         </div>
         <div className="portal-card p-5">
-          <p className="text-xs font-bold text-portal-textMuted uppercase tracking-wider">Expired / Failed</p>
-          <p className="text-2xl font-bold text-status-breachedText mt-1">
-            {(summary.expiredCount ?? 0) + (summary.failedCount ?? 0)}
+          <p className="text-xs font-bold text-portal-textMuted uppercase tracking-wider">Points / Expired / Failed</p>
+          <p className="text-2xl font-bold text-[#2B211B] mt-1">₹{(summary.totalPointsValueInr ?? 0).toLocaleString()}</p>
+          <p className="text-xs text-portal-textMuted mt-1">
+            {(summary.expiredCount ?? 0) + (summary.failedCount ?? 0)} expired/failed
           </p>
-          <p className="text-xs text-portal-textMuted mt-1">Eligible for admin re-offer</p>
         </div>
       </div>
 
