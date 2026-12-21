@@ -10,6 +10,7 @@ import { StatusPill } from '../../components/common/StatusPill';
 import { AssignOfficerModal } from '../../components/admin/AssignOfficerModal';
 import { UpdateStatusModal } from '../../components/admin/UpdateStatusModal';
 import { CompensationModal } from '../../components/admin/CompensationModal';
+import { CivicIssueMap } from '../../components/admin/CivicIssueMap';
 import { PageHeader } from '../../components/common/PageHeader';
 import { useCivic } from '../../context/CivicContext';
 import { formatUtcToKolkata } from '../../utils/dateTime';
@@ -267,7 +268,10 @@ export const AdminOverviewPage = () => {
 
       </div>
 
-      {/* 4. Officer Workload Table */}
+      {/* 4. Live Civic Issue Map */}
+      <CivicIssueMap />
+
+      {/* 5. Officer Workload Table */}
       <div className="portal-card p-6 space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-portal-border">
           <div className="flex items-center gap-2.5">

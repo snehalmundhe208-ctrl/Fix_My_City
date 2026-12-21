@@ -72,6 +72,10 @@ class Complaint(Base):
     citizen_email = Column(String, nullable=False)
     department = Column(String, default="Public Works")
     
+    master_id = Column(String, ForeignKey("complaints.id"), nullable=True)
+    master = relationship("Complaint", remote_side=[id], back_populates="children")
+    children = relationship("Complaint", back_populates="master")
+
     assigned_officer_id = Column(String, ForeignKey("officers.id"), nullable=True)
     officer = relationship("Officer", back_populates="complaints")
 
@@ -260,3 +264,20 @@ class Testimonial(Base):
     initials = Column(String, nullable=False)
     stars = Column(Integer, default=5)
     quote = Column(Text, nullable=False)
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    complaint_id = Column(String, ForeignKey("complaints.id", ondelete="SET NULL"), nullable=True)
+    event_type = Column(String, nullable=False, default="general")
+    title = Column(String, nullable=False, default="Notification")
+    message = Column(Text, nullable=False)
+    is_read = Column(Boolean, default=False, nullable=False)
+    dedup_key = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    user = relationship("User")
+    complaint = relationship("Complaint")

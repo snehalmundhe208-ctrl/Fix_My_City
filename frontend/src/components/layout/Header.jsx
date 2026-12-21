@@ -8,6 +8,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useCivic } from '../../context/CivicContext';
 import { CityPinLogo } from '../common/CityPinLogo';
 import { Mascot } from '../common/Mascot';
+import { NotificationBell } from '../common/NotificationBell';
 
 export const Header = () => {
   const { currentUser, isAuthenticated, isAdmin, isCitizen, isGuest, logout, switchRole, allowDevRoleSwitch } = useAuth();
@@ -120,6 +121,8 @@ export const Header = () => {
 
             {/* Right: Sign In / Register or Authenticated Dropdown */}
             <div className="flex items-center gap-2 shrink-0 py-1.5">
+              {!isGuest && <NotificationBell />}
+              
               {isGuest ? (
                 <>
                   <Link

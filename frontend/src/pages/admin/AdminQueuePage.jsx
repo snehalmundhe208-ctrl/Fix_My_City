@@ -264,6 +264,16 @@ export const AdminQueuePage = () => {
                         {c.isBreached && (
                           <span className="status-breached">Breached</span>
                         )}
+                        {c.childrenCount > 0 && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 bg-purple-50 text-purple-700 border border-purple-200 rounded-[2px]">
+                            Linked: {c.childrenCount}
+                          </span>
+                        )}
+                        {c.masterId && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 bg-gray-50 text-gray-600 border border-gray-200 rounded-[2px]">
+                            Child of {c.masterId}
+                          </span>
+                        )}
                         {c.compensationCredited && (
                           <span className="status-resolved">
                             Compensated {c.compensationCredited.amount}

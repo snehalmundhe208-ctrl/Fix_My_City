@@ -33,7 +33,7 @@ const RecenterMap = ({ lat, lng }) => {
 export const ReportIssuePage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { addComplaint } = useCivic();
+  const { addComplaint, checkDuplicates } = useCivic();
   const { currentUser } = useAuth();
 
   const initialCat = searchParams.get('cat') || 'roads';
@@ -61,6 +61,9 @@ export const ReportIssuePage = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
+  const [showDuplicates, setShowDuplicates] = useState(false);
+  const [duplicateMatches, setDuplicateMatches] = useState([]);
+
   const categories = [
     { label: 'Garbage', icon: Trash2 },
     { label: 'Roads', icon: Truck },
@@ -68,6 +71,39 @@ export const ReportIssuePage = () => {
     { label: 'Water Supply', icon: Droplets },
     { label: 'Streetlights', icon: Lightbulb },
   ];
+
+  useEffect(() => {
+    handleGpsDetect();
+  }, []);
+
+  const reverseGeocode = async (lat, lng) => {
+    try {
+      const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`, {
+        headers: {
+          'User-Agent': 'FixMyCity-CivicPortal/1.0'
+        }
+      });
+      if (!response.ok) throw new Error('Geocoding failed');
+      const data = await response.json();
+      
+      const address = data.address;
+      const parts = [];
+      if (address.suburb || address.neighbourhood || address.residential) {
+        parts.push(address.suburb || address.neighbourhood || address.residential);
+      }
+      if (address.city || address.town || address.village) {
+        parts.push(address.city || address.town || address.village);
+      }
+      if (address.state) {
+        parts.push(address.state);
+      }
+      
+      return parts.length > 0 ? parts.join(', ') : '';
+    } catch (err) {
+      console.error('Reverse geocoding error:', err);
+      return '';
+    }
+  };
 
   const handleGpsDetect = () => {
     setGpsError('');
@@ -82,14 +118,21 @@ export const ReportIssuePage = () => {
 
     setDetectingGps(true);
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
+      async (pos) => {
         const lat = Number(pos.coords.latitude.toFixed(6));
         const lng = Number(pos.coords.longitude.toFixed(6));
         setDetectingGps(false);
         setGpsCoords({ lat, lng });
         setGpsSuccess(true);
         setGpsError('');
-        setLocation(`${lat.toFixed(6)}, ${lng.toFixed(6)}`);
+        
+        const placeName = await reverseGeocode(lat, lng);
+        if (placeName) {
+          setLocation(placeName);
+        } else {
+          setLocation('');
+          setGpsError('Detected GPS but failed to find a named address. Please enter the location manually.');
+        }
       },
       (err) => {
         setDetectingGps(false);
@@ -108,6 +151,14 @@ export const ReportIssuePage = () => {
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
+  };
+
+  const handleLocationChange = (val) => {
+    setLocation(val);
+    if (gpsCoords) {
+      setGpsCoords(null);
+      setGpsSuccess(false);
+    }
   };
 
   const handleFileDrop = (e) => {
@@ -129,14 +180,39 @@ export const ReportIssuePage = () => {
     }
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (e, masterId = null) => {
+    if (e) e.preventDefault();
     if (!description.trim()) {
       setSubmitError('Please provide an issue description.');
       return;
     }
 
     setSubmitError('');
+
+    // If not already showing duplicates and not explicitly submitting with a masterId, check for duplicates
+    if (!showDuplicates && !masterId) {
+      setIsSubmitting(true);
+      try {
+        const matches = await checkDuplicates({
+          category,
+          description,
+          latitude: gpsCoords ? gpsCoords.lat : null,
+          longitude: gpsCoords ? gpsCoords.lng : null,
+          ward
+        });
+
+        if (matches.length > 0) {
+          setDuplicateMatches(matches);
+          setShowDuplicates(true);
+          setIsSubmitting(false);
+          return;
+        }
+      } catch (err) {
+        // Fallback to normal submission if duplicate check fails
+        console.error('Duplicate check failed:', err);
+      }
+    }
+
     setIsSubmitting(true);
     try {
       const created = await addComplaint({
@@ -149,6 +225,7 @@ export const ReportIssuePage = () => {
         ward,
         contact,
         urgency,
+        masterId,
         file: uploadedFile?.rawFile || undefined
       });
 
@@ -303,17 +380,17 @@ export const ReportIssuePage = () => {
                 <input
                   type="text"
                   value={location}
-                  onChange={(e) => setLocation(e.target.value)}
+                  onChange={(e) => handleLocationChange(e.target.value)}
                   placeholder="Street name, landmark, or GPS"
                   className="portal-input pl-10 text-sm"
                   required
                 />
               </div>
-              {gpsSuccess && gpsCoords && (
+              {gpsSuccess && (
                 <p className="text-xs text-status-resolvedText font-semibold mt-1.5 flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>
-                    GPS captured: {gpsCoords.lat.toFixed(6)}, {gpsCoords.lng.toFixed(6)}
+                    GPS location captured successfully
                   </span>
                 </p>
               )}
@@ -354,9 +431,6 @@ export const ReportIssuePage = () => {
                   <MapPin className="w-3.5 h-3.5 text-status-resolvedText" aria-hidden="true" />
                   <span>Detected Location Map Preview</span>
                 </span>
-                <span className="text-xs text-portal-textMuted font-mono">
-                  {gpsCoords.lat.toFixed(6)}, {gpsCoords.lng.toFixed(6)}
-                </span>
               </div>
               <div className="h-56 w-full">
                 <MapContainer
@@ -372,7 +446,7 @@ export const ReportIssuePage = () => {
                   <Marker position={[gpsCoords.lat, gpsCoords.lng]}>
                     <Popup>
                       Detected GPS Location<br />
-                      {gpsCoords.lat.toFixed(6)}, {gpsCoords.lng.toFixed(6)}
+                      {location}
                     </Popup>
                   </Marker>
                   <RecenterMap lat={gpsCoords.lat} lng={gpsCoords.lng} />
@@ -472,11 +546,63 @@ export const ReportIssuePage = () => {
             </div>
           </div>
 
+          {/* Duplicate Detection Warning */}
+          {showDuplicates && (
+            <div className="p-5 bg-amber-50 rounded-card border border-amber-200 space-y-4">
+              <div className="flex items-start gap-3">
+                <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                <div>
+                  <h3 className="text-sm font-bold text-amber-900">Similar Issues Already Reported</h3>
+                  <p className="text-xs text-amber-800 mt-1">
+                    We found {duplicateMatches.length} similar issues nearby. Supporting an existing report helps authorities prioritize it and reduces duplicate workload.
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                {duplicateMatches.map((match) => (
+                  <div key={match.id} className="bg-white p-3 rounded-portal border border-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 bg-navy-100 text-navy-800 rounded-[2px]">{match.id}</span>
+                        <span className="text-xs font-bold text-navy-900">{match.title}</span>
+                      </div>
+                      <p className="text-[11px] text-portal-textMuted line-clamp-1">{match.description}</p>
+                      <div className="flex items-center gap-3 text-[10px] text-portal-textMuted">
+                        <span>Status: <span className="font-bold text-navy-800">{match.status}</span></span>
+                        <span>Support Count: <span className="font-bold text-navy-800">{match.upvotes}</span></span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleSubmit(null, match.id)}
+                      disabled={isSubmitting}
+                      className="btn-primary min-h-[32px] px-3 text-[11px] w-full sm:w-auto bg-amber-600 hover:bg-amber-700 border-amber-700"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Support This Issue</span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="pt-2 border-t border-amber-200 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setShowDuplicates(false)}
+                  className="text-xs text-amber-800 font-bold hover:underline"
+                >
+                  None of these match, submit as new issue
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Submit Button */}
           <div className="pt-2">
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || showDuplicates}
               className="btn-primary w-full min-h-[48px] text-sm sm:text-base"
             >
               {isSubmitting ? (
