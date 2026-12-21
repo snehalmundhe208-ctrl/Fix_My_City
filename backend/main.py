@@ -43,21 +43,19 @@ os.makedirs(UPLOADS_DIR, exist_ok=True)
 
 
 def ensure_otp_security_columns():
-    """Safely add OTP attempt/lockout columns to existing tables if missing (SQLite & PostgreSQL)."""
+    """Safely add OTP attempt/lockout and security columns to existing tables if missing (SQLite & PostgreSQL)."""
     inspector = inspect(engine)
-    dt_type = "TIMESTAMP" if engine.dialect.name == "postgresql" else "DATETIME"
+    is_pg = engine.dialect.name == "postgresql"
+    dt_type = "TIMESTAMP" if is_pg else "DATETIME"
+    bool_false = "FALSE" if is_pg else "0"
     with engine.begin() as conn:
         user_cols = {col["name"] for col in inspector.get_columns("users")}
         if "otp_failed_attempts" not in user_cols:
             conn.execute(text("ALTER TABLE users ADD COLUMN otp_failed_attempts INTEGER DEFAULT 0"))
         if "otp_locked_until" not in user_cols:
-<<<<<<< HEAD
             conn.execute(text(f"ALTER TABLE users ADD COLUMN otp_locked_until {dt_type}"))
-=======
-            conn.execute(text("ALTER TABLE users ADD COLUMN otp_locked_until DATETIME"))
         if "must_change_password" not in user_cols:
-            conn.execute(text("ALTER TABLE users ADD COLUMN must_change_password BOOLEAN DEFAULT 0 NOT NULL"))
->>>>>>> 85c375c71af0ca00d37757f32dffddc9867fa892
+            conn.execute(text(f"ALTER TABLE users ADD COLUMN must_change_password BOOLEAN DEFAULT {bool_false} NOT NULL"))
 
         otp_cols = {col["name"] for col in inspector.get_columns("otp_sessions")}
         if "attempts" not in otp_cols:
@@ -2089,6 +2087,12 @@ def redeem_reward(
                 db.rollback()
                 raise HTTPException(status_code=400, detail="Invalid reward point configuration")
 
+            user_q = db.query(models.User).filter(models.User.id == current_user.id)
+            user_row = user_q.first() if is_sqlite else user_q.with_for_update().first()
+            if not user_row:
+                db.rollback()
+                raise HTTPException(status_code=404, detail="User not found")
+
             if idempotency_key is not None:
                 existing_tx = (
                     db.query(models.RewardTransaction)
@@ -2104,12 +2108,6 @@ def redeem_reward(
                         status_code=status.HTTP_409_CONFLICT,
                         detail="Duplicate redemption request detected.",
                     )
-
-            user_q = db.query(models.User).filter(models.User.id == current_user.id)
-            user_row = user_q.first() if is_sqlite else user_q.with_for_update().first()
-            if not user_row:
-                db.rollback()
-                raise HTTPException(status_code=404, detail="User not found")
 
             balance_before = user_row.points_balance or 0
             if balance_before < reward.points:
