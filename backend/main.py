@@ -6,6 +6,7 @@ import shutil
 import secrets
 import uuid
 import time
+import difflib
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional, Union
@@ -26,6 +27,7 @@ load_dotenv(os.path.join(BACKEND_DIR, ".env"))
 from database import engine, get_db, Base, SessionLocal
 import models
 import schemas
+from geocoding_utils import geocode_location, reverse_geocode
 from auth_utils import (
     hash_password,
     verify_password,
@@ -40,6 +42,15 @@ from seed import seed_database
 
 UPLOADS_DIR = os.path.join(BACKEND_DIR, "uploads")
 os.makedirs(UPLOADS_DIR, exist_ok=True)
+
+
+def ensure_user_points_column():
+    """Safely add points_balance column and ensure it is not null for existing SQLite users table."""
+    with engine.begin() as conn:
+        user_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(users)")).fetchall()}
+        if "points_balance" not in user_cols:
+            conn.execute(text("ALTER TABLE users ADD COLUMN points_balance INTEGER DEFAULT 450"))
+        conn.execute(text("UPDATE users SET points_balance = 450 WHERE points_balance IS NULL"))
 
 
 def ensure_otp_security_columns():
@@ -71,6 +82,14 @@ def ensure_complaint_gps_columns():
             conn.execute(text("ALTER TABLE complaints ADD COLUMN latitude FLOAT"))
         if "longitude" not in complaint_cols:
             conn.execute(text("ALTER TABLE complaints ADD COLUMN longitude FLOAT"))
+
+
+def ensure_complaint_duplicate_columns():
+    """Safely add master_id column to existing SQLite complaints table if missing."""
+    with engine.begin() as conn:
+        complaint_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(complaints)")).fetchall()}
+        if "master_id" not in complaint_cols:
+            conn.execute(text("ALTER TABLE complaints ADD COLUMN master_id STRING REFERENCES complaints(id)"))
 
 
 def ensure_reward_security_schema():
@@ -187,8 +206,10 @@ def ensure_officer_workload_consistency():
 
 # Ensure database tables, schema updates, and initial seed data
 Base.metadata.create_all(bind=engine)
+ensure_user_points_column()
 ensure_otp_security_columns()
 ensure_complaint_gps_columns()
+ensure_complaint_duplicate_columns()
 ensure_reward_security_schema()
 ensure_bugfix_schema_migrations()
 ensure_complaint_status_migration()
@@ -572,12 +593,24 @@ def format_complaint(
         if utc_now() > sla_limit_utc:
             is_breached_dynamic = True
 
+    # Ensure location is not raw coordinates in response
+    display_location = c.location
+    try:
+        parts = [p.strip() for p in display_location.split(',')]
+        if len(parts) == 2:
+            float(parts[0])
+            float(parts[1])
+            # If it's still raw coordinates, use a placeholder to avoid showing lat/lng
+            display_location = "Civic Issue Location"
+    except (ValueError, Exception):
+        pass
+
     base_data = {
         "id": c.id,
         "title": c.title,
         "category": c.category,
         "description": c.description,
-        "location": c.location,
+        "location": display_location,
         "latitude": c.latitude,
         "longitude": c.longitude,
         "ward": c.ward,
@@ -619,6 +652,8 @@ def format_complaint(
         "isBreached": is_breached_dynamic,
         "compensationCredited": compensation_dict,
         "imageUrl": img,
+        "masterId": c.master_id,
+        "childrenCount": len(c.children) if not c.master_id else 0,
     }
 
     if include_private:
@@ -645,6 +680,57 @@ def get_department_for_category(category: str) -> str:
     elif "water" in cat:
         return "Water Supply & Sewage Board"
     return "Public Works Department"
+
+
+def haversine_distance(lat1, lon1, lat2, lon2):
+    R = 6371000  # meters
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    dphi = math.radians(lat2 - lat1)
+    dlambda = math.radians(lon2 - lon1)
+    a = math.sin(dphi / 2)**2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2)**2
+    return R * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+
+
+@app.post("/api/complaints/check-duplicates")
+def check_duplicates(
+    req: schemas.DuplicateCheckRequest,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    # Open complaints (not Resolved/Closed), same category
+    query = db.query(models.Complaint).filter(
+        models.Complaint.status.notin_(schemas.TERMINAL_STATUSES),
+        models.Complaint.category == req.category,
+        models.Complaint.master_id.is_(None), # Only check against master complaints
+    )
+
+    candidates = query.all()
+    results = []
+
+    for c in candidates:
+        # Spatial check
+        location_match = False
+        if req.latitude is not None and req.longitude is not None and c.latitude is not None and c.longitude is not None:
+            dist = haversine_distance(req.latitude, req.longitude, c.latitude, c.longitude)
+            if dist <= 200:
+                location_match = True
+        elif req.ward and c.ward and req.ward.lower() == c.ward.lower():
+            location_match = True
+
+        if not location_match:
+            continue
+
+        # Description similarity
+        sim = difflib.SequenceMatcher(None, req.description.lower(), c.description.lower()).ratio()
+        if sim >= 0.35:
+            results.append((sim, c))
+
+    # Return top 3
+    results.sort(key=lambda x: x[0], reverse=True)
+    top_3 = results[:3]
+
+    return [format_complaint(c, None, db=db) for _, c in top_3]
+
 
 # ==================== Health ====================
 @app.get("/api/health")
@@ -1120,6 +1206,7 @@ async def create_complaint(
     citizen_name = current_user.name
     citizen_email = current_user.email
     image_url = None
+    master_id = None
 
     content_type = request.headers.get("content-type", "")
     raw_image_url = None
@@ -1135,6 +1222,7 @@ async def create_complaint(
         contact = (form.get("contact") or current_user.phone or "").strip()
         urgency = (form.get("urgency") or "Medium").strip()
         title = form.get("title")
+        master_id = form.get("masterId")
         if "imageUrl" in form:
             raw_image_url = form.get("imageUrl")
             has_manual_image_url = raw_image_url not in (None, "")
@@ -1159,6 +1247,7 @@ async def create_complaint(
             contact = (body.get("contact") or current_user.phone or "").strip()
             urgency = (body.get("urgency") or "Medium").strip()
             title = body.get("title")
+            master_id = body.get("masterId")
             if "imageUrl" in body and body.get("imageUrl") is not None:
                 raw_image_url = body.get("imageUrl")
                 if raw_image_url != "":
@@ -1167,6 +1256,16 @@ async def create_complaint(
             raise
         except Exception as exc:
             raise HTTPException(status_code=400, detail="Invalid JSON request payload.") from exc
+
+    if master_id:
+        master = db.query(models.Complaint).filter(models.Complaint.id == master_id).first()
+        if not master:
+            raise HTTPException(status_code=400, detail="Invalid master complaint ID.")
+        # If it is a child, use its master
+        if master.master_id:
+            master_id = master.master_id
+        else:
+            master_id = master.id
 
     if not description:
         raise HTTPException(status_code=400, detail="Issue description is required.")
@@ -1183,6 +1282,30 @@ async def create_complaint(
 
     # Calculate SLA Deadline dynamically in UTC: created_at + SLA hours
     sla_time = compute_sla_deadline(now_utc, category)
+
+    # Automatic Geocoding
+    if latitude is None or longitude is None:
+        try:
+            g_lat, g_lng, g_loc = geocode_location(location)
+            if g_lat and g_lng:
+                latitude = g_lat
+                longitude = g_lng
+                location = g_loc
+        except Exception:
+            pass # Failure must not block submit
+    else:
+        # Coordinates were provided, check if location is just raw coordinates
+        try:
+            parts = [p.strip() for p in location.split(',')]
+            if len(parts) == 2:
+                float(parts[0])
+                float(parts[1])
+                # It's a coordinate string, try to get a human-readable one
+                g_loc = reverse_geocode(latitude, longitude)
+                if g_loc:
+                    location = g_loc
+        except (ValueError, Exception):
+            pass
 
     new_c = models.Complaint(
         id=complaint_id,
@@ -1207,6 +1330,7 @@ async def create_complaint(
         is_breached=False,
         image_url=image_url,
         created_at=now_utc,
+        master_id=master_id,
     )
     db.add(new_c)
     db.flush()
@@ -1224,12 +1348,112 @@ async def create_complaint(
     db.add(models.ComplaintUpvote(user_id=current_user.id, complaint_id=complaint_id))
 
     # Reward authenticated reporting citizen with +15 civic points
-    current_user.points_balance += 15
+    current_user.points_balance = (current_user.points_balance or 0) + 15
+
+    # Notify admins of new complaint
+    _notify_admins(db, f"New complaint reported: #{complaint_id} - {target_title}", complaint_id)
+
+    # If it's a child, update master's support count
+    if master_id:
+        _update_master_support_count(master_id, db)
 
     db.commit()
     db.refresh(new_c)
 
     return format_complaint(new_c, current_user, has_upvoted=True, db=db)
+
+
+def _update_master_support_count(master_id: str, db: Session):
+    master = db.query(models.Complaint).filter(models.Complaint.id == master_id).first()
+    if not master:
+        return
+
+    # Master support count = its upvotes + linked children by other citizens, no double count.
+    # Its upvotes are in complaint_upvotes.
+    # Linked children by other citizens: children whose citizen_email != master.citizen_email
+    
+    upvote_users = db.query(models.ComplaintUpvote.user_id).filter(models.ComplaintUpvote.complaint_id == master_id)
+    
+    # Children by other citizens
+    child_users = db.query(models.User.id).join(models.Complaint, models.Complaint.citizen_email == models.User.email).filter(
+        models.Complaint.master_id == master_id,
+        models.Complaint.citizen_email != master.citizen_email
+    )
+    
+    # Combine and count unique users
+    total_support = db.query(func.count(func.distinct(models.User.id))).filter(
+        models.User.id.in_(upvote_users.union(child_users))
+    ).scalar()
+    
+    master.upvotes = total_support
+
+
+def _create_notification(db: Session, user_id: str, message: str, complaint_id: Optional[str] = None, event_type: str = "general", title: str = "Notification"):
+    notif = models.Notification(
+        user_id=user_id,
+        complaint_id=complaint_id,
+        event_type=event_type,
+        title=title,
+        message=message,
+        is_read=False,
+        created_at=datetime.utcnow()
+    )
+    db.add(notif)
+    db.flush()
+
+
+def _notify_admins(db: Session, message: str, complaint_id: Optional[str] = None, event_type: str = "admin_alert", title: str = "Admin Alert"):
+    admins = db.query(models.User).filter(models.User.role == "Admin").all()
+    for admin in admins:
+        _create_notification(db, admin.id, message, complaint_id, event_type, title)
+
+
+@app.get("/api/notifications", response_model=List[schemas.NotificationResponse])
+def get_notifications(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    notifs = db.query(models.Notification).filter(
+        models.Notification.user_id == current_user.id
+    ).order_by(models.Notification.created_at.desc()).limit(50).all()
+    
+    return [
+        schemas.NotificationResponse(
+            id=n.id,
+            complaintId=n.complaint_id,
+            message=n.message,
+            isRead=n.is_read,
+            createdAt=format_utc_iso(n.created_at)
+        ) for n in notifs
+    ]
+
+
+@app.put("/api/notifications/{notif_id}/read")
+def mark_notification_read(
+    notif_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    notif = db.query(models.Notification).filter(
+        models.Notification.id == notif_id,
+        models.Notification.user_id == current_user.id
+    ).first()
+    if notif:
+        notif.is_read = True
+        db.commit()
+    return {"success": True}
+
+
+@app.put("/api/notifications/read-all")
+def mark_all_notifications_read(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    db.query(models.Notification).filter(
+        models.Notification.user_id == current_user.id
+    ).update({"is_read": True})
+    db.commit()
+    return {"success": True}
 
 
 @app.get("/api/complaints/{complaint_id}")
@@ -1295,6 +1519,10 @@ def add_comment(
         is_official=(current_user.role == "Admin")
     )
     db.add(new_cm)
+    
+    if current_user.role == "Citizen":
+        _notify_admins(db, f"New comment from citizen on #{c.id}", c.id)
+
     db.commit()
 
     return {
@@ -1362,6 +1590,7 @@ def submit_complaint_feedback(
     )
     try:
         db.add(fb)
+        _notify_admins(db, f"New feedback received for #{c.id}: {fb.rating}/5 stars", c.id)
         db.commit()
         db.refresh(fb)
     except IntegrityError as exc:
@@ -1606,6 +1835,11 @@ def assign_officer(
                 icon="user-check",
             ))
 
+            # Notify citizen of officer assignment
+            citizen = db.query(models.User).filter(models.User.email == c.citizen_email).first()
+            if citizen:
+                _create_notification(db, citizen.id, f"Officer {officer.name} has been assigned to your complaint #{c.id}", c.id)
+
             db.commit()
             db.refresh(c)
             return format_complaint(c, admin_user, db=db)
@@ -1689,6 +1923,80 @@ def unassign_officer(
             ) from exc
 
 
+def _apply_status_to_complaint(db: Session, c: models.Complaint, new_status_enum: schemas.ComplaintStatus, notes: Optional[str]):
+    new_status = new_status_enum.value
+    prev_status = c.status
+    
+    if c.assigned_officer_id:
+        was_active = prev_status not in schemas.TERMINAL_STATUSES
+        will_be_active = new_status not in schemas.TERMINAL_STATUSES
+        if was_active and not will_be_active:
+            _adjust_officer_active_cases(db, c.assigned_officer_id, -1)
+        elif not was_active and will_be_active:
+            _adjust_officer_active_cases(db, c.assigned_officer_id, 1)
+
+    c.status = new_status
+
+    has_closed_event = False
+    for event in c.timeline_events:
+        if new_status_enum == schemas.ComplaintStatus.ASSIGNED:
+            if event.step == "Assigned to Ward Officer":
+                event.status = "completed"
+                event.time_str = "Just now"
+                if notes:
+                    event.description = notes
+                elif event.description in ("Awaiting field triage.", "Awaiting field officer assignment."):
+                    event.description = "Complaint assigned for field action."
+        elif new_status_enum == schemas.ComplaintStatus.IN_PROGRESS:
+            if event.step == "Assigned to Ward Officer" and event.status == "pending":
+                event.status = "completed"
+                event.time_str = "Just now"
+            elif event.step == "Work in Progress":
+                event.status = "current"
+                event.time_str = "In Progress"
+                event.description = notes or "Work underway on site."
+            elif event.step == "Resolved & Verified":
+                event.status = "pending"
+                event.time_str = "Pending"
+                event.description = "Final photo proof & citizen sign-off pending."
+        elif new_status_enum == schemas.ComplaintStatus.RESOLVED:
+            if event.step in ("Assigned to Ward Officer", "Work in Progress"):
+                event.status = "completed"
+            elif event.step == "Resolved & Verified":
+                event.status = "completed"
+                event.time_str = "Just now"
+                event.description = notes or "Resolution verified with photo proof."
+        elif new_status_enum == schemas.ComplaintStatus.CLOSED:
+            event.status = "completed"
+            if event.step == "Ticket Closed":
+                has_closed_event = True
+                event.time_str = "Just now"
+                event.description = notes or "Complaint closed and archived."
+
+    if new_status_enum == schemas.ComplaintStatus.CLOSED and not has_closed_event:
+        max_order = max((e.order_idx for e in c.timeline_events), default=5)
+        db.add(models.TimelineEvent(
+            complaint_id=c.id,
+            step="Ticket Closed",
+            status="completed",
+            time_str="Just now",
+            description=notes or "Complaint closed and archived.",
+            order_idx=max_order + 1
+        ))
+
+    db.add(models.ComplaintUpdate(
+        complaint_id=c.id,
+        title=f"Status updated to {new_status}",
+        time_str="Just now",
+        icon="check-circle" if new_status_enum in schemas.TERMINAL_STATUSES else "clock"
+    ))
+
+    # Notify citizen of status change
+    citizen = db.query(models.User).filter(models.User.email == c.citizen_email).first()
+    if citizen:
+        _create_notification(db, citizen.id, f"Your complaint #{c.id} status is now: {new_status}", c.id)
+
+
 @app.put("/api/complaints/{complaint_id}/status")
 def update_status(
     complaint_id: str,
@@ -1739,70 +2047,12 @@ def update_status(
                     ),
                 )
 
-            if c.assigned_officer_id:
-                was_active = prev_status not in schemas.TERMINAL_STATUSES
-                will_be_active = new_status not in schemas.TERMINAL_STATUSES
-                if was_active and not will_be_active:
-                    _adjust_officer_active_cases(db, c.assigned_officer_id, -1)
-                elif not was_active and will_be_active:
-                    _adjust_officer_active_cases(db, c.assigned_officer_id, 1)
+            _apply_status_to_complaint(db, c, new_status_enum, req.notes)
 
-            c.status = new_status
-
-            has_closed_event = False
-            for event in c.timeline_events:
-                if new_status_enum == schemas.ComplaintStatus.ASSIGNED:
-                    if event.step == "Assigned to Ward Officer":
-                        event.status = "completed"
-                        event.time_str = "Just now"
-                        if req.notes:
-                            event.description = req.notes
-                        elif event.description in ("Awaiting field triage.", "Awaiting field officer assignment."):
-                            event.description = "Complaint assigned for field action."
-                elif new_status_enum == schemas.ComplaintStatus.IN_PROGRESS:
-                    if event.step == "Assigned to Ward Officer" and event.status == "pending":
-                        event.status = "completed"
-                        event.time_str = "Just now"
-                    elif event.step == "Work in Progress":
-                        event.status = "current"
-                        event.time_str = "In Progress"
-                        event.description = req.notes or "Work underway on site."
-                    elif event.step == "Resolved & Verified":
-                        event.status = "pending"
-                        event.time_str = "Pending"
-                        event.description = "Final photo proof & citizen sign-off pending."
-                elif new_status_enum == schemas.ComplaintStatus.RESOLVED:
-                    if event.step in ("Assigned to Ward Officer", "Work in Progress"):
-                        event.status = "completed"
-                    elif event.step == "Resolved & Verified":
-                        event.status = "completed"
-                        event.time_str = "Just now"
-                        event.description = req.notes or "Resolution verified with photo proof."
-                elif new_status_enum == schemas.ComplaintStatus.CLOSED:
-                    event.status = "completed"
-                    if event.step == "Ticket Closed":
-                        has_closed_event = True
-                        event.time_str = "Just now"
-                        event.description = req.notes or "Complaint closed and archived."
-
-            if new_status_enum == schemas.ComplaintStatus.CLOSED and not has_closed_event:
-                max_order = max((e.order_idx for e in c.timeline_events), default=5)
-                db.add(models.TimelineEvent(
-                    complaint_id=c.id,
-                    step="Ticket Closed",
-                    status="completed",
-                    time_str="Just now",
-                    description=req.notes or "Complaint closed and archived.",
-                    order_idx=max_order + 1,
-                ))
-
-            update_log = models.ComplaintUpdate(
-                complaint_id=c.id,
-                title=req.notes or f"Status changed to {new_status}",
-                time_str="Just now",
-                icon="check-circle" if new_status in schemas.TERMINAL_STATUSES else "activity"
-            )
-            db.add(update_log)
+            # Master status changes also apply to children
+            if not c.master_id:
+                for child in c.children:
+                    _apply_status_to_complaint(db, child, new_status_enum, req.notes)
 
             db.commit()
             db.refresh(c)
@@ -1872,6 +2122,8 @@ def reopen_complaint(
                 time_str="Just now",
                 icon="activity",
             ))
+
+            _notify_admins(db, f"Complaint reopened: #{c.id}", c.id)
 
             db.commit()
             db.refresh(c)
@@ -1958,6 +2210,11 @@ def trigger_compensation(
                     {models.User.points_balance: func.coalesce(models.User.points_balance, 0) + 50},
                     synchronize_session=False,
                 )
+                
+                # Notify citizen of compensation
+                citizen = db.query(models.User).filter(models.User.email == c.citizen_email).first()
+                if citizen:
+                    _create_notification(db, citizen.id, f"Compensation of {req.amount} has been credited for your complaint #{c.id}", c.id)
 
             db.commit()
             db.refresh(c)
@@ -2012,6 +2269,12 @@ def admin_reply_complaint(
         icon="message-square"
     )
     db.add(update_log)
+    
+    # Notify citizen of admin reply
+    citizen = db.query(models.User).filter(models.User.email == c.citizen_email).first()
+    if citizen:
+        _create_notification(db, citizen.id, f"Admin has replied to your complaint #{c.id}", c.id)
+
     db.commit()
 
     return {

@@ -145,6 +145,16 @@ class ComplaintCreate(BaseModel):
     contact: Optional[str] = ""
     urgency: Optional[str] = "Medium"
     imageUrl: Optional[str] = None
+    masterId: Optional[str] = None
+
+
+class DuplicateCheckRequest(BaseModel):
+    category: str
+    description: str
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    ward: Optional[str] = None
+
 
 class PublicComplaintResponse(BaseModel):
     id: str
@@ -172,6 +182,8 @@ class PublicComplaintResponse(BaseModel):
     isBreached: bool
     compensationCredited: Optional[CompensationSchema] = None
     imageUrl: Optional[str] = None
+    masterId: Optional[str] = None
+    childrenCount: Optional[int] = 0
 
 class ComplaintResponse(PublicComplaintResponse):
     contact: str
@@ -229,3 +241,11 @@ class AssistResponse(BaseModel):
     reply: str
     sources: List[str] = []
     usedTicketLookup: bool = False
+
+
+class NotificationResponse(BaseModel):
+    id: int
+    complaintId: Optional[str] = None
+    message: str
+    isRead: bool
+    createdAt: str

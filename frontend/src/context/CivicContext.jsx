@@ -153,6 +153,7 @@ export const CivicProvider = ({ children }) => {
         if (newComplaintData.contact) formData.append('contact', newComplaintData.contact);
         formData.append('urgency', newComplaintData.urgency || 'Medium');
         if (newComplaintData.title) formData.append('title', newComplaintData.title);
+        if (newComplaintData.masterId) formData.append('masterId', newComplaintData.masterId);
         formData.append('file', newComplaintData.file);
 
         serverResponse = await apiClient.post('/complaints', formData, true);
@@ -164,7 +165,8 @@ export const CivicProvider = ({ children }) => {
           location: newComplaintData.location || '',
           ward: newComplaintData.ward,
           contact: newComplaintData.contact || '',
-          urgency: newComplaintData.urgency || 'Medium'
+          urgency: newComplaintData.urgency || 'Medium',
+          masterId: newComplaintData.masterId
         };
         serverResponse = await apiClient.post('/complaints', payload);
       }
@@ -177,6 +179,17 @@ export const CivicProvider = ({ children }) => {
       return serverResponse;
     } catch (e) {
       setActionError(e.message || 'Failed to submit complaint.');
+      throw e;
+    }
+  };
+
+  const checkDuplicates = async (data) => {
+    setActionError(null);
+    try {
+      const results = await apiClient.post('/complaints/check-duplicates', data);
+      return Array.isArray(results) ? results : [];
+    } catch (e) {
+      setActionError(e.message || 'Failed to check for duplicates.');
       throw e;
     }
   };
@@ -341,6 +354,7 @@ export const CivicProvider = ({ children }) => {
         clearActionError,
         refreshComplaints,
         addComplaint,
+        checkDuplicates,
         assignOfficerToComplaint,
         updateComplaintStatus,
         reopenComplaint,

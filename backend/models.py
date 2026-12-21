@@ -72,6 +72,10 @@ class Complaint(Base):
     citizen_email = Column(String, nullable=False)
     department = Column(String, default="Public Works")
     
+    master_id = Column(String, ForeignKey("complaints.id"), nullable=True)
+    master = relationship("Complaint", remote_side=[id], back_populates="children")
+    children = relationship("Complaint", back_populates="master")
+
     assigned_officer_id = Column(String, ForeignKey("officers.id"), nullable=True)
     officer = relationship("Officer", back_populates="complaints")
 
