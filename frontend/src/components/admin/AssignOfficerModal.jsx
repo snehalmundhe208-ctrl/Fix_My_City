@@ -10,7 +10,7 @@ export const AssignOfficerModal = ({ isOpen, onClose, complaint }) => {
   const [error, setError] = useState("");
 
   const eligibleOfficers = officers.filter((o) => o.isActive !== false);
-  const isResolvedComplaint = complaint?.status === "Resolved";
+  const isResolvedComplaint = complaint?.status === "Resolved" || complaint?.status === "Closed";
 
   useEffect(() => {
     if (isOpen && complaint) {
@@ -125,7 +125,7 @@ export const AssignOfficerModal = ({ isOpen, onClose, complaint }) => {
           {isResolvedComplaint && (
             <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800 flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>This complaint is resolved. Reopen the ticket before assigning an officer.</span>
+              <span>This complaint is {complaint.status.toLowerCase()}. Reopen the ticket before assigning an officer.</span>
             </div>
           )}
 

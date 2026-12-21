@@ -1,6 +1,26 @@
+from enum import Enum
 from pydantic import BaseModel, EmailStr, Field
 from typing import List, Optional, Any
 from datetime import datetime
+
+
+class ComplaintStatus(str, Enum):
+    SUBMITTED = "Submitted"
+    ASSIGNED = "Assigned"
+    IN_PROGRESS = "In Progress"
+    RESOLVED = "Resolved"
+    CLOSED = "Closed"
+
+
+ALLOWED_STATUS_TRANSITIONS = {
+    ComplaintStatus.SUBMITTED: {ComplaintStatus.ASSIGNED},
+    ComplaintStatus.ASSIGNED: {ComplaintStatus.IN_PROGRESS},
+    ComplaintStatus.IN_PROGRESS: {ComplaintStatus.RESOLVED},
+    ComplaintStatus.RESOLVED: {ComplaintStatus.CLOSED},
+    ComplaintStatus.CLOSED: set(),
+}
+
+TERMINAL_STATUSES = (ComplaintStatus.RESOLVED.value, ComplaintStatus.CLOSED.value)
 
 # --- Auth Schemas ---
 class LoginRequest(BaseModel):
@@ -165,7 +185,10 @@ class AssignOfficerRequest(BaseModel):
     instructions: Optional[str] = ""
 
 class UpdateStatusRequest(BaseModel):
-    status: str
+    status: ComplaintStatus
+    notes: Optional[str] = ""
+
+class ReopenComplaintRequest(BaseModel):
     notes: Optional[str] = ""
 
 class TriggerCompensationRequest(BaseModel):

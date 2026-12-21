@@ -2,21 +2,59 @@ import React, { useState, useEffect } from 'react';
 import { X, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useCivic } from '../../context/CivicContext';
 
+const STATUS_OPTIONS = [
+  { label: "Submitted", value: "Submitted", color: "border-amber-200 text-amber-700 bg-amber-50" },
+  { label: "Assigned", value: "Assigned", color: "border-blue-200 text-blue-700 bg-blue-50" },
+  { label: "In Progress", value: "In Progress", color: "border-emerald-200 text-emerald-700 bg-emerald-50" },
+  { label: "Resolved", value: "Resolved", color: "border-green-300 text-green-800 bg-green-50" },
+  { label: "Closed", value: "Closed", color: "border-gray-300 text-gray-800 bg-gray-100" }
+];
+
+const NEXT_ALLOWED_STATUS = {
+  Submitted: ["Assigned"],
+  Assigned: ["In Progress"],
+  "In Progress": ["Resolved"],
+  Resolved: ["Closed"],
+  Closed: []
+};
+
 export const UpdateStatusModal = ({ isOpen, onClose, complaint }) => {
-  const { updateComplaintStatus } = useCivic();
-  const [newStatus, setNewStatus] = useState(complaint?.status || "In Progress");
+  const { updateComplaintStatus, reopenComplaint } = useCivic();
+  const currentStatus = complaint?.status === "Pending"
+    ? (complaint?.assignedOfficer ? "Assigned" : "Submitted")
+    : (complaint?.status || "Submitted");
+  const allowedNext = NEXT_ALLOWED_STATUS[currentStatus] || [];
+  const [newStatus, setNewStatus] = useState(allowedNext[0] || currentStatus);
   const [resolutionNote, setResolutionNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     if (isOpen && complaint) {
-      setNewStatus(complaint.status || "In Progress");
+      const normalized = complaint.status === "Pending"
+        ? (complaint.assignedOfficer ? "Assigned" : "Submitted")
+        : (complaint.status || "Submitted");
+      const next = NEXT_ALLOWED_STATUS[normalized] || [];
+      setNewStatus(next[0] || normalized);
       setError("");
     }
   }, [isOpen, complaint]);
 
   if (!isOpen || !complaint) return null;
+
+  const handleReopen = async () => {
+    setSubmitting(true);
+    setError("");
+    try {
+      await reopenComplaint(complaint.id, resolutionNote);
+      setResolutionNote("");
+      onClose();
+    } catch (err) {
+      setError(err.message || "Failed to reopen complaint.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleUpdate = async (e) => {
     e.preventDefault();
@@ -61,25 +99,29 @@ export const UpdateStatusModal = ({ isOpen, onClose, complaint }) => {
               Select New Stage
             </label>
             <div className="grid grid-cols-3 gap-2">
-              {[
-                { label: "Pending", value: "Pending", color: "border-amber-200 text-amber-700 bg-amber-50" },
-                { label: "In Progress", value: "In Progress", color: "border-emerald-200 text-emerald-700 bg-emerald-50" },
-                { label: "Resolved", value: "Resolved", color: "border-green-300 text-green-800 bg-green-50" }
-              ].map(statusOpt => (
-                <button
-                  key={statusOpt.value}
-                  type="button"
-                  onClick={() => setNewStatus(statusOpt.value)}
-                  className={`py-2 px-3 text-xs font-bold rounded-lg border text-center transition-all ${
-                    newStatus === statusOpt.value
-                      ? `${statusOpt.color} ring-2 ring-navy-800 ring-offset-1`
-                      : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
-                  }`}
-                >
-                  {statusOpt.label}
-                </button>
-              ))}
+              {STATUS_OPTIONS.map(statusOpt => {
+                const isAllowed = statusOpt.value === currentStatus || allowedNext.includes(statusOpt.value);
+                return (
+                  <button
+                    key={statusOpt.value}
+                    type="button"
+                    disabled={!isAllowed}
+                    onClick={() => setNewStatus(statusOpt.value)}
+                    className={`py-2 px-3 text-xs font-bold rounded-lg border text-center transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+                      newStatus === statusOpt.value
+                        ? `${statusOpt.color} ring-2 ring-navy-800 ring-offset-1`
+                        : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
+                    }`}
+                  >
+                    {statusOpt.label}
+                  </button>
+                );
+              })}
             </div>
+            <p className="text-[11px] text-gray-500 mt-1.5">
+              Current: <strong>{currentStatus}</strong>
+              {allowedNext.length > 0 ? ` • Next allowed: ${allowedNext.join(', ')}` : ' • Terminal status'}
+            </p>
           </div>
 
           <div>
@@ -104,6 +146,16 @@ export const UpdateStatusModal = ({ isOpen, onClose, complaint }) => {
           )}
 
           <div className="pt-3 border-t border-gray-100 flex items-center justify-end gap-2.5">
+            {currentStatus === "Resolved" && (
+              <button
+                type="button"
+                onClick={handleReopen}
+                disabled={submitting}
+                className="mr-auto px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+              >
+                Reopen
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}

@@ -33,7 +33,7 @@ export const AdminDashboard = () => {
 
     if (!matchesSearch) return false;
 
-    if (activeTab === 'pending') return c.status === 'Pending' || c.status === 'In Progress';
+    if (activeTab === 'pending') return c.status !== 'Resolved' && c.status !== 'Closed';
     if (activeTab === 'breached') return c.isBreached || !c.assignedOfficer;
     return true;
   });
@@ -75,7 +75,7 @@ export const AdminDashboard = () => {
         <button
           type="button"
           onClick={() => {
-            const firstPending = complaints.find(c => c.status === 'Pending') || complaints[0];
+            const firstPending = complaints.find(c => c.status === 'Submitted') || complaints[0];
             handleOpenAssign(firstPending);
           }}
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-navy-800 hover:bg-navy-900 text-white text-xs sm:text-sm font-bold shadow-md transition-all self-start sm:self-auto"
@@ -145,7 +145,7 @@ export const AdminDashboard = () => {
                 : 'text-gray-600 hover:bg-gray-200'
             }`}
           >
-            Pending & In-Progress ({complaints.filter(c => c.status !== 'Resolved').length})
+            Pending & In-Progress ({complaints.filter(c => c.status !== 'Resolved' && c.status !== 'Closed').length})
           </button>
           <button
             type="button"

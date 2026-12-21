@@ -355,13 +355,13 @@ def run_security_fixes_tests():
         legacy_past_naive = (datetime.now(timezone.utc) - timedelta(hours=2)).strftime("%Y-%m-%d %H:%M")
 
         tz_cases = [
-            (f"CM-TZ1-{suffix[:4]}".upper(), "Pending", past_utc, True),
-            (f"CM-TZ2-{suffix[:4]}".upper(), "Pending", future_utc, False),
+            (f"CM-TZ1-{suffix[:4]}".upper(), "Submitted", past_utc, True),
+            (f"CM-TZ2-{suffix[:4]}".upper(), "Submitted", future_utc, False),
             (f"CM-TZ3-{suffix[:4]}".upper(), "Resolved", past_utc, False),
-            (f"CM-TZ4-{suffix[:4]}".upper(), "Pending", past_ist_str, True),
-            (f"CM-TZ5-{suffix[:4]}".upper(), "Pending", future_ist_str, False),
-            (f"CM-TZ6-{suffix[:4]}".upper(), "Pending", legacy_past_naive, True),
-            (f"CM-TZ7-{suffix[:4]}".upper(), "Pending", "", True),  # Empty sla_deadline falls back to naive created_at + SLA
+            (f"CM-TZ4-{suffix[:4]}".upper(), "Submitted", past_ist_str, True),
+            (f"CM-TZ5-{suffix[:4]}".upper(), "Submitted", future_ist_str, False),
+            (f"CM-TZ6-{suffix[:4]}".upper(), "Submitted", legacy_past_naive, True),
+            (f"CM-TZ7-{suffix[:4]}".upper(), "Submitted", "", True),  # Empty sla_deadline falls back to naive created_at + SLA
         ]
 
         db = SessionLocal()

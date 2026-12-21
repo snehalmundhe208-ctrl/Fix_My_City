@@ -262,7 +262,7 @@ def run_p1_p2_tests():
         owner_reply = res_ticket_owner.json()
         assert owner_reply["usedTicketLookup"] is True
         assert cid1 in owner_reply["reply"]
-        assert "Pending" in owner_reply["reply"]
+        assert "Submitted" in owner_reply["reply"]
 
         # User B must NOT see User A's complaint via CityAssist
         res_ticket_other = client.post(

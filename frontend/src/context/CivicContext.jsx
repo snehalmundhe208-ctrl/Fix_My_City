@@ -45,7 +45,7 @@ export const CivicProvider = ({ children }) => {
         text: latestUpdate ? `${c.id}: ${latestUpdate.title}` : `${c.id}: ${c.title}`,
         subtitle: latestUpdate ? latestUpdate.title : c.title,
         time: latestUpdate?.time || c.reportedAt || '',
-        type: c.status === 'Resolved' ? 'resolved' : 'status'
+        type: (c.status === 'Resolved' || c.status === 'Closed') ? 'resolved' : 'status'
       };
     });
   };
@@ -206,6 +206,17 @@ export const CivicProvider = ({ children }) => {
     }
   };
 
+  const reopenComplaint = async (complaintId, notes = '') => {
+    setActionError(null);
+    try {
+      await apiClient.post(`/complaints/${complaintId}/reopen`, { notes });
+      await refreshComplaints();
+    } catch (e) {
+      setActionError(e.message || 'Failed to reopen complaint.');
+      throw e;
+    }
+  };
+
   const triggerCompensation = async (complaintId, compensationData) => {
     setActionError(null);
     try {
@@ -332,6 +343,7 @@ export const CivicProvider = ({ children }) => {
         addComplaint,
         assignOfficerToComplaint,
         updateComplaintStatus,
+        reopenComplaint,
         triggerCompensation,
         submitComplaintFeedback,
         toggleUpvote,

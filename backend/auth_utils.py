@@ -105,6 +105,11 @@ def require_admin(current_user: models.User = Depends(get_current_user)) -> mode
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Forbidden: Admin role required for this administrative operation"
         )
+    if current_user.must_change_password:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Password change required before accessing administrative operations."
+        )
     return current_user
 
 

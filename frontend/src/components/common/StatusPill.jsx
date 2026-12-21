@@ -3,11 +3,20 @@ import React from 'react';
 export const StatusPill = ({ status, className = "" }) => {
   const normalized = (status || "").toLowerCase().trim();
 
-  if (normalized === 'pending') {
+  if (normalized === 'submitted' || normalized === 'pending') {
     return (
       <span className={`status-pending ${className}`}>
         <span className="w-1.5 h-1.5 rounded-full bg-status-pendingText"></span>
-        Pending
+        {normalized === 'pending' ? 'Pending' : 'Submitted'}
+      </span>
+    );
+  }
+
+  if (normalized === 'assigned') {
+    return (
+      <span className={`status-in-progress ${className}`}>
+        <span className="w-1.5 h-1.5 rounded-full bg-status-progressText"></span>
+        Assigned
       </span>
     );
   }
@@ -26,6 +35,15 @@ export const StatusPill = ({ status, className = "" }) => {
       <span className={`status-resolved ${className}`}>
         <span className="w-1.5 h-1.5 rounded-full bg-status-resolvedText"></span>
         Resolved
+      </span>
+    );
+  }
+
+  if (normalized === 'closed') {
+    return (
+      <span className={`status-resolved ${className}`}>
+        <span className="w-1.5 h-1.5 rounded-full bg-status-resolvedText"></span>
+        Closed
       </span>
     );
   }

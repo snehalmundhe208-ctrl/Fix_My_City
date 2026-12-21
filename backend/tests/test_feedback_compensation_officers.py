@@ -238,7 +238,7 @@ def run_bugfix_tests():
         )
         assert res_a1.status_code == 200, res_a1.text
         assert res_a1.json()["assignedOfficer"]["name"] == "Officer Alpha"
-        assert res_a1.json()["status"] == "In Progress"
+        assert res_a1.json()["status"] == "Assigned"
         assert _get_cases(off_a_id) == 1
         assert _get_cases(off_b_id) == 0
 
@@ -262,7 +262,15 @@ def run_bugfix_tests():
         assert _get_cases(off_a_id) == 0, "Previous officer activeCases must decrement on reassignment"
         assert _get_cases(off_b_id) == 1, "New officer activeCases must increment on reassignment"
 
-        # 1f. Resolve decrements Officer B (1 -> 0); repeated Resolve does not make negative
+        # 1f. Move Assigned -> In Progress -> Resolved (decrements Officer B 1 -> 0); repeated Resolve stays idempotent
+        res_in_prog = client.put(
+            f"/api/complaints/{c1_id}/status",
+            json={"status": "In Progress", "notes": "Crew dispatched"},
+            headers=admin_headers,
+        )
+        assert res_in_prog.status_code == 200, res_in_prog.text
+        assert _get_cases(off_b_id) == 1
+
         res_resolve = client.put(
             f"/api/complaints/{c1_id}/status",
             json={"status": "Resolved", "notes": "Footpath slabs replaced"},
@@ -287,10 +295,10 @@ def run_bugfix_tests():
         )
         assert res_assign_resolved.status_code == 400
 
-        # 1g. Reopening resolved complaint increments assigned officer's activeCases (0 -> 1)
-        res_reopen = client.put(
-            f"/api/complaints/{c1_id}/status",
-            json={"status": "In Progress", "notes": "Reopened for follow-up inspection"},
+        # 1g. Reopening resolved complaint via explicit /reopen action increments assigned officer's activeCases (0 -> 1)
+        res_reopen = client.post(
+            f"/api/complaints/{c1_id}/reopen",
+            json={"notes": "Reopened for follow-up inspection"},
             headers=admin_headers,
         )
         assert res_reopen.status_code == 200, res_reopen.text
@@ -303,7 +311,7 @@ def run_bugfix_tests():
         )
         assert res_unassign.status_code == 200, res_unassign.text
         assert res_unassign.json()["assignedOfficer"] is None
-        assert res_unassign.json()["status"] == "Pending"
+        assert res_unassign.json()["status"] == "Submitted"
         assert _get_cases(off_b_id) == 0
 
         # Assign again and resolve for feedback tests, plus test workload recalculation repair
@@ -344,7 +352,12 @@ def run_bugfix_tests():
         )
         assert res_fb_early.status_code == 400, f"Expected 400 before resolution, got {res_fb_early.status_code}"
 
-        # Resolve c1_id
+        # Advance c1_id Assigned -> In Progress -> Resolved
+        assert client.put(
+            f"/api/complaints/{c1_id}/status",
+            json={"status": "In Progress", "notes": "Repair started"},
+            headers=admin_headers,
+        ).status_code == 200
         assert client.put(
             f"/api/complaints/{c1_id}/status",
             json={"status": "Resolved", "notes": "Completed cleanly"},

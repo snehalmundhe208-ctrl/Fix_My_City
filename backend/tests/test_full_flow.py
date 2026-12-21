@@ -126,7 +126,7 @@ def run_tests():
         step5_pass = (
             track_res.status_code == 200 
             and track_data["id"] == created_ticket_id
-            and track_data["status"] == "Pending"
+            and track_data["status"] == "Submitted"
             and len(track_data["timeline"]) == 5
             and img_res.status_code == 200
         )
@@ -145,9 +145,11 @@ def run_tests():
     except Exception as e:
         print_step(6, "Role Protection", False, str(e))
 
-    # 7. Admin Direct Login & JWT Issuance
+    # 7. Admin Direct Login & JWT Issuance (set ADMIN_EMAIL and ADMIN_PASSWORD env vars)
     try:
-        admin_login = requests.post(f"{BASE_URL}/auth/login", json={"email": "admin@fixmycity.org", "password": "adminSecure123"})
+        admin_email = os.getenv("ADMIN_EMAIL", "admin@fixmycity.org")
+        admin_password = os.getenv("ADMIN_PASSWORD", "")
+        admin_login = requests.post(f"{BASE_URL}/auth/login", json={"email": admin_email, "password": admin_password})
         admin_login_data = admin_login.json()
         admin_token = admin_login_data.get("token")
         admin_headers = {"Authorization": f"Bearer {admin_token}"}
@@ -164,7 +166,7 @@ def run_tests():
         assign_data = assign_res.json()
         step8_pass = (
             assign_res.status_code == 200 
-            and assign_data["status"] == "In Progress"
+            and assign_data["status"] == "Assigned"
             and assign_data["assignedOfficer"]["name"] == "Mr. R. Kumar"
         )
         print_step(8, "Admin Assigns Officer", step8_pass, f"Officer {assign_data.get('assignedOfficer', {}).get('name')} assigned, Status updated to {assign_data['status']}")
@@ -172,12 +174,14 @@ def run_tests():
     except Exception as e:
         print_step(8, "Admin Assign Officer", False, str(e))
 
-    # 9. Admin Updates Status to "Resolved" with Notes
+    # 9. Admin Updates Status: Assigned -> In Progress -> Resolved with Notes
     try:
+        in_prog_res = requests.put(f"{BASE_URL}/complaints/{created_ticket_id}/status", json={"status": "In Progress", "notes": "Crew mobilized."}, headers=admin_headers)
         status_res = requests.put(f"{BASE_URL}/complaints/{created_ticket_id}/status", json={"status": "Resolved", "notes": "Road depression filled with hot-mix asphalt and compacted."}, headers=admin_headers)
         status_data = status_res.json()
         step9_pass = (
-            status_res.status_code == 200 
+            in_prog_res.status_code == 200
+            and status_res.status_code == 200
             and status_data["status"] == "Resolved"
         )
         print_step(9, "Admin Updates Status to 'Resolved'", step9_pass, f"Ticket #{created_ticket_id} status changed to Resolved with official engineering notes")
