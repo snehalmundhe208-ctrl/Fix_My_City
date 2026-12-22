@@ -42,7 +42,7 @@ export const ContactPage = () => {
             </div>
             <div>
               <p className="text-xs font-bold text-portal-text">Email Escalation Desk</p>
-              <p className="text-sm font-bold text-navy-800">help@fixmycity.org</p>
+              <p className="text-sm font-bold text-navy-800">fixmycity.web@gmail.com</p>
               <p className="text-xs text-portal-textMuted">4-hour email response turnaround</p>
             </div>
           </div>

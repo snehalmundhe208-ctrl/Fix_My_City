@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShieldCheck, Mail, Lock, User, Phone, MapPin, ArrowRight, AlertCircle } from 'lucide-react';
+import { ShieldCheck, Mail, Lock, User, Phone, ArrowRight, AlertCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Mascot } from '../components/common/Mascot';
 import { PageHeader } from '../components/common/PageHeader';
 import { CityPinLogo } from '../components/common/CityPinLogo';
+
+const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}$/;
 
 export const RegisterPage = () => {
   const navigate = useNavigate();
@@ -13,21 +15,41 @@ export const RegisterPage = () => {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
-  const [ward, setWard] = useState('Ward 12');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!name || !email || !password) {
-      setError('Please fill in all required fields.');
+    const nameClean = name.trim();
+    const emailClean = email.trim().toLowerCase();
+    const phoneClean = phone.replace(/[\s\-]+/g, '').trim();
+
+    if (!nameClean || !emailClean || !phoneClean || !password) {
+      setError('Incomplete details. Please fill in Full Name, Email, 10-digit Phone Number, and Password.');
       return;
     }
+    if (nameClean.length < 2) {
+      setError('Please enter your full name (at least 2 characters).');
+      return;
+    }
+    if (emailClean.includes('..') || !EMAIL_REGEX.test(emailClean) || !emailClean.endsWith('@gmail.com')) {
+      setError('Incorrect mail ID. Only @gmail.com email addresses are allowed for registration.');
+      return;
+    }
+    if (!/^\d{10}$/.test(phoneClean)) {
+      setError('Phone number invalid. Please enter a valid 10-digit phone number.');
+      return;
+    }
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters.');
+      return;
+    }
+
     setError('');
     setLoading(true);
 
     try {
-      await registerCitizen({ name, email, phone, password, ward });
+      await registerCitizen({ name: nameClean, email: emailClean, phone: phoneClean, password });
       navigate('/mfa');
     } catch (err) {
       setError(err.message || 'Registration failed. Please try again.');
@@ -102,7 +124,7 @@ export const RegisterPage = () => {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form noValidate onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="portal-label">Full Name</label>
                 <div className="relative">
@@ -135,33 +157,20 @@ export const RegisterPage = () => {
               </div>
 
               <div>
-                <label className="portal-label">Phone Number</label>
+                <label className="portal-label">Phone Number (10 digits)</label>
                 <div className="relative">
                   <Phone className="w-4 h-4 text-portal-textMuted absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                   <input
                     type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
                     autoComplete="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+91 98220 12345"
+                    placeholder="9822012345"
                     className="portal-input pl-10 text-sm"
+                    required
                   />
-                </div>
-              </div>
-
-              <div>
-                <label className="portal-label">Residential Ward</label>
-                <div className="relative">
-                  <MapPin className="w-4 h-4 text-portal-textMuted absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
-                  <select
-                    value={ward}
-                    onChange={(e) => setWard(e.target.value)}
-                    className="portal-select pl-10 text-sm"
-                  >
-                    {Array.from({ length: 14 }, (_, i) => `Ward ${i + 1}`).map((w) => (
-                      <option key={w} value={w}>{w}</option>
-                    ))}
-                  </select>
                 </div>
               </div>
 

@@ -15,6 +15,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, Depends, HTTPException, Query, UploadFile, File, Form, status, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import text, case, func, inspect
 from sqlalchemy.exc import IntegrityError, OperationalError
@@ -952,7 +953,36 @@ def login(req: schemas.LoginRequest, db: Session = Depends(get_db)):
 
 @app.post("/api/auth/register")
 def register(req: schemas.RegisterRequest, db: Session = Depends(get_db)):
-    email_clean = req.email.strip().lower()
+    name_clean = (req.name or "").strip()
+    email_clean = (req.email or "").strip().lower()
+    phone_digits = re.sub(r"[\s\-]+", "", (req.phone or "").strip())
+    password_val = req.password or ""
+
+    if len(name_clean) < 2 or not email_clean or not phone_digits or not password_val:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Incomplete details. Please fill in Name, Email, 10-digit Phone Number, and Password.",
+        )
+
+    email_pattern = re.compile(r"^[a-zA-Z0-9._%+-]+@(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}$")
+    if ".." in email_clean or not email_pattern.match(email_clean) or not email_clean.endswith("@gmail.com"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Incorrect mail ID. Only @gmail.com email addresses are allowed for registration.",
+        )
+
+    if not re.match(r"^\d{10}$", phone_digits):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Phone number invalid. Please enter a valid 10-digit phone number.",
+        )
+
+    if len(password_val) < 6:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password must be at least 6 characters.",
+        )
+
     existing = db.query(models.User).filter(models.User.email == email_clean).first()
     if existing:
         raise HTTPException(
@@ -963,10 +993,10 @@ def register(req: schemas.RegisterRequest, db: Session = Depends(get_db)):
     # REGISTER CREATES CITIZEN ONLY
     new_user = models.User(
         id=f"usr-{int(datetime.utcnow().timestamp())}-{secrets.token_hex(4)}",
-        name=req.name.strip(),
+        name=name_clean,
         email=email_clean,
-        hashed_password=hash_password(req.password),
-        phone=(req.phone or "").strip(),
+        hashed_password=hash_password(password_val),
+        phone=phone_digits,
         ward=(req.ward or "").strip() or "Ward 12",
         role="Citizen",
         points_balance=100,

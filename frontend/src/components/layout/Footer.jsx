@@ -59,7 +59,7 @@ export const Footer = () => {
           <div className="flex flex-col gap-2.5">
             <h3 className="text-[16px] font-semibold text-[#001428] mb-1">Help Centre &amp; Contact</h3>
             <span className="text-[13px] text-[#4A3F35]">24x7 Civic Helpline: 1800-120-2255</span>
-            <span className="text-[13px] text-[#4A3F35]">Email: help@fixmycity.org</span>
+            <span className="text-[13px] text-[#4A3F35]">Email: fixmycity.web@gmail.com</span>
             <Link to="/contact" className="text-[13px] text-[#4A3F35] hover:text-[#001428] transition-colors">
               Central Citizen Services Center
             </Link>
