@@ -50,6 +50,13 @@ def ensure_escalation_schema_migrations():
             if col_name not in cols:
                 conn.execute(text(f"ALTER TABLE complaints ADD COLUMN {col_name} {col_def}"))
 
+        user_cols = {col["name"] for col in inspector.get_columns("users")}
+        if "level_no" not in user_cols:
+            conn.execute(text("ALTER TABLE users ADD COLUMN level_no INTEGER"))
+        if "department" not in user_cols:
+            conn.execute(text("ALTER TABLE users ADD COLUMN department TEXT"))
+        conn.execute(text("UPDATE users SET role = 'SuperAdmin' WHERE role = 'Admin'"))
+
 
 def seed_escalation_defaults(db: Optional[Session] = None):
     """Seed reference escalation levels, SLA deadlines, and config if empty (all editable via Admin API)."""

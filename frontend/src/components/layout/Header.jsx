@@ -188,12 +188,12 @@ export const Header = () => {
 
                     {isAdmin && (
                       <Link
-                        to="/admin"
+                        to={currentUser?.role === 'Auditor' ? '/admin/auditor' : currentUser?.role === 'Officer' ? '/admin/escalation' : '/admin'}
                         onClick={() => setUserDropdownOpen(false)}
                         className="flex items-center gap-2.5 px-4 py-2.5 text-[13px] font-semibold text-[#001428] hover:bg-[#F2F4F6]"
                       >
                         <ShieldCheck className="w-4 h-4 text-[#0A53CE]" aria-hidden="true" />
-                        <span>Admin Command Center</span>
+                        <span>{currentUser?.role === 'Auditor' ? 'Auditor Console' : currentUser?.role === 'Officer' ? 'Officer Workspace' : 'Admin Command Center'}</span>
                       </Link>
                     )}
 

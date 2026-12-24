@@ -12,7 +12,9 @@ class User(Base):
     hashed_password = Column(String, nullable=True)
     phone = Column(String, nullable=True)
     ward = Column(String, default="Ward 12")
-    role = Column(String, default="Citizen") # "Citizen" | "Admin"
+    role = Column(String, default="Citizen") # "Citizen" | "Officer" | "Auditor" | "SuperAdmin"
+    level_no = Column(Integer, nullable=True)
+    department = Column(String, nullable=True)
     points_balance = Column(Integer, default=450)
     must_change_password = Column(Boolean, default=False, nullable=False)
     otp_failed_attempts = Column(Integer, default=0)

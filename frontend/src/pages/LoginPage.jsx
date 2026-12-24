@@ -31,10 +31,15 @@ export const LoginPage = () => {
     const role = email.toLowerCase().includes('admin') ? 'Admin' : 'Citizen';
     try {
       const result = await initiateLogin(email, password, role);
+      const r = result?.user?.role;
       const target =
-        result?.user?.role === 'Admin'
-          ? '/admin'
-          : (redirectPath || '/dashboard');
+        r === 'Auditor'
+          ? '/admin/auditor'
+          : r === 'Officer'
+            ? '/admin/escalation'
+            : ['SuperAdmin', 'Admin'].includes(r)
+              ? '/admin'
+              : (redirectPath || '/dashboard');
       navigate(target, { replace: true });
     } catch (err) {
       setError(err.message || 'Login failed. Please check credentials.');

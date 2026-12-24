@@ -12,6 +12,9 @@ import {
   ShieldCheck,
   Menu,
   X,
+  Sliders,
+  Eye,
+  AlertTriangle,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { BackendOfflineBanner } from '../common/BackendOfflineBanner';
@@ -27,7 +30,7 @@ const FixMyCityLogo = () => (
 );
 
 export const AdminLayout = () => {
-  const { currentUser, logout, changeUserPassword } = useAuth();
+  const { currentUser, isSuperAdmin, isOfficer, isAuditor, logout, changeUserPassword } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -67,24 +70,34 @@ export const AdminLayout = () => {
     navigate('/login');
   };
 
-  const navItems = [
-    { name: 'Overview', path: '/admin', icon: LayoutDashboard, exact: true },
-    { name: 'Complaint Queue', path: '/admin/queue', icon: Inbox },
-    { name: 'Officers', path: '/admin/officers', icon: UserCheck },
-    { name: 'Citizens', path: '/admin/citizens', icon: Users },
-    { name: 'Reports', path: '/admin/reports', icon: BarChart3 },
+  const allNavItems = [
+    { name: 'Overview', path: '/admin', icon: LayoutDashboard, exact: true, roles: ['SuperAdmin', 'Admin'] },
+    { name: 'Escalation Queue', path: '/admin/escalation', icon: AlertTriangle, roles: ['SuperAdmin', 'Admin', 'Officer', 'Auditor'] },
+    { name: 'Complaint Queue', path: '/admin/queue', icon: Inbox, roles: ['SuperAdmin', 'Admin', 'Officer'] },
+    { name: 'Auditor View', path: '/admin/auditor', icon: Eye, roles: ['SuperAdmin', 'Admin', 'Auditor'] },
+    { name: 'Levels & SLA', path: '/admin/escalation-settings', icon: Sliders, roles: ['SuperAdmin', 'Admin'] },
+    { name: 'Officers', path: '/admin/officers', icon: UserCheck, roles: ['SuperAdmin', 'Admin'] },
+    { name: 'Citizens', path: '/admin/citizens', icon: Users, roles: ['SuperAdmin', 'Admin'] },
+    { name: 'Reports', path: '/admin/reports', icon: BarChart3, roles: ['SuperAdmin', 'Admin'] },
   ];
+  const navItems = allNavItems.filter((item) => item.roles.includes(currentUser?.role || ''));
 
   const pageTitle =
-    location.pathname === '/admin/queue'
-      ? 'Complaint Redressal Queue'
-      : location.pathname === '/admin/officers'
-        ? 'Field Officers & Ward Dispatch'
-        : location.pathname === '/admin/citizens'
-          ? 'Registered Citizens Directory'
-          : location.pathname === '/admin/reports'
-            ? 'Civic Performance Reports'
-            : 'Municipal Operations Desk';
+    location.pathname === '/admin/escalation'
+      ? 'Escalation Queue'
+      : location.pathname === '/admin/escalation-settings'
+        ? 'Levels & SLA Settings'
+        : location.pathname === '/admin/auditor'
+          ? 'Auditor Read-Only Oversight'
+          : location.pathname === '/admin/queue'
+            ? 'Complaint Redressal Queue'
+            : location.pathname === '/admin/officers'
+              ? 'Field Officers & Ward Dispatch'
+              : location.pathname === '/admin/citizens'
+                ? 'Registered Citizens Directory'
+                : location.pathname === '/admin/reports'
+                  ? 'Civic Performance Reports'
+                  : 'Municipal Operations Desk';
 
   const renderSidebarBody = (onLinkClick) => (
     <div className="flex flex-col justify-between h-full">

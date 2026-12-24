@@ -164,6 +164,11 @@ class PublicComplaintResponse(BaseModel):
     updates: List[ComplaintUpdateSchema] = []
     slaDeadline: str
     isBreached: bool
+    currentLevel: Optional[int] = 1
+    levelDeadline: Optional[str] = None
+    escalationStatus: Optional[str] = "Active"
+    afterImageUrl: Optional[str] = None
+    officerResolveNote: Optional[str] = None
     imageUrl: Optional[str] = None
     masterId: Optional[str] = None
     childrenCount: Optional[int] = 0

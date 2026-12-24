@@ -9,7 +9,14 @@ from sqlalchemy.orm import Session
 
 import escalation
 import models
-from auth_utils import get_current_user, require_admin
+from auth_utils import (
+    ensure_officer_complaint_access,
+    get_current_user,
+    get_optional_user,
+    require_auditor_or_superadmin,
+    require_officer_or_superadmin,
+    require_superadmin,
+)
 from database import get_db
 
 router = APIRouter(tags=["Escalation"])
@@ -74,7 +81,7 @@ def list_escalation_levels(db: Session = Depends(get_db)):
 def update_escalation_levels(
     items: List[EscalationLevelItem],
     db: Session = Depends(get_db),
-    admin_user: models.User = Depends(require_admin),
+    admin_user: models.User = Depends(require_superadmin),
 ):
     if not items:
         raise HTTPException(status_code=400, detail="At least one escalation level is required.")
@@ -112,7 +119,7 @@ def list_escalation_sla(db: Session = Depends(get_db)):
 def upsert_escalation_sla(
     items: List[EscalationSLAItem],
     db: Session = Depends(get_db),
-    admin_user: models.User = Depends(require_admin),
+    admin_user: models.User = Depends(require_superadmin),
 ):
     for it in items:
         if it.deadline_hours <= 0:
@@ -151,7 +158,7 @@ def get_escalation_config(db: Session = Depends(get_db)):
 def update_escalation_config(
     req: EscalationConfigUpdate,
     db: Session = Depends(get_db),
-    admin_user: models.User = Depends(require_admin),
+    admin_user: models.User = Depends(require_superadmin),
 ):
     row = db.query(models.EscalationConfig).filter(models.EscalationConfig.key == req.key.strip()).first()
     now = escalation.utc_now()
@@ -171,15 +178,7 @@ def update_escalation_config(
     return get_escalation_config(db)
 
 
-@router.get("/api/complaints/{complaint_id}/escalation")
-def get_complaint_escalation(
-    complaint_id: str,
-    db: Session = Depends(get_db),
-):
-    c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
-    if not c:
-        raise HTTPException(status_code=404, detail="Complaint not found")
-
+def _serialize_escalation(c: models.Complaint, db: Session) -> dict:
     lvl = db.query(models.EscalationLevel).filter(models.EscalationLevel.level_no == (c.current_level or 1)).first()
     history = (
         db.query(models.EscalationHistory)
@@ -219,12 +218,26 @@ def get_complaint_escalation(
     }
 
 
+@router.get("/api/complaints/{complaint_id}/escalation")
+def get_complaint_escalation(
+    complaint_id: str,
+    db: Session = Depends(get_db),
+    current_user: Optional[models.User] = Depends(get_optional_user),
+):
+    c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+    if not c:
+        raise HTTPException(status_code=404, detail="Complaint not found")
+    if current_user and current_user.role == "Officer":
+        ensure_officer_complaint_access(current_user, c)
+    return _serialize_escalation(c, db)
+
+
 @router.post("/api/admin/complaints/{complaint_id}/escalate")
 def manual_escalate_complaint(
     complaint_id: str,
     req: Optional[ManualEscalateRequest] = None,
     db: Session = Depends(get_db),
-    admin_user: models.User = Depends(require_admin),
+    admin_user: models.User = Depends(require_superadmin),
 ):
     c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
     if not c:
@@ -272,7 +285,7 @@ def manual_escalate_complaint(
     ))
     escalation.notify(db, recipient, ev_name, c.id)
     db.commit()
-    return get_complaint_escalation(c.id, db)
+    return _serialize_escalation(c, db)
 
 
 @router.post("/api/admin/complaints/{complaint_id}/need-more-info")
@@ -280,11 +293,12 @@ def pause_for_more_info(
     complaint_id: str,
     req: NeedMoreInfoRequest,
     db: Session = Depends(get_db),
-    admin_user: models.User = Depends(require_admin),
+    admin_user: models.User = Depends(require_officer_or_superadmin),
 ):
     c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
     if not c:
         raise HTTPException(status_code=404, detail="Complaint not found")
+    ensure_officer_complaint_access(admin_user, c)
     if c.status in ("Resolved", "Closed"):
         raise HTTPException(status_code=400, detail="Cannot pause a resolved or closed complaint.")
     if c.escalation_status == "Paused":
@@ -304,7 +318,7 @@ def pause_for_more_info(
     ))
     escalation.notify(db, c.citizen_email, "NEED_MORE_INFO_PAUSED", c.id)
     db.commit()
-    return get_complaint_escalation(c.id, db)
+    return _serialize_escalation(c, db)
 
 
 @router.post("/api/complaints/{complaint_id}/citizen-reply")
@@ -351,7 +365,7 @@ def citizen_reply_resume(
     ))
     escalation.notify(db, f"L{c.current_level or 1}", "CITIZEN_REPLIED_RESUMED", c.id)
     db.commit()
-    return get_complaint_escalation(c.id, db)
+    return _serialize_escalation(c, db)
 
 
 @router.post("/api/complaints/{complaint_id}/resolve")
@@ -361,11 +375,12 @@ async def resolve_complaint_with_proof(
     after_image_url: Optional[str] = Form(None),
     after_photo: Optional[UploadFile] = File(None),
     db: Session = Depends(get_db),
-    admin_user: models.User = Depends(require_admin),
+    admin_user: models.User = Depends(require_officer_or_superadmin),
 ):
     c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
     if not c:
         raise HTTPException(status_code=404, detail="Complaint not found")
+    ensure_officer_complaint_access(admin_user, c)
 
     clean_note = (notes or "").strip()
     saved_after_url = (after_image_url or "").strip() or None
@@ -472,4 +487,69 @@ def citizen_confirm_or_reopen(
     ))
     escalation.notify(db, f"L{to_lvl}", "CITIZEN_REOPENED_ESCALATED", c.id)
     db.commit()
-    return get_complaint_escalation(c.id, db)
+    return _serialize_escalation(c, db)
+
+
+@router.get("/api/auditor/overview")
+def get_auditor_overview(
+    db: Session = Depends(get_db),
+    auditor_user: models.User = Depends(require_auditor_or_superadmin),
+):
+    """Read-only auditor view: all complaints, escalation history, breached list, and oldest pending list."""
+    now = escalation.utc_now()
+    all_rows = db.query(models.Complaint).order_by(models.Complaint.created_at.asc()).all()
+    history_rows = db.query(models.EscalationHistory).order_by(models.EscalationHistory.id.asc()).all()
+    history_by_cid = {}
+    for h in history_rows:
+        history_by_cid.setdefault(h.complaint_id, []).append({
+            "id": h.id,
+            "fromLevel": h.from_level,
+            "toLevel": h.to_level,
+            "reason": h.reason,
+            "triggeredBy": h.triggered_by,
+            "at": escalation.format_utc_iso(h.at),
+        })
+
+    def _serialize_auditor_item(c: models.Complaint) -> dict:
+        created_utc = escalation.ensure_utc(c.created_at) or now
+        age_hours = round(max(0.0, (now - created_utc).total_seconds() / 3600.0), 1)
+        deadline_utc = escalation.ensure_utc(c.level_deadline)
+        is_overdue = bool(
+            deadline_utc
+            and c.status not in ("Resolved", "Closed")
+            and c.escalation_status == "Active"
+            and now >= deadline_utc
+        )
+        return {
+            "id": c.id,
+            "title": c.title,
+            "category": c.category,
+            "ward": c.ward,
+            "status": c.status,
+            "urgency": c.urgency,
+            "currentLevel": c.current_level or 1,
+            "escalationStatus": c.escalation_status or "Active",
+            "levelDeadline": escalation.format_utc_iso(c.level_deadline),
+            "isBreached": bool(c.is_breached or is_overdue or c.escalation_status == "Escalated Outside"),
+            "createdAt": escalation.format_utc_iso(created_utc),
+            "ageHours": age_hours,
+            "history": history_by_cid.get(c.id, []),
+        }
+
+    serialized = [_serialize_auditor_item(c) for c in all_rows]
+    breached = [item for item in serialized if item["isBreached"] or item["escalationStatus"] == "Escalated Outside"]
+    oldest_pending = [item for item in serialized if item["status"] not in ("Resolved", "Closed")]
+
+    return {
+        "summary": {
+            "total": len(serialized),
+            "active": len(oldest_pending),
+            "breached": len(breached),
+            "escalatedOutside": sum(1 for item in serialized if item["escalationStatus"] == "Escalated Outside"),
+            "resolved": sum(1 for item in serialized if item["status"] == "Resolved"),
+            "closed": sum(1 for item in serialized if item["status"] == "Closed"),
+        },
+        "breachedComplaints": breached,
+        "oldestPendingComplaints": oldest_pending[:25],
+        "allComplaints": list(reversed(serialized)),
+    }

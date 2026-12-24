@@ -99,22 +99,92 @@ def get_current_user(
     return user
 
 
-def require_admin(current_user: models.User = Depends(get_current_user)) -> models.User:
-    if current_user.role != "Admin":
+STAFF_ROLES = {"SuperAdmin", "Officer", "Auditor", "Admin"}
+SUPERADMIN_ROLES = {"SuperAdmin", "Admin"}
+
+
+def require_superadmin(current_user: models.User = Depends(get_current_user)) -> models.User:
+    if current_user.role not in SUPERADMIN_ROLES:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Forbidden: Admin role required for this administrative operation"
+            detail="Forbidden: SuperAdmin role required for this operation",
         )
     if current_user.must_change_password:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Password change required before accessing administrative operations."
+            detail="Password change required before accessing administrative operations.",
         )
     return current_user
 
 
+require_admin = require_superadmin
+
+
+def require_officer_or_superadmin(current_user: models.User = Depends(get_current_user)) -> models.User:
+    if current_user.role not in (SUPERADMIN_ROLES | {"Officer"}):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Forbidden: Officer or SuperAdmin role required",
+        )
+    if current_user.must_change_password:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Password change required before accessing operations.",
+        )
+    return current_user
+
+
+def require_auditor_or_superadmin(current_user: models.User = Depends(get_current_user)) -> models.User:
+    if current_user.role not in (SUPERADMIN_ROLES | {"Auditor"}):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Forbidden: Auditor or SuperAdmin role required",
+        )
+    return current_user
+
+
+def require_staff(current_user: models.User = Depends(get_current_user)) -> models.User:
+    if current_user.role not in STAFF_ROLES:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Forbidden: Staff role required",
+        )
+    return current_user
+
+
+def ensure_officer_complaint_access(user: models.User, complaint: models.Complaint) -> None:
+    if user.role != "Officer":
+        return
+    if complaint.status in ("Resolved", "Closed"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Forbidden: Officers can only act on active complaints at their assigned level.",
+        )
+    if user.level_no is not None and (complaint.current_level or 1) != user.level_no:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Forbidden: Complaint is at L{complaint.current_level or 1}, but your account is L{user.level_no}.",
+        )
+    user_ward = (user.ward or "").strip()
+    if user_ward and user_ward.lower() not in ("all", "hq"):
+        if (complaint.ward or "").strip().lower() != user_ward.lower():
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Forbidden: Complaint belongs to a different ward.",
+            )
+    user_dept = (user.department or "").strip()
+    if user_dept and user_dept.lower() != "all":
+        comp_cat = (complaint.category or "").strip().lower()
+        comp_dept = (complaint.department or "").strip().lower()
+        if user_dept.lower() not in (comp_cat, comp_dept):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Forbidden: Complaint belongs to a different department.",
+            )
+
+
 def require_citizen_or_admin(current_user: models.User = Depends(get_current_user)) -> models.User:
-    if current_user.role not in ["Citizen", "Admin"]:
+    if current_user.role not in ({"Citizen"} | STAFF_ROLES):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Forbidden: Access denied"

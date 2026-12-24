@@ -35,7 +35,14 @@ from auth_utils import (
     create_access_token,
     get_current_user,
     require_admin,
+    require_superadmin,
+    require_officer_or_superadmin,
+    require_auditor_or_superadmin,
+    require_staff,
+    ensure_officer_complaint_access,
     require_citizen_or_admin,
+    STAFF_ROLES,
+    SUPERADMIN_ROLES,
     get_optional_user
 )
 from email_utils import send_otp_email
@@ -207,10 +214,10 @@ import escalation
 from routers.escalation import router as escalation_router
 
 ensure_complaint_status_migration()
+escalation.ensure_escalation_schema_migrations()
 seed_database()
 ensure_complaint_status_migration()
 ensure_officer_workload_consistency()
-escalation.ensure_escalation_schema_migrations()
 escalation.seed_escalation_defaults()
 
 app = FastAPI(
@@ -489,7 +496,7 @@ def _validate_trusted_image_url(raw_url) -> str:
 def _can_view_private_fields(c: models.Complaint, current_user: Optional[models.User]) -> bool:
     if not current_user:
         return False
-    if current_user.role == "Admin":
+    if current_user.role in STAFF_ROLES:
         return True
     return bool(
         c.citizen_email
@@ -633,6 +640,11 @@ def format_complaint(
         ],
         "slaDeadline": sla_deadline_display,
         "isBreached": is_breached_dynamic,
+        "currentLevel": c.current_level or 1,
+        "levelDeadline": format_utc_iso(c.level_deadline) if c.level_deadline else None,
+        "escalationStatus": c.escalation_status or "Active",
+        "afterImageUrl": c.after_image_url,
+        "officerResolveNote": c.officer_resolve_note,
         "imageUrl": img,
         "masterId": c.master_id,
         "childrenCount": len(c.children) if not c.master_id else 0,
@@ -785,6 +797,8 @@ def _serialize_user(user: models.User) -> dict:
         "phone": user.phone,
         "role": user.role,
         "ward": user.ward,
+        "levelNo": user.level_no,
+        "department": user.department,
         "pointsBalance": user.points_balance,
         "mustChangePassword": bool(user.must_change_password),
     }
@@ -1026,7 +1040,7 @@ def verify_otp(req: schemas.MfaVerifyRequest, db: Session = Depends(get_db)):
         data={"sub": user.id, "email": user.email, "role": user.role}
     )
 
-    destination = "/admin" if user.role == "Admin" else "/dashboard"
+    destination = "/admin/auditor" if user.role == "Auditor" else ("/admin" if user.role in STAFF_ROLES else "/dashboard")
     return {
         "success": True,
         "token": access_token,
@@ -1151,6 +1165,19 @@ def list_complaints(
             (models.Complaint.description.ilike(search_filter)) |
             (models.Complaint.location.ilike(search_filter))
         )
+
+    if current_user and current_user.role == "Officer":
+        query = query.filter(models.Complaint.status.notin_(["Resolved", "Closed"]))
+        if current_user.level_no is not None:
+            query = query.filter(models.Complaint.current_level == current_user.level_no)
+        u_ward = (current_user.ward or "").strip()
+        if u_ward and u_ward.lower() not in ("all", "hq"):
+            query = query.filter(models.Complaint.ward.ilike(u_ward))
+        u_dept = (current_user.department or "").strip()
+        if u_dept and u_dept.lower() != "all":
+            query = query.filter(
+                (models.Complaint.category.ilike(u_dept)) | (models.Complaint.department.ilike(u_dept))
+            )
 
     complaints = query.order_by(models.Complaint.created_at.desc()).all()
     upvoted_ids = set()
@@ -1417,7 +1444,7 @@ def _create_notification(db: Session, user_id: str, message: str, complaint_id: 
 
 
 def _notify_admins(db: Session, message: str, complaint_id: Optional[str] = None, event_type: str = "admin_alert", title: str = "Admin Alert"):
-    admins = db.query(models.User).filter(models.User.role == "Admin").all()
+    admins = db.query(models.User).filter(models.User.role.in_(list(SUPERADMIN_ROLES))).all()
     for admin in admins:
         _create_notification(db, admin.id, message, complaint_id, event_type, title)
 
@@ -1479,6 +1506,8 @@ def get_complaint(
     c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
     if not c:
         raise HTTPException(status_code=404, detail="Complaint ticket not found")
+    if current_user and current_user.role == "Officer":
+        ensure_officer_complaint_access(current_user, c)
     return format_complaint(c, current_user, db=db)
 
 
@@ -1530,7 +1559,7 @@ def add_comment(
         user_name=current_user.name,
         text=req.text,
         time_str="Just now",
-        is_official=(current_user.role == "Admin")
+        is_official=(current_user.role in STAFF_ROLES)
     )
     db.add(new_cm)
     
@@ -1709,7 +1738,7 @@ def list_officers(
     db: Session = Depends(get_db),
     current_user: Optional[models.User] = Depends(get_optional_user),
 ):
-    is_admin = bool(current_user and current_user.role == "Admin")
+    is_admin = bool(current_user and current_user.role in STAFF_ROLES)
     officers = db.query(models.Officer).all()
     results = []
     for off in officers:
@@ -1839,7 +1868,7 @@ def assign_officer(
     complaint_id: str,
     req: schemas.AssignOfficerRequest,
     db: Session = Depends(get_db),
-    admin_user: models.User = Depends(require_admin) # ROLE PROTECTED: 403 Forbidden for Citizen
+    admin_user: models.User = Depends(require_officer_or_superadmin)
 ):
     officer_id_clean = (req.officer_id or "").strip()
     if not officer_id_clean:
@@ -1859,6 +1888,7 @@ def assign_officer(
             if not c:
                 db.rollback()
                 raise HTTPException(status_code=404, detail="Complaint not found")
+            ensure_officer_complaint_access(admin_user, c)
 
             officer = db.query(models.Officer).filter(models.Officer.id == officer_id_clean).first()
             if not officer:
@@ -2092,7 +2122,7 @@ def update_status(
     complaint_id: str,
     req: schemas.UpdateStatusRequest,
     db: Session = Depends(get_db),
-    admin_user: models.User = Depends(require_admin) # ROLE PROTECTED: 403 Forbidden for Citizen
+    admin_user: models.User = Depends(require_officer_or_superadmin)
 ):
     new_status_enum = req.status
     new_status = new_status_enum.value
@@ -2111,6 +2141,7 @@ def update_status(
             if not c:
                 db.rollback()
                 raise HTTPException(status_code=404, detail="Complaint not found")
+            ensure_officer_complaint_access(admin_user, c)
 
             prev_status = c.status
             try:
@@ -2250,12 +2281,13 @@ def reopen_complaint(
 def admin_reply_complaint(
     complaint_id: str,
     req: schemas.AdminReplyRequest,
-    admin_user: models.User = Depends(require_admin), # Protected: Admin only
+    admin_user: models.User = Depends(require_officer_or_superadmin),
     db: Session = Depends(get_db)
 ):
     c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
     if not c:
         raise HTTPException(status_code=404, detail="Complaint not found")
+    ensure_officer_complaint_access(admin_user, c)
 
     new_cm = models.Comment(
         id=f"c-{int(datetime.utcnow().timestamp() * 1000)}",
@@ -2698,7 +2730,7 @@ def get_stats(
     db: Session = Depends(get_db),
     current_user: Optional[models.User] = Depends(get_optional_user),
 ):
-    is_admin = bool(current_user and current_user.role == "Admin")
+    is_admin = bool(current_user and current_user.role in STAFF_ROLES)
     total = db.query(models.Complaint).count()
     submitted = db.query(models.Complaint).filter(models.Complaint.status == schemas.ComplaintStatus.SUBMITTED.value).count()
     assigned = db.query(models.Complaint).filter(models.Complaint.status == schemas.ComplaintStatus.ASSIGNED.value).count()

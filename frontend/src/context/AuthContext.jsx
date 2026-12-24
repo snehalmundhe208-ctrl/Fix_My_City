@@ -173,7 +173,11 @@ export const AuthProvider = ({ children }) => {
         allowDevRoleSwitch: false,
         logout,
         isAuthenticated: !!currentUser,
-        isAdmin: currentUser?.role === 'Admin',
+        isAdmin: ['SuperAdmin', 'Officer', 'Auditor', 'Admin'].includes(currentUser?.role),
+        isSuperAdmin: ['SuperAdmin', 'Admin'].includes(currentUser?.role),
+        isOfficer: currentUser?.role === 'Officer',
+        isAuditor: currentUser?.role === 'Auditor',
+        isStaff: ['SuperAdmin', 'Officer', 'Auditor', 'Admin'].includes(currentUser?.role),
         isCitizen: currentUser?.role === 'Citizen',
         isGuest: !currentUser
       }}

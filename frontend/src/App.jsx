@@ -35,6 +35,9 @@ import { AdminQueuePage } from './pages/admin/AdminQueuePage';
 import { AdminOfficersPage } from './pages/admin/AdminOfficersPage';
 import { AdminCitizensPage } from './pages/admin/AdminCitizensPage';
 import { AdminReportsPage } from './pages/admin/AdminReportsPage';
+import { AdminEscalationQueuePage } from './pages/admin/AdminEscalationQueuePage';
+import { AdminEscalationSettingsPage } from './pages/admin/AdminEscalationSettingsPage';
+import { AdminAuditorPage } from './pages/admin/AdminAuditorPage';
 
 function App() {
   return (
@@ -98,6 +101,9 @@ function App() {
         }
       >
         <Route path="/admin" element={<AdminOverviewPage />} />
+        <Route path="/admin/escalation" element={<AdminEscalationQueuePage />} />
+        <Route path="/admin/escalation-settings" element={<AdminEscalationSettingsPage />} />
+        <Route path="/admin/auditor" element={<AdminAuditorPage />} />
         <Route path="/admin/queue" element={<AdminQueuePage />} />
         <Route path="/admin/officers" element={<AdminOfficersPage />} />
         <Route path="/admin/citizens" element={<AdminCitizensPage />} />

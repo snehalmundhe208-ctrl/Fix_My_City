@@ -43,7 +43,7 @@ def bootstrap_admin(db) -> bool:
     Never creates an admin with a default password and never overwrites an existing admin.
     Returns True if a new admin account was created.
     """
-    existing_admin = db.query(models.User).filter(models.User.role == "Admin").first()
+    existing_admin = db.query(models.User).filter(models.User.role.in_(["Admin", "SuperAdmin"])).first()
     if existing_admin:
         return False
 
