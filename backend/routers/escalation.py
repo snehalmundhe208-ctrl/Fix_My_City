@@ -1,0 +1,475 @@
+import os
+import uuid
+from datetime import timedelta
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+import escalation
+import models
+from auth_utils import get_current_user, require_admin
+from database import get_db
+
+router = APIRouter(tags=["Escalation"])
+
+BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+UPLOADS_DIR = os.path.join(BACKEND_DIR, "uploads")
+os.makedirs(UPLOADS_DIR, exist_ok=True)
+
+
+class EscalationLevelItem(BaseModel):
+    level_no: int
+    designation: str
+    department: Optional[str] = None
+    is_final: bool = False
+
+
+class EscalationSLAItem(BaseModel):
+    category: str
+    level_no: int
+    deadline_hours: float
+
+
+class EscalationConfigUpdate(BaseModel):
+    key: str
+    value: str
+    description: Optional[str] = None
+
+
+class ManualEscalateRequest(BaseModel):
+    reason: Optional[str] = "Manually escalated by administrator"
+
+
+class NeedMoreInfoRequest(BaseModel):
+    reason: str
+
+
+class CitizenReplyRequest(BaseModel):
+    message: str
+
+
+class CitizenConfirmRequest(BaseModel):
+    satisfied: bool
+    reason: Optional[str] = ""
+
+
+@router.get("/api/escalation/levels")
+def list_escalation_levels(db: Session = Depends(get_db)):
+    rows = db.query(models.EscalationLevel).order_by(models.EscalationLevel.level_no.asc()).all()
+    return [
+        {
+            "id": r.id,
+            "levelNo": r.level_no,
+            "designation": r.designation,
+            "department": r.department,
+            "isFinal": bool(r.is_final),
+        }
+        for r in rows
+    ]
+
+
+@router.put("/api/admin/escalation/levels")
+def update_escalation_levels(
+    items: List[EscalationLevelItem],
+    db: Session = Depends(get_db),
+    admin_user: models.User = Depends(require_admin),
+):
+    if not items:
+        raise HTTPException(status_code=400, detail="At least one escalation level is required.")
+    db.query(models.EscalationLevel).delete()
+    for it in items:
+        db.add(models.EscalationLevel(
+            level_no=it.level_no,
+            designation=it.designation.strip(),
+            department=(it.department or "").strip() or None,
+            is_final=bool(it.is_final),
+        ))
+    db.commit()
+    return list_escalation_levels(db)
+
+
+@router.get("/api/escalation/sla")
+def list_escalation_sla(db: Session = Depends(get_db)):
+    rows = (
+        db.query(models.EscalationSLA)
+        .order_by(models.EscalationSLA.category.asc(), models.EscalationSLA.level_no.asc())
+        .all()
+    )
+    return [
+        {
+            "id": r.id,
+            "category": r.category,
+            "levelNo": r.level_no,
+            "deadlineHours": r.deadline_hours,
+        }
+        for r in rows
+    ]
+
+
+@router.put("/api/admin/escalation/sla")
+def upsert_escalation_sla(
+    items: List[EscalationSLAItem],
+    db: Session = Depends(get_db),
+    admin_user: models.User = Depends(require_admin),
+):
+    for it in items:
+        if it.deadline_hours <= 0:
+            raise HTTPException(status_code=400, detail="deadline_hours must be positive.")
+        existing = (
+            db.query(models.EscalationSLA)
+            .filter(models.EscalationSLA.category == it.category.strip(), models.EscalationSLA.level_no == it.level_no)
+            .first()
+        )
+        if existing:
+            existing.deadline_hours = float(it.deadline_hours)
+        else:
+            db.add(models.EscalationSLA(
+                category=it.category.strip(),
+                level_no=it.level_no,
+                deadline_hours=float(it.deadline_hours),
+            ))
+    db.commit()
+    return list_escalation_sla(db)
+
+
+@router.get("/api/escalation/config")
+def get_escalation_config(db: Session = Depends(get_db)):
+    rows = db.query(models.EscalationConfig).order_by(models.EscalationConfig.key.asc()).all()
+    return {
+        r.key: {
+            "value": r.value,
+            "description": r.description,
+            "updatedAt": escalation.format_utc_iso(r.updated_at),
+        }
+        for r in rows
+    }
+
+
+@router.put("/api/admin/escalation/config")
+def update_escalation_config(
+    req: EscalationConfigUpdate,
+    db: Session = Depends(get_db),
+    admin_user: models.User = Depends(require_admin),
+):
+    row = db.query(models.EscalationConfig).filter(models.EscalationConfig.key == req.key.strip()).first()
+    now = escalation.utc_now()
+    if row:
+        row.value = req.value
+        if req.description is not None:
+            row.description = req.description
+        row.updated_at = now
+    else:
+        db.add(models.EscalationConfig(
+            key=req.key.strip(),
+            value=req.value,
+            description=req.description,
+            updated_at=now,
+        ))
+    db.commit()
+    return get_escalation_config(db)
+
+
+@router.get("/api/complaints/{complaint_id}/escalation")
+def get_complaint_escalation(
+    complaint_id: str,
+    db: Session = Depends(get_db),
+):
+    c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+    if not c:
+        raise HTTPException(status_code=404, detail="Complaint not found")
+
+    lvl = db.query(models.EscalationLevel).filter(models.EscalationLevel.level_no == (c.current_level or 1)).first()
+    history = (
+        db.query(models.EscalationHistory)
+        .filter(models.EscalationHistory.complaint_id == c.id)
+        .order_by(models.EscalationHistory.id.asc())
+        .all()
+    )
+    appeal_url = (
+        escalation.get_config_value(db, "external_appeal_url", "https://cpgrams.gov.in")
+        if c.escalation_status == "Escalated Outside"
+        else None
+    )
+
+    return {
+        "complaintId": c.id,
+        "currentLevel": c.current_level or 1,
+        "designation": lvl.designation if lvl else f"Level {c.current_level or 1}",
+        "isFinalLevel": bool(lvl.is_final) if lvl else False,
+        "levelDeadline": escalation.format_utc_iso(c.level_deadline),
+        "escalationStatus": c.escalation_status,
+        "pausedAt": escalation.format_utc_iso(c.paused_at),
+        "resolvedAt": escalation.format_utc_iso(c.resolved_at),
+        "afterImageUrl": c.after_image_url,
+        "officerResolveNote": c.officer_resolve_note,
+        "externalAppealUrl": appeal_url,
+        "history": [
+            {
+                "id": h.id,
+                "fromLevel": h.from_level,
+                "toLevel": h.to_level,
+                "reason": h.reason,
+                "triggeredBy": h.triggered_by,
+                "at": escalation.format_utc_iso(h.at),
+            }
+            for h in history
+        ],
+    }
+
+
+@router.post("/api/admin/complaints/{complaint_id}/escalate")
+def manual_escalate_complaint(
+    complaint_id: str,
+    req: Optional[ManualEscalateRequest] = None,
+    db: Session = Depends(get_db),
+    admin_user: models.User = Depends(require_admin),
+):
+    c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+    if not c:
+        raise HTTPException(status_code=404, detail="Complaint not found")
+    if c.status in ("Resolved", "Closed"):
+        raise HTTPException(status_code=400, detail="Cannot escalate a resolved or closed complaint.")
+
+    now = escalation.utc_now()
+    cur_lvl = c.current_level or 1
+    cur_obj = db.query(models.EscalationLevel).filter(models.EscalationLevel.level_no == cur_lvl).first()
+    next_obj = db.query(models.EscalationLevel).filter(models.EscalationLevel.level_no == cur_lvl + 1).first()
+    reason = (req.reason if req else None) or "Manually escalated by administrator"
+
+    if (cur_obj and cur_obj.is_final) or next_obj is None:
+        c.escalation_status = "Escalated Outside"
+        to_lvl = cur_lvl
+        step_title = "Escalated Outside"
+        recipient = "External Appeal Authority"
+        ev_name = "ESCALATED_OUTSIDE"
+    else:
+        to_lvl = next_obj.level_no
+        c.current_level = to_lvl
+        c.level_deadline = escalation.compute_level_deadline(db, c.category, to_lvl, now)
+        c.escalation_status = "Active"
+        c.paused_at = None
+        step_title = f"Escalated to L{to_lvl} ({next_obj.designation})"
+        recipient = f"L{to_lvl}:{next_obj.designation}"
+        ev_name = "MANUAL_ESCALATED"
+
+    db.add(models.EscalationHistory(
+        complaint_id=c.id,
+        from_level=cur_lvl,
+        to_level=to_lvl,
+        reason=reason,
+        triggered_by="manual",
+        at=now,
+    ))
+    db.add(models.TimelineEvent(
+        complaint_id=c.id,
+        step=step_title,
+        status="current",
+        time_str=now.strftime("%d %b %H:%M UTC"),
+        description=reason,
+        order_idx=len(c.timeline_events) + 1,
+    ))
+    escalation.notify(db, recipient, ev_name, c.id)
+    db.commit()
+    return get_complaint_escalation(c.id, db)
+
+
+@router.post("/api/admin/complaints/{complaint_id}/need-more-info")
+def pause_for_more_info(
+    complaint_id: str,
+    req: NeedMoreInfoRequest,
+    db: Session = Depends(get_db),
+    admin_user: models.User = Depends(require_admin),
+):
+    c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+    if not c:
+        raise HTTPException(status_code=404, detail="Complaint not found")
+    if c.status in ("Resolved", "Closed"):
+        raise HTTPException(status_code=400, detail="Cannot pause a resolved or closed complaint.")
+    if c.escalation_status == "Paused":
+        raise HTTPException(status_code=409, detail="Escalation clock is already paused.")
+
+    now = escalation.utc_now()
+    c.escalation_status = "Paused"
+    c.paused_at = now
+    reason = (req.reason or "").strip() or "Administrator requested additional details from citizen."
+    db.add(models.TimelineEvent(
+        complaint_id=c.id,
+        step="Escalation Paused (Need More Info)",
+        status="current",
+        time_str=now.strftime("%d %b %H:%M UTC"),
+        description=reason,
+        order_idx=len(c.timeline_events) + 1,
+    ))
+    escalation.notify(db, c.citizen_email, "NEED_MORE_INFO_PAUSED", c.id)
+    db.commit()
+    return get_complaint_escalation(c.id, db)
+
+
+@router.post("/api/complaints/{complaint_id}/citizen-reply")
+def citizen_reply_resume(
+    complaint_id: str,
+    req: CitizenReplyRequest,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+    if not c:
+        raise HTTPException(status_code=404, detail="Complaint not found")
+    if c.citizen_email.strip().lower() != current_user.email.strip().lower():
+        raise HTTPException(status_code=403, detail="Only the complaint owner can reply to resume the clock.")
+    msg = (req.message or "").strip()
+    if not msg:
+        raise HTTPException(status_code=400, detail="Reply message is required.")
+
+    now = escalation.utc_now()
+    if c.escalation_status == "Paused" and c.paused_at:
+        paused_delta = now - escalation.ensure_utc(c.paused_at)
+        if c.level_deadline:
+            c.level_deadline = escalation.ensure_utc(c.level_deadline) + paused_delta
+        else:
+            c.level_deadline = escalation.compute_level_deadline(db, c.category, c.current_level or 1, now)
+        c.escalation_status = "Active"
+        c.paused_at = None
+
+    db.add(models.Comment(
+        id=f"cmt-{uuid.uuid4().hex[:8]}",
+        complaint_id=c.id,
+        user_name=current_user.name,
+        text=msg,
+        time_str="Just now",
+        is_official=False,
+    ))
+    db.add(models.TimelineEvent(
+        complaint_id=c.id,
+        step="Citizen Replied — Clock Resumed",
+        status="completed",
+        time_str=now.strftime("%d %b %H:%M UTC"),
+        description=msg,
+        order_idx=len(c.timeline_events) + 1,
+    ))
+    escalation.notify(db, f"L{c.current_level or 1}", "CITIZEN_REPLIED_RESUMED", c.id)
+    db.commit()
+    return get_complaint_escalation(c.id, db)
+
+
+@router.post("/api/complaints/{complaint_id}/resolve")
+async def resolve_complaint_with_proof(
+    complaint_id: str,
+    notes: str = Form(...),
+    after_image_url: Optional[str] = Form(None),
+    after_photo: Optional[UploadFile] = File(None),
+    db: Session = Depends(get_db),
+    admin_user: models.User = Depends(require_admin),
+):
+    c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+    if not c:
+        raise HTTPException(status_code=404, detail="Complaint not found")
+
+    clean_note = (notes or "").strip()
+    saved_after_url = (after_image_url or "").strip() or None
+
+    if after_photo is not None and after_photo.filename:
+        ext = os.path.splitext(after_photo.filename)[1].lower() or ".jpg"
+        if ext not in (".jpg", ".jpeg", ".png", ".webp"):
+            raise HTTPException(status_code=400, detail="After photo must be JPG, PNG, or WEBP.")
+        raw = await after_photo.read()
+        if not raw:
+            raise HTTPException(status_code=400, detail="Uploaded after photo is empty.")
+        fname = f"after_{uuid.uuid4().hex}{ext}"
+        with open(os.path.join(UPLOADS_DIR, fname), "wb") as f:
+            f.write(raw)
+        saved_after_url = f"/uploads/{fname}"
+
+    if not saved_after_url or not clean_note:
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot mark Resolved without an 'after' photo and officer resolution note.",
+        )
+
+    import main as main_module
+    import schemas
+
+    now = escalation.utc_now()
+    c.after_image_url = saved_after_url
+    c.officer_resolve_note = clean_note
+    c.resolved_at = now
+    c.escalation_status = "Resolved"
+    main_module._apply_status_to_complaint(db, c, schemas.ComplaintStatus.RESOLVED, clean_note)
+    escalation.notify(db, c.citizen_email, "COMPLAINT_RESOLVED_CONFIRM_7D", c.id)
+    db.commit()
+    db.refresh(c)
+    return main_module.format_complaint(c, admin_user, db=db)
+
+
+@router.post("/api/complaints/{complaint_id}/confirm")
+def citizen_confirm_or_reopen(
+    complaint_id: str,
+    req: CitizenConfirmRequest,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+    if not c:
+        raise HTTPException(status_code=404, detail="Complaint not found")
+    if c.citizen_email.strip().lower() != current_user.email.strip().lower():
+        raise HTTPException(status_code=403, detail="Only the complaint owner can confirm or reopen.")
+    if c.status != "Resolved":
+        raise HTTPException(status_code=400, detail="Complaint must be in Resolved status to confirm or reopen.")
+
+    now = escalation.utc_now()
+    confirm_days = int(float(escalation.get_config_value(db, "citizen_confirm_days", "7") or "7"))
+    if c.resolved_at and now > escalation.ensure_utc(c.resolved_at) + timedelta(days=confirm_days):
+        raise HTTPException(status_code=400, detail=f"The {confirm_days}-day confirmation window has expired.")
+
+    if req.satisfied:
+        c.status = "Closed"
+        db.add(models.TimelineEvent(
+            complaint_id=c.id,
+            step="Citizen Confirmed Resolution",
+            status="completed",
+            time_str=now.strftime("%d %b %H:%M UTC"),
+            description="Citizen confirmed satisfaction with the resolution.",
+            order_idx=len(c.timeline_events) + 1,
+        ))
+        escalation.notify(db, f"L{c.current_level or 1}", "CITIZEN_CONFIRMED", c.id)
+        db.commit()
+        return {"success": True, "status": c.status, "currentLevel": c.current_level}
+
+    # Not satisfied -> reopen and escalate 1 level up
+    cur_lvl = c.current_level or 1
+    next_obj = db.query(models.EscalationLevel).filter(models.EscalationLevel.level_no == cur_lvl + 1).first()
+    to_lvl = next_obj.level_no if next_obj else cur_lvl
+    reason = (req.reason or "").strip() or "Citizen marked not satisfied within 7-day confirmation window."
+
+    if c.assigned_officer_id:
+        import main as main_module
+        main_module._adjust_officer_active_cases(db, c.assigned_officer_id, 1)
+
+    c.status = "In Progress"
+    c.current_level = to_lvl
+    c.escalation_status = "Active"
+    c.paused_at = None
+    c.resolved_at = None
+    c.level_deadline = escalation.compute_level_deadline(db, c.category, to_lvl, now)
+
+    db.add(models.EscalationHistory(
+        complaint_id=c.id,
+        from_level=cur_lvl,
+        to_level=to_lvl,
+        reason=reason,
+        triggered_by="citizen_reopen",
+        at=now,
+    ))
+    db.add(models.TimelineEvent(
+        complaint_id=c.id,
+        step=f"Reopened by Citizen (L{to_lvl})",
+        status="current",
+        time_str=now.strftime("%d %b %H:%M UTC"),
+        description=reason,
+        order_idx=len(c.timeline_events) + 1,
+    ))
+    escalation.notify(db, f"L{to_lvl}", "CITIZEN_REOPENED_ESCALATED", c.id)
+    db.commit()
+    return get_complaint_escalation(c.id, db)

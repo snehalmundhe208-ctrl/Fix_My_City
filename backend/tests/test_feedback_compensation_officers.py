@@ -271,7 +271,7 @@ def run_bugfix_tests():
 
         res_resolve = client.put(
             f"/api/complaints/{c1_id}/status",
-            json={"status": "Resolved", "notes": "Footpath slabs replaced"},
+            json={"status": "Resolved", "notes": "Footpath slabs replaced", "after_image_url": "/uploads/test_after.jpg"},
             headers=admin_headers,
         )
         assert res_resolve.status_code == 200, res_resolve.text
@@ -279,7 +279,7 @@ def run_bugfix_tests():
 
         res_resolve_again = client.put(
             f"/api/complaints/{c1_id}/status",
-            json={"status": "Resolved", "notes": "Double resolve check"},
+            json={"status": "Resolved", "notes": "Double resolve check", "after_image_url": "/uploads/test_after.jpg"},
             headers=admin_headers,
         )
         assert res_resolve_again.status_code == 200
@@ -358,7 +358,7 @@ def run_bugfix_tests():
         ).status_code == 200
         assert client.put(
             f"/api/complaints/{c1_id}/status",
-            json={"status": "Resolved", "notes": "Completed cleanly"},
+            json={"status": "Resolved", "notes": "Completed cleanly", "after_image_url": "/uploads/test_after.jpg"},
             headers=admin_headers,
         ).status_code == 200
         assert _get_cases(off_a_id) == 0

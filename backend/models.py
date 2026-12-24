@@ -85,6 +85,16 @@ class Complaint(Base):
     image_url = Column(String, nullable=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
+    # Escalation & resolution tracking
+    current_level = Column(Integer, default=1, nullable=False)
+    level_deadline = Column(DateTime(timezone=True), nullable=True)
+    escalation_status = Column(String, default="Active", nullable=False)  # Active | Escalated Outside | Paused
+    paused_at = Column(DateTime(timezone=True), nullable=True)
+    reminder_sent_level = Column(Integer, default=0, nullable=False)
+    after_image_url = Column(String, nullable=True)
+    officer_resolve_note = Column(Text, nullable=True)
+    resolved_at = Column(DateTime(timezone=True), nullable=True)
+
     # Relationships
     timeline_events = relationship("TimelineEvent", back_populates="complaint", cascade="all, delete-orphan")
     updates = relationship("ComplaintUpdate", back_populates="complaint", cascade="all, delete-orphan")
@@ -259,3 +269,56 @@ class Notification(Base):
     message = Column(Text, nullable=False)
     is_read = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class EscalationLevel(Base):
+    __tablename__ = "escalation_levels"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    level_no = Column(Integer, nullable=False, unique=True, index=True)
+    designation = Column(String, nullable=False)
+    department = Column(String, nullable=True)
+    is_final = Column(Boolean, default=False, nullable=False)
+
+
+class EscalationSLA(Base):
+    __tablename__ = "escalation_sla"
+    __table_args__ = (
+        UniqueConstraint("category", "level_no", name="uq_escalation_sla_cat_level"),
+    )
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    category = Column(String, nullable=False, index=True)
+    level_no = Column(Integer, nullable=False)
+    deadline_hours = Column(Float, nullable=False)
+
+
+class EscalationHistory(Base):
+    __tablename__ = "escalation_history"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    complaint_id = Column(String, ForeignKey("complaints.id", ondelete="CASCADE"), nullable=False, index=True)
+    from_level = Column(Integer, nullable=False)
+    to_level = Column(Integer, nullable=False)
+    reason = Column(Text, nullable=False)
+    triggered_by = Column(String, nullable=False)  # auto | manual | citizen_reopen
+    at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+
+
+class EscalationEvent(Base):
+    __tablename__ = "escalation_events"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    recipient = Column(String, nullable=False)
+    event = Column(String, nullable=False)
+    complaint_id = Column(String, ForeignKey("complaints.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+
+
+class EscalationConfig(Base):
+    __tablename__ = "escalation_config"
+
+    key = Column(String, primary_key=True)
+    value = Column(String, nullable=False)
+    description = Column(Text, nullable=True)
+    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)

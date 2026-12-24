@@ -232,7 +232,7 @@ def run_bootstrap_and_status_tests():
         assert client.put(f"/api/complaints/{cid}/status", json={"status": "Closed"}, headers=admin_headers).status_code == 400
 
         # In Progress -> Resolved
-        assert client.put(f"/api/complaints/{cid}/status", json={"status": "Resolved"}, headers=admin_headers).status_code == 200
+        assert client.put(f"/api/complaints/{cid}/status", json={"status": "Resolved", "notes": "Verified work", "after_image_url": "/uploads/test_after.jpg"}, headers=admin_headers).status_code == 200
 
         # Backward move via PUT /status is rejected
         assert client.put(f"/api/complaints/{cid}/status", json={"status": "In Progress"}, headers=admin_headers).status_code == 400
@@ -243,7 +243,7 @@ def run_bootstrap_and_status_tests():
         assert reopen_res.status_code == 200 and reopen_res.json()["status"] == "In Progress"
 
         # In Progress -> Resolved -> Closed
-        assert client.put(f"/api/complaints/{cid}/status", json={"status": "Resolved"}, headers=admin_headers).status_code == 200
+        assert client.put(f"/api/complaints/{cid}/status", json={"status": "Resolved", "notes": "Verified work", "after_image_url": "/uploads/test_after.jpg"}, headers=admin_headers).status_code == 200
         closed_res = client.put(f"/api/complaints/{cid}/status", json={"status": "Closed", "notes": "Archived"}, headers=admin_headers)
         assert closed_res.status_code == 200 and closed_res.json()["status"] == "Closed"
 

@@ -182,6 +182,7 @@ class AssignOfficerRequest(BaseModel):
 class UpdateStatusRequest(BaseModel):
     status: ComplaintStatus
     notes: Optional[str] = ""
+    after_image_url: Optional[str] = None
 
 class ReopenComplaintRequest(BaseModel):
     notes: Optional[str] = ""

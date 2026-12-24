@@ -177,7 +177,7 @@ def run_tests():
     # 9. Admin Updates Status: Assigned -> In Progress -> Resolved with Notes
     try:
         in_prog_res = requests.put(f"{BASE_URL}/complaints/{created_ticket_id}/status", json={"status": "In Progress", "notes": "Crew mobilized."}, headers=admin_headers)
-        status_res = requests.put(f"{BASE_URL}/complaints/{created_ticket_id}/status", json={"status": "Resolved", "notes": "Road depression filled with hot-mix asphalt and compacted."}, headers=admin_headers)
+        status_res = requests.put(f"{BASE_URL}/complaints/{created_ticket_id}/status", json={"status": "Resolved", "notes": "Road depression filled with hot-mix asphalt and compacted.", "after_image_url": "/uploads/test_after.jpg"}, headers=admin_headers)
         status_data = status_res.json()
         step9_pass = (
             in_prog_res.status_code == 200

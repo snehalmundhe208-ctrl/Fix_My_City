@@ -202,16 +202,29 @@ ensure_complaint_gps_columns()
 ensure_complaint_duplicate_columns()
 ensure_reward_security_schema()
 ensure_bugfix_schema_migrations()
+import asyncio
+import escalation
+from routers.escalation import router as escalation_router
+
 ensure_complaint_status_migration()
 seed_database()
 ensure_complaint_status_migration()
 ensure_officer_workload_consistency()
+escalation.ensure_escalation_schema_migrations()
+escalation.seed_escalation_defaults()
 
 app = FastAPI(
     title="FixMyCity Civic API",
     description="Backend API with JWT auth, role protection, SLA tracking and redressal management",
     version="1.0.0"
 )
+app.include_router(escalation_router)
+
+
+@app.on_event("startup")
+async def start_escalation_worker():
+    if os.getenv("DISABLE_ESCALATION_WORKER", "").lower() != "true":
+        asyncio.create_task(escalation.escalation_background_worker())
 
 
 
@@ -1329,6 +1342,9 @@ async def create_complaint(
         image_url=image_url,
         created_at=now_utc,
         master_id=master_id,
+        current_level=1,
+        level_deadline=escalation.compute_level_deadline(db, category, 1, now_utc),
+        escalation_status="Active",
     )
     db.add(new_c)
     db.flush()
@@ -2120,6 +2136,20 @@ def update_status(
                         f"Allowed next status: {allowed_msg}."
                     ),
                 )
+
+            if new_status_enum == schemas.ComplaintStatus.RESOLVED:
+                after_url = (req.after_image_url or c.after_image_url or "").strip()
+                resolve_note = (req.notes or "").strip()
+                if not after_url or not resolve_note:
+                    db.rollback()
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail="Cannot mark Resolved without an 'after' photo and officer resolution note.",
+                    )
+                c.after_image_url = after_url
+                c.officer_resolve_note = resolve_note
+                c.resolved_at = utc_now()
+                c.escalation_status = "Resolved"
 
             _apply_status_to_complaint(db, c, new_status_enum, req.notes)
 
