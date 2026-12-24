@@ -563,7 +563,7 @@ export const ReportIssuePage = () => {
             <CheckCircle2 className="w-4 h-4 text-navy-800 shrink-0 mt-0.5" aria-hidden="true" />
             <div className="text-xs text-navy-900 leading-relaxed">
               <span className="font-bold">Civic Service Guarantee: </span>
-              Your report will be automatically triaged to your ward's Junior Engineer within 2 hours. If the issue is not attended to within statutory turnaround deadlines, statutory citizen compensation will be issued.
+              Your report will be automatically triaged to your ward's Junior Engineer within 2 hours and monitored against statutory SLA turnaround deadlines.
             </div>
           </div>
 

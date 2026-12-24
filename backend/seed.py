@@ -143,14 +143,7 @@ def ensure_reference_data(db):
                 doc_type="FAQ",
                 title="Citizen Reward Points & Vouchers",
                 tags="reward points redeem bus pass voucher tree property tax",
-                content="Verified citizens earn +15 reward points when they submit a valid complaint, and +50 points if statutory SLA delay compensation is approved. Points can be redeemed in Citizen Rewards for City Bus Passes (100 pts), Tree Plantation (150 pts), Local Market Vouchers (200 pts), Property Tax Rebates (300 pts), or Civic Champion Badges (500 pts)."
-            ),
-            models.KnowledgeDoc(
-                id="faq-compensation",
-                doc_type="FAQ",
-                title="SLA Delay Compensation Policy",
-                tags="compensation delay sla breached cash dbt fuel ration",
-                content="Under the Citizen Service Guarantee Charter, if a civic complaint misses its statutory SLA deadline without resolution, administrators can approve compensation via Cash DBT Bank Transfer, Fuel Discount Voucher, or Community Ration Credit."
+                content="Verified citizens earn +15 reward points when they submit a valid complaint. Points can be redeemed in Citizen Rewards for City Bus Passes (100 pts), Tree Plantation (150 pts), Local Market Vouchers (200 pts), Property Tax Rebates (300 pts), or Civic Champion Badges (500 pts)."
             ),
             models.KnowledgeDoc(
                 id="faq-tracking",
@@ -368,8 +361,6 @@ def seed_database():
             models.TimelineEvent(complaint_id="CM-8890", step="Assigned to Ward Officer", status="completed", time_str="24 Oct", description="Assigned to Mr. V. Deshmukh", order_idx=2),
             models.TimelineEvent(complaint_id="CM-8890", step="Work in Progress", status="completed", time_str="26 Oct", description="Heavy iron lid fitted.", order_idx=3),
             models.TimelineEvent(complaint_id="CM-8890", step="Resolved & Verified", status="completed", time_str="26 Oct", description="Resolved (delayed by 18 hours).", order_idx=4),
-            models.ComplaintUpdate(complaint_id="CM-8890", title="Statutory Civic Compensation ₹200 credited for SLA delay", time_str="3d ago", icon="award"),
-            models.CompensationRecord(complaint_id="CM-8890", citizen_email=demo_email, amount="₹200", comp_type="Cash DBT Bank Transfer", reason="Statutory SLA delay of 18 hours on Critical Hazard", date_credited="2026-10-26")
         ])
 
         db.commit()

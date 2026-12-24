@@ -213,7 +213,7 @@ export const CitizenRewardsPage = () => {
         </div>
       </div>
 
-      {/* Extra Feature: Badges for Citizens & Civic Compensation Guarantee */}
+      {/* Extra Feature: Badges for Citizens & Civic Service Guarantee */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Citizen Badges (~6 cols) */}
         <div className="lg:col-span-6 bg-white rounded-card border border-gray-200/90 shadow-card p-6">
@@ -252,7 +252,7 @@ export const CitizenRewardsPage = () => {
           </div>
         </div>
 
-        {/* Civic Service Guarantee & SLA Delay Compensation (~6 cols) */}
+        {/* Civic Service Guarantee (~6 cols) */}
         <div className="lg:col-span-6 bg-white rounded-card border border-gray-200/90 shadow-card p-6 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between pb-4 border-b border-gray-100 mb-4">
@@ -260,36 +260,36 @@ export const CitizenRewardsPage = () => {
                 <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center">
                   <ShieldCheck className="w-4 h-4" />
                 </div>
-                <h3 className="text-base font-bold text-gray-900">Civic Service Guarantee & Compensation</h3>
+                <h3 className="text-base font-bold text-gray-900">Civic Service Guarantee &amp; Rewards</h3>
               </div>
               <span className="text-xs text-gray-400">Charter 2026</span>
             </div>
 
             <p className="text-xs text-gray-600 leading-relaxed">
-              FixMyCity includes a statutory <strong>Delay Redressal Guarantee</strong>. If your reported grievance is not resolved within the municipal SLA deadline, our central administration awards immediate civic compensation:
+              FixMyCity rewards active civic participation. Every verified complaint submitted earns <strong>+15 Reward Points</strong> redeemable for transit passes, tree plantation drives, and local vouchers:
             </p>
 
             <div className="grid grid-cols-3 gap-2.5 my-4">
               <div className="p-3 rounded-lg bg-emerald-50/70 border border-emerald-200 text-center">
                 <DollarSign className="w-5 h-5 text-emerald-700 mx-auto mb-1" />
-                <span className="text-xs font-bold text-emerald-900 block">Cash DBT</span>
-                <span className="text-[10px] text-emerald-700">₹150 - ₹500 credit</span>
+                <span className="text-xs font-bold text-emerald-900 block">Bus Pass</span>
+                <span className="text-[10px] text-emerald-700">100 pts reward</span>
               </div>
               <div className="p-3 rounded-lg bg-amber-50/70 border border-amber-200 text-center">
                 <Fuel className="w-5 h-5 text-amber-700 mx-auto mb-1" />
-                <span className="text-xs font-bold text-amber-900 block">Fuel Voucher</span>
-                <span className="text-[10px] text-amber-700">Petrol / Diesel rebate</span>
+                <span className="text-xs font-bold text-amber-900 block">Market Voucher</span>
+                <span className="text-[10px] text-amber-700">200 pts reward</span>
               </div>
               <div className="p-3 rounded-lg bg-blue-50/70 border border-blue-200 text-center">
                 <ShoppingBag className="w-5 h-5 text-blue-700 mx-auto mb-1" />
-                <span className="text-xs font-bold text-blue-900 block">Ration Subsidies</span>
-                <span className="text-[10px] text-blue-700">Fair price grocery disc.</span>
+                <span className="text-xs font-bold text-blue-900 block">Civic Champion</span>
+                <span className="text-[10px] text-blue-700">500 pts milestone</span>
               </div>
             </div>
           </div>
 
           <div className="p-3 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-500 flex items-center justify-between">
-            <span>Sample awarded: #CM-8890 received ₹200 for 18h sewer lid delay</span>
+            <span>Earn +15 pts per verified complaint submitted</span>
             <span className="font-bold text-emerald-600">Active</span>
           </div>
         </div>

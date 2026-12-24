@@ -89,7 +89,6 @@ class Complaint(Base):
     timeline_events = relationship("TimelineEvent", back_populates="complaint", cascade="all, delete-orphan")
     updates = relationship("ComplaintUpdate", back_populates="complaint", cascade="all, delete-orphan")
     comments = relationship("Comment", back_populates="complaint", cascade="all, delete-orphan")
-    compensation = relationship("CompensationRecord", back_populates="complaint", uselist=False, cascade="all, delete-orphan")
     feedback = relationship("ComplaintFeedback", back_populates="complaint", uselist=False, cascade="all, delete-orphan")
 
 class TimelineEvent(Base):
@@ -171,35 +170,6 @@ class RewardTransaction(Base):
     idempotency_key = Column(String, nullable=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
-class CompensationRecord(Base):
-    __tablename__ = "compensation_records"
-    __table_args__ = (
-        UniqueConstraint("complaint_id", name="uq_compensation_complaint_id"),
-    )
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    complaint_id = Column(String, ForeignKey("complaints.id"), nullable=False, unique=True)
-    citizen_email = Column(String, nullable=False)
-    amount = Column(String, default="₹200")
-    amount_inr = Column(Integer, default=200, nullable=False)
-    comp_type = Column(String, default="Citizen Choice Pending")
-    reason = Column(Text, default="SLA turnaround target exceeded")
-    date_credited = Column(String, default="")
-    status = Column(String, default="Offered", nullable=False)  # Offered | Chosen | Processing | Paid | Failed | Expired
-    chosen_option = Column(String, nullable=True)  # points | payout | donate
-    chosen_at = Column(DateTime(timezone=True), nullable=True)
-    offered_at = Column(DateTime(timezone=True), nullable=True)
-    expires_at = Column(DateTime(timezone=True), nullable=True)
-    payout_id = Column(String, nullable=True)
-    masked_upi_id = Column(String, nullable=True)
-    points_awarded = Column(Integer, nullable=True)
-    donation_ward = Column(String, nullable=True)
-    failure_reason = Column(Text, nullable=True)
-    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
-
-    complaint = relationship("Complaint", back_populates="compensation")
-    audit_logs = relationship("CompensationAuditLog", back_populates="compensation", cascade="all, delete-orphan")
-
 
 class ComplaintFeedback(Base):
     __tablename__ = "complaint_feedback"
@@ -276,33 +246,6 @@ class Testimonial(Base):
     initials = Column(String, nullable=False)
     stars = Column(Integer, default=5)
     quote = Column(Text, nullable=False)
-
-
-class CompensationAuditLog(Base):
-    __tablename__ = "compensation_audit_log"
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    compensation_id = Column(Integer, ForeignKey("compensation_records.id", ondelete="CASCADE"), nullable=False, index=True)
-    complaint_id = Column(String, ForeignKey("complaints.id", ondelete="CASCADE"), nullable=False, index=True)
-    actor_id = Column(String, nullable=True)
-    actor_email = Column(String, nullable=False)
-    actor_role = Column(String, nullable=False)
-    action = Column(String, nullable=False)
-    old_status = Column(String, nullable=True)
-    new_status = Column(String, nullable=False)
-    details = Column(Text, nullable=True)
-    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
-
-    compensation = relationship("CompensationRecord", back_populates="audit_logs")
-
-
-class WardCivicFund(Base):
-    __tablename__ = "ward_civic_funds"
-
-    ward = Column(String, primary_key=True)
-    total_donated_inr = Column(Integer, default=0, nullable=False)
-    donations_count = Column(Integer, default=0, nullable=False)
-    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
 
 
 class Notification(Base):

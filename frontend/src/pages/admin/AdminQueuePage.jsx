@@ -6,7 +6,6 @@ import {
 import { StatusPill } from '../../components/common/StatusPill';
 import { AssignOfficerModal } from '../../components/admin/AssignOfficerModal';
 import { UpdateStatusModal } from '../../components/admin/UpdateStatusModal';
-import { CompensationModal } from '../../components/admin/CompensationModal';
 import { AdminReplyModal } from '../../components/admin/AdminReplyModal';
 import { PageHeader } from '../../components/common/PageHeader';
 import { useCivic } from '../../context/CivicContext';
@@ -33,7 +32,6 @@ export const AdminQueuePage = () => {
   const [selectedComplaint, setSelectedComplaint] = useState(null);
   const [isAssignOpen, setIsAssignOpen] = useState(false);
   const [isStatusOpen, setIsStatusOpen] = useState(false);
-  const [isCompensationOpen, setIsCompensationOpen] = useState(false);
   const [isReplyOpen, setIsReplyOpen] = useState(false);
 
   // Filter complaints
@@ -67,11 +65,6 @@ export const AdminQueuePage = () => {
     setIsStatusOpen(true);
   };
 
-  const handleOpenCompensation = (c) => {
-    setSelectedComplaint(c);
-    setIsCompensationOpen(true);
-  };
-
   const handleOpenReply = (c) => {
     setSelectedComplaint(c);
     setIsReplyOpen(true);
@@ -81,7 +74,7 @@ export const AdminQueuePage = () => {
     <div className="space-y-6">
       <PageHeader
         title="Complaint Redressal Queue"
-        subtitle="Filter grievances, assign ward officers, update resolution stages, and process SLA compensation"
+        subtitle="Filter grievances, assign ward officers, and update resolution stages"
         breadcrumb={[{ label: 'Admin', to: '/admin' }, { label: 'Complaint Queue' }]}
       />
       
@@ -274,11 +267,6 @@ export const AdminQueuePage = () => {
                             Child of {c.masterId}
                           </span>
                         )}
-                        {c.compensationCredited && (
-                          <span className="status-resolved">
-                            Compensated {c.compensationCredited.amount}
-                          </span>
-                        )}
                         {c.feedback && (
                           <span className={`px-1.5 py-0.5 rounded-[2px] text-[11px] font-bold border ${
                             c.feedback.rating >= 4
@@ -345,21 +333,6 @@ export const AdminQueuePage = () => {
                           <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Reply</span>
                         </button>
-
-                        <button
-                          type="button"
-                          disabled={Boolean(c.compensationCredited && !['Expired', 'Failed'].includes(c.compensationCredited.status))}
-                          onClick={() => handleOpenCompensation(c)}
-                          className={`px-2.5 py-1.5 rounded-[2px] text-xs font-bold transition-colors inline-flex items-center gap-1 border ${
-                            c.compensationCredited && !['Expired', 'Failed'].includes(c.compensationCredited.status)
-                              ? 'bg-status-resolvedBg text-status-resolvedText border-status-resolvedBorder/50 opacity-80 cursor-not-allowed'
-                              : 'bg-status-pendingBg hover:opacity-90 text-status-pendingText border-status-pendingBorder/60'
-                          }`}
-                          title="Award statutory delay compensation"
-                        >
-                          <Award className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>{c.compensationCredited ? c.compensationCredited.status || 'Offered' : 'Compensate'}</span>
-                        </button>
                       </div>
                     </td>
                   </tr>
@@ -380,12 +353,6 @@ export const AdminQueuePage = () => {
       <UpdateStatusModal
         isOpen={isStatusOpen}
         onClose={() => setIsStatusOpen(false)}
-        complaint={selectedComplaint}
-      />
-
-      <CompensationModal
-        isOpen={isCompensationOpen}
-        onClose={() => setIsCompensationOpen(false)}
         complaint={selectedComplaint}
       />
 

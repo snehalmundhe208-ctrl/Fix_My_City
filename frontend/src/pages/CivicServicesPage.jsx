@@ -70,7 +70,7 @@ export const CivicServicesPage = () => {
                     </p>
                     <p className="flex items-center gap-1.5">
                       <ShieldCheck className="w-3.5 h-3.5 text-navy-800 shrink-0" aria-hidden="true" />
-                      <span>Compensation eligible if breached</span>
+                      <span>SLA breach escalation enabled</span>
                     </p>
                   </div>
                 </div>

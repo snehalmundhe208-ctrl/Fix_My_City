@@ -33,7 +33,6 @@ import { ProfileSettingsPage } from './pages/ProfileSettingsPage';
 import { AdminOverviewPage } from './pages/admin/AdminOverviewPage';
 import { AdminQueuePage } from './pages/admin/AdminQueuePage';
 import { AdminOfficersPage } from './pages/admin/AdminOfficersPage';
-import { AdminCompensationPage } from './pages/admin/AdminCompensationPage';
 import { AdminCitizensPage } from './pages/admin/AdminCitizensPage';
 import { AdminReportsPage } from './pages/admin/AdminReportsPage';
 
@@ -101,7 +100,6 @@ function App() {
         <Route path="/admin" element={<AdminOverviewPage />} />
         <Route path="/admin/queue" element={<AdminQueuePage />} />
         <Route path="/admin/officers" element={<AdminOfficersPage />} />
-        <Route path="/admin/compensation" element={<AdminCompensationPage />} />
         <Route path="/admin/citizens" element={<AdminCitizensPage />} />
         <Route path="/admin/reports" element={<AdminReportsPage />} />
       </Route>

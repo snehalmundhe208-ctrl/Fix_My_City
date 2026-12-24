@@ -8,7 +8,6 @@ import { StatCard } from '../components/common/StatCard';
 import { StatusPill } from '../components/common/StatusPill';
 import { AssignOfficerModal } from '../components/admin/AssignOfficerModal';
 import { UpdateStatusModal } from '../components/admin/UpdateStatusModal';
-import { CompensationModal } from '../components/admin/CompensationModal';
 import { useCivic } from '../context/CivicContext';
 import { formatUtcToKolkata } from '../utils/dateTime';
 
@@ -22,7 +21,6 @@ export const AdminDashboard = () => {
   const [selectedComplaint, setSelectedComplaint] = useState(null);
   const [isAssignOpen, setIsAssignOpen] = useState(false);
   const [isStatusOpen, setIsStatusOpen] = useState(false);
-  const [isCompensationOpen, setIsCompensationOpen] = useState(false);
 
   // Filter complaints
   const filteredQueue = complaints.filter(c => {
@@ -48,11 +46,6 @@ export const AdminDashboard = () => {
     setIsStatusOpen(true);
   };
 
-  const handleOpenCompensation = (complaint) => {
-    setSelectedComplaint(complaint);
-    setIsCompensationOpen(true);
-  };
-
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
       {/* Title + Subtitle + + Assign Officer button top-right */}
@@ -68,7 +61,7 @@ export const AdminDashboard = () => {
             Admin Dashboard
           </h1>
           <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
-            Manage civic complaints, field officer assignments, and statutory delay compensations
+            Manage civic complaints and field officer assignments
           </p>
         </div>
 
@@ -118,7 +111,7 @@ export const AdminDashboard = () => {
         <div className="p-6 border-b border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h2 className="text-lg font-bold text-gray-900">Pending Complaints Queue</h2>
-            <p className="text-xs text-gray-500">Live triage desk: assign officers, update workflow milestones, or issue SLA compensations</p>
+            <p className="text-xs text-gray-500">Live triage desk: assign officers or update workflow milestones</p>
           </div>
 
           {/* Search within queue */}
@@ -193,11 +186,6 @@ export const AdminDashboard = () => {
                       SLA Breached
                     </span>
                   )}
-                  {c.compensationCredited && (
-                    <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                      Compensated {c.compensationCredited.amount}
-                    </span>
-                  )}
                 </div>
 
                 <h4 className="text-sm sm:text-base font-bold text-gray-900 mt-1">
@@ -239,21 +227,6 @@ export const AdminDashboard = () => {
                 >
                   <CheckSquare className="w-3.5 h-3.5 text-gray-500" />
                   <span>Update</span>
-                </button>
-
-                {/* Trigger Compensation button */}
-                <button
-                  type="button"
-                  onClick={() => handleOpenCompensation(c)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors flex items-center gap-1 border ${
-                    c.compensationCredited
-                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                      : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
-                  }`}
-                  title="Award statutory civic compensation for delay"
-                >
-                  <Award className="w-3.5 h-3.5" />
-                  <span>{c.compensationCredited ? 'Compensated' : 'Compensate'}</span>
                 </button>
               </div>
             </div>
@@ -306,12 +279,6 @@ export const AdminDashboard = () => {
       <UpdateStatusModal
         isOpen={isStatusOpen}
         onClose={() => setIsStatusOpen(false)}
-        complaint={selectedComplaint}
-      />
-
-      <CompensationModal
-        isOpen={isCompensationOpen}
-        onClose={() => setIsCompensationOpen(false)}
         complaint={selectedComplaint}
       />
     </div>

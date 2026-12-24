@@ -230,17 +230,6 @@ export const CivicProvider = ({ children }) => {
     }
   };
 
-  const triggerCompensation = async (complaintId, compensationData) => {
-    setActionError(null);
-    try {
-      await apiClient.post(`/complaints/${complaintId}/compensate`, compensationData);
-      await refreshComplaints();
-    } catch (e) {
-      setActionError(e.message || 'Failed to process compensation.');
-      throw e;
-    }
-  };
-
   const addOfficer = async ({ name, department, ward, phone }) => {
     setActionError(null);
     try {
@@ -384,7 +373,6 @@ export const CivicProvider = ({ children }) => {
         removeOfficer,
         updateComplaintStatus,
         reopenComplaint,
-        triggerCompensation,
         submitComplaintFeedback,
         toggleUpvote,
         addComment,

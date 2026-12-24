@@ -93,7 +93,7 @@ export const RegisterPage = () => {
                 Become an Active Citizen Guardian in Your Ward
               </h2>
               <p className="text-xs sm:text-sm text-[#E9DFD1] leading-relaxed">
-                Report civic bottlenecks, earn verified community points, and receive statutory delay compensation when deadlines are breached.
+                Report civic bottlenecks, earn verified community points, and track municipal SLA deadlines in real time.
               </p>
             </div>
             <div className="hidden sm:flex items-center justify-center shrink-0 bg-[#FAF6F0] rounded-[16px] p-1.5 border border-[#D8CCB9]">

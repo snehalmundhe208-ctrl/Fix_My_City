@@ -20,13 +20,11 @@ def _cleanup(emails, complaint_ids, officer_ids, prev_counter):
     db = SessionLocal()
     try:
         for cid in complaint_ids:
-            db.query(models.CompensationAuditLog).filter(models.CompensationAuditLog.complaint_id == cid).delete()
             db.query(models.ComplaintFeedback).filter(models.ComplaintFeedback.complaint_id == cid).delete()
             db.query(models.ComplaintUpvote).filter(models.ComplaintUpvote.complaint_id == cid).delete()
             db.query(models.TimelineEvent).filter(models.TimelineEvent.complaint_id == cid).delete()
             db.query(models.ComplaintUpdate).filter(models.ComplaintUpdate.complaint_id == cid).delete()
             db.query(models.Comment).filter(models.Comment.complaint_id == cid).delete()
-            db.query(models.CompensationRecord).filter(models.CompensationRecord.complaint_id == cid).delete()
             db.query(models.Complaint).filter(models.Complaint.id == cid).delete()
 
         for oid in officer_ids:
@@ -420,124 +418,7 @@ def run_bugfix_tests():
         assert res_admin_fb_list.status_code == 200
         assert any(row["complaintId"] == c1_id and row["rating"] == 5 for row in res_admin_fb_list.json())
         print("[PASS] 2. Citizen feedback requires owner + resolved, blocks duplicates (409), and persists for tracking & admin.")
-
-        # =====================================================================
-        # TEST GROUP 3: COMPENSATION SLA ELIGIBILITY & IDEMPOTENCY / CONCURRENCY
-        # =====================================================================
-        # 3a. Citizen blocked from crediting compensation (403)
-        res_comp_citizen = client.post(
-            f"/api/complaints/{c2_id}/compensate",
-            json={"amount": "₹250", "type": "Cash DBT Bank Transfer", "reason": "Self-credit attempt"},
-            headers=other_headers,
-        )
-        assert res_comp_citizen.status_code == 403
-
-        # 3b. Read citizen starting points
-        db = SessionLocal()
-        try:
-            pts_before = db.query(models.User).filter(models.User.id == owner_id).first().points_balance
-        finally:
-            db.close()
-
-        # 3c. Eligible complaint receives Offered compensation; duplicate offer returns 409; points only credited after citizen chooses
-        res_comp1 = client.post(
-            f"/api/complaints/{c2_id}/compensate",
-            json={"reason": "Exceeded 12h Water SLA"},
-            headers=admin_headers,
-        )
-        assert res_comp1.status_code == 200, res_comp1.text
-        comp1_data = res_comp1.json()
-        assert comp1_data["isBreached"] is False
-        assert comp1_data["compensationCredited"]["status"] == "Offered"
-        assert comp1_data["compensationCredited"]["amount"] == "₹200"
-
-        # Repeated sequential offer call is blocked (409) and credits zero points
-        res_comp2 = client.post(
-            f"/api/complaints/{c2_id}/compensate",
-            json={"reason": "Repeated request"},
-            headers=admin_headers,
-        )
-        assert res_comp2.status_code == 409, f"Expected 409 on duplicate offer, got {res_comp2.status_code}"
-
-        db = SessionLocal()
-        try:
-            pts_still_before = db.query(models.User).filter(models.User.id == owner_id).first().points_balance
-            assert pts_still_before == pts_before
-            c2_comp_rows = db.query(models.CompensationRecord).filter(models.CompensationRecord.complaint_id == c2_id).count()
-            assert c2_comp_rows == 1
-        finally:
-            db.close()
-
-        # Citizen chooses points -> +50 points credited once
-        comp2_id = comp1_data["compensationCredited"]["id"]
-        res_choose_c2 = client.post(
-            f"/api/compensation/{comp2_id}/choose",
-            json={"option": "points"},
-            headers=owner_headers,
-        )
-        assert res_choose_c2.status_code == 200, res_choose_c2.text
-        assert res_choose_c2.json()["status"] == "Paid"
-        assert client.post(
-            f"/api/compensation/{comp2_id}/choose",
-            json={"option": "points"},
-            headers=owner_headers,
-        ).status_code == 409
-
-        db = SessionLocal()
-        try:
-            pts_after_c2 = db.query(models.User).filter(models.User.id == owner_id).first().points_balance
-            assert pts_after_c2 == pts_before + 50, f"Expected +50 points once, got {pts_before} -> {pts_after_c2}"
-        finally:
-            db.close()
-
-        # 3d. Concurrent offer requests on c3_id: exactly 1 offer succeeds (200), others get 409
-        def _fire_comp():
-            c = TestClient(main.app)
-            return c.post(
-                f"/api/complaints/{c3_id}/compensate",
-                json={"reason": "Concurrent SLA test"},
-                headers=admin_headers,
-            )
-
-        with ThreadPoolExecutor(max_workers=6) as pool:
-            futures = [pool.submit(_fire_comp) for _ in range(6)]
-            comp_responses = [f.result() for f in futures]
-
-        ok_offers = [r for r in comp_responses if r.status_code == 200]
-        conflict_offers = [r for r in comp_responses if r.status_code == 409]
-        assert len(ok_offers) == 1 and len(conflict_offers) == 5, (
-            f"Unexpected concurrent offer results: {[r.status_code for r in comp_responses]}"
-        )
-
-        c3_comp_id = ok_offers[0].json()["compensationCredited"]["id"]
-        # Concurrent choose on c3_comp_id: only 1 succeeds (+50 points once)
-        def _fire_choose_c3():
-            c = TestClient(main.app)
-            return c.post(
-                f"/api/compensation/{c3_comp_id}/choose",
-                json={"option": "points"},
-                headers=owner_headers,
-            )
-
-        with ThreadPoolExecutor(max_workers=5) as pool:
-            choose_responses = [f.result() for f in [pool.submit(_fire_choose_c3) for _ in range(5)]]
-
-        assert len([r for r in choose_responses if r.status_code == 200]) == 1
-        assert len([r for r in choose_responses if r.status_code == 409]) == 4
-
-        db = SessionLocal()
-        try:
-            pts_after_c3 = db.query(models.User).filter(models.User.id == owner_id).first().points_balance
-            assert pts_after_c3 == pts_after_c2 + 50, (
-                f"Concurrent compensation credited duplicate points! {pts_after_c2} -> {pts_after_c3}"
-            )
-            c3_comp_rows = db.query(models.CompensationRecord).filter(models.CompensationRecord.complaint_id == c3_id).count()
-            assert c3_comp_rows == 1, f"Expected 1 CompensationRecord on concurrency, got {c3_comp_rows}"
-        finally:
-            db.close()
-
-        print("[PASS] 3. Compensation verifies SLA, prevents citizen abuse, and stays atomic under repeated & concurrent calls.")
-        print("\nALL FEEDBACK, COMPENSATION & OFFICER WORKLOAD TESTS PASSED!")
+        print("\nALL FEEDBACK & OFFICER WORKLOAD TESTS PASSED!")
     finally:
         _cleanup(emails, complaint_ids, officer_ids, prev_counter)
 

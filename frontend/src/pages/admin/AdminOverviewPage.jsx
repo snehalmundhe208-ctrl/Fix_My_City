@@ -13,7 +13,6 @@ import {
 } from 'lucide-react';
 import { AssignOfficerModal } from '../../components/admin/AssignOfficerModal';
 import { UpdateStatusModal } from '../../components/admin/UpdateStatusModal';
-import { CompensationModal } from '../../components/admin/CompensationModal';
 import { CivicIssueMap } from '../../components/admin/CivicIssueMap';
 import { useCivic } from '../../context/CivicContext';
 import { formatUtcToKolkata } from '../../utils/dateTime';
@@ -33,7 +32,6 @@ export const AdminOverviewPage = () => {
   const [selectedComplaint, setSelectedComplaint] = useState(null);
   const [isAssignOpen, setIsAssignOpen] = useState(false);
   const [isStatusOpen, setIsStatusOpen] = useState(false);
-  const [isCompensationOpen, setIsCompensationOpen] = useState(false);
 
   const feedbackRows =
     adminFeedbacks && adminFeedbacks.length > 0
@@ -88,11 +86,6 @@ export const AdminOverviewPage = () => {
   const handleOpenStatus = (c) => {
     setSelectedComplaint(c);
     setIsStatusOpen(true);
-  };
-
-  const handleOpenCompensation = (c) => {
-    setSelectedComplaint(c);
-    setIsCompensationOpen(true);
   };
 
   return (
@@ -268,10 +261,6 @@ export const AdminOverviewPage = () => {
                 </tr>
               ) : (
                 filteredQueue.map((c) => {
-                  const hasOffer = Boolean(
-                    c.compensationCredited &&
-                      !['Expired', 'Failed'].includes(c.compensationCredited.status)
-                  );
                   return (
                     <tr key={c.id} className="hover:bg-[#F3ECE2]/50 transition-colors">
                       <td className="py-3.5 px-4 font-mono text-[12px] font-semibold text-[#001428] whitespace-nowrap">
@@ -314,18 +303,6 @@ export const AdminOverviewPage = () => {
                             className="w-[70px] inline-flex items-center justify-center rounded-full bg-[#E9DFD1] text-[#3D312A] border border-[#D8CCB9] py-1 text-[12px] font-semibold hover:bg-[#3D312A] hover:text-[#FAF6F0] transition-colors whitespace-nowrap"
                           >
                             Status
-                          </button>
-                          <button
-                            type="button"
-                            disabled={hasOffer}
-                            onClick={() => handleOpenCompensation(c)}
-                            className={`w-[96px] inline-flex items-center justify-center rounded-full py-1 text-[12px] font-semibold border transition-colors whitespace-nowrap ${
-                              hasOffer
-                                ? 'bg-[#E6ECE4] text-[#3A543E] border-[#9BB29E] cursor-not-allowed'
-                                : 'bg-[#F2E7D5] text-[#6E5233] border-[#CBB28C] hover:bg-[#E5D5BC]'
-                            }`}
-                          >
-                            {c.compensationCredited ? c.compensationCredited.status || 'Offered' : 'Compensate'}
                           </button>
                         </div>
                       </td>
@@ -511,11 +488,6 @@ export const AdminOverviewPage = () => {
       <UpdateStatusModal
         isOpen={isStatusOpen}
         onClose={() => setIsStatusOpen(false)}
-        complaint={selectedComplaint}
-      />
-      <CompensationModal
-        isOpen={isCompensationOpen}
-        onClose={() => setIsCompensationOpen(false)}
         complaint={selectedComplaint}
       />
     </div>

@@ -62,7 +62,7 @@ export const ContactPage = () => {
         {/* Message form */}
         <div className="portal-card p-6">
           <h3 className="font-bold text-navy-800 text-base mb-1">Send Citizen Inquiry</h3>
-          <p className="text-xs text-portal-textMuted mb-4">Have questions regarding policies, ward boundaries, or compensations?</p>
+          <p className="text-xs text-portal-textMuted mb-4">Have questions regarding policies, ward boundaries, or civic services?</p>
 
           {submitted ? (
             <div className="p-6 text-center space-y-2 bg-status-resolvedBg rounded-portal border border-status-resolvedBorder">

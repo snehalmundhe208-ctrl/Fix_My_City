@@ -26,9 +26,9 @@ export const AboutUsPage = () => {
           <div className="w-10 h-10 rounded-portal bg-navy-800 text-white flex items-center justify-center mb-3">
             <ShieldCheck className="w-5 h-5 text-portal-saffron" aria-hidden="true" />
           </div>
-          <h3 className="font-bold text-portal-text text-base mb-1">Service Delay Compensation</h3>
+          <h3 className="font-bold text-portal-text text-base mb-1">SLA Escalation Guarantee</h3>
           <p className="text-xs sm:text-sm text-portal-textSecondary leading-relaxed">
-            Every category has a binding SLA (12 to 48 hours). When an issue is delayed, our system credits direct civic compensation to the citizen.
+            Every category has a binding SLA (12 to 48 hours). When an issue is delayed, our system flags the SLA breach for immediate escalation.
           </p>
         </div>
 

@@ -1,6 +1,6 @@
 # FixMyCity — Civic Complaint & Redressal Portal
 
-FixMyCity is a modern, transparent civic complaint management and redressal web application inspired by public grievance platforms. It enables citizens to report local infrastructure issues (potholes, garbage dumps, drainage, streetlights, water supply), track resolution milestones in real time, engage in ward discussions, and earn rewards, while providing municipal administrators with a command center to triage complaints, dispatch ward officers, and credit statutory delay compensations under the Citizen Service Guarantee Charter.
+FixMyCity is a modern, transparent civic complaint management and redressal web application inspired by public grievance platforms. It enables citizens to report local infrastructure issues (potholes, garbage dumps, drainage, streetlights, water supply), track resolution milestones in real time, engage in ward discussions, and earn rewards, while providing municipal administrators with a command center to triage complaints and dispatch ward officers under the Citizen Service Guarantee Charter.
 
 ---
 
@@ -109,7 +109,7 @@ python backend/tests/test_p1_p2_features.py
 
 ---
 
-## Citizen Charter SLA & Delay Compensation Guarantee
+## Citizen Charter SLA Turnaround Targets
 
 Under the FixMyCity civic framework, municipal service deadlines are statutory:
 - **Water Supply Emergency**: 12 Hours SLA
@@ -118,4 +118,4 @@ Under the FixMyCity civic framework, municipal service deadlines are statutory:
 - **Streetlights Restoration**: 24 Hours SLA
 - **Road Potholes & Asphalt**: 48 Hours SLA
 
-If a deadline is breached, administrators can approve statutory compensation (`Direct Benefit Transfer`, `Fuel Discount Voucher`, or `Fair-Price Ration Credit`).
+If a deadline is breached, the ticket is flagged for priority administrative escalation.

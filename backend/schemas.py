@@ -96,22 +96,6 @@ class CommentSchema(BaseModel):
     time: str
     isOfficial: Optional[bool] = False
 
-class CompensationSchema(BaseModel):
-    id: Optional[int] = None
-    amount: str
-    amountInr: Optional[int] = None
-    type: str
-    reason: str
-    date: str
-    status: Optional[str] = "Paid"
-    chosenOption: Optional[str] = None
-    chosenAt: Optional[str] = None
-    expiresAt: Optional[str] = None
-    payoutId: Optional[str] = None
-    pointsAwarded: Optional[int] = None
-    donationWard: Optional[str] = None
-    maskedUpiId: Optional[str] = None
-
 class FeedbackSchema(BaseModel):
     id: int
     complaintId: str
@@ -180,7 +164,6 @@ class PublicComplaintResponse(BaseModel):
     updates: List[ComplaintUpdateSchema] = []
     slaDeadline: str
     isBreached: bool
-    compensationCredited: Optional[CompensationSchema] = None
     imageUrl: Optional[str] = None
     masterId: Optional[str] = None
     childrenCount: Optional[int] = 0
@@ -202,11 +185,6 @@ class UpdateStatusRequest(BaseModel):
 
 class ReopenComplaintRequest(BaseModel):
     notes: Optional[str] = ""
-
-class TriggerCompensationRequest(BaseModel):
-    amount: str = "₹250"
-    type: str = "Cash DBT Bank Transfer"
-    reason: str = "Citizen Charter SLA Deadline Exceeded"
 
 class AddCommentRequest(BaseModel):
     text: str

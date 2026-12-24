@@ -71,7 +71,6 @@ export const AdminLayout = () => {
     { name: 'Overview', path: '/admin', icon: LayoutDashboard, exact: true },
     { name: 'Complaint Queue', path: '/admin/queue', icon: Inbox },
     { name: 'Officers', path: '/admin/officers', icon: UserCheck },
-    { name: 'Compensation', path: '/admin/compensation', icon: Award },
     { name: 'Citizens', path: '/admin/citizens', icon: Users },
     { name: 'Reports', path: '/admin/reports', icon: BarChart3 },
   ];
@@ -81,13 +80,11 @@ export const AdminLayout = () => {
       ? 'Complaint Redressal Queue'
       : location.pathname === '/admin/officers'
         ? 'Field Officers & Ward Dispatch'
-        : location.pathname === '/admin/compensation'
-          ? 'SLA Delay Compensation Audit'
-          : location.pathname === '/admin/citizens'
-            ? 'Registered Citizens Directory'
-            : location.pathname === '/admin/reports'
-              ? 'Civic Performance Reports'
-              : 'Municipal Operations Desk';
+        : location.pathname === '/admin/citizens'
+          ? 'Registered Citizens Directory'
+          : location.pathname === '/admin/reports'
+            ? 'Civic Performance Reports'
+            : 'Municipal Operations Desk';
 
   const renderSidebarBody = (onLinkClick) => (
     <div className="flex flex-col justify-between h-full">

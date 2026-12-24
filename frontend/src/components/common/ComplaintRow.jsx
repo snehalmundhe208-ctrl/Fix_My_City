@@ -79,11 +79,6 @@ export const ComplaintRow = ({ complaint, showActions = true, onSelect }) => {
                 SLA Breached
               </span>
             )}
-            {complaint.compensationCredited && (
-              <span className="status-resolved">
-                Compensated {complaint.compensationCredited.amount}
-              </span>
-            )}
           </div>
           <h4 className="text-sm sm:text-base font-semibold text-portal-text group-hover:text-navy-800 transition-colors mt-1 line-clamp-1">
             {complaint.title}

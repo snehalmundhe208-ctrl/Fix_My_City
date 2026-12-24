@@ -639,7 +639,7 @@ export const LandingPage = () => {
               </h2>
 
               <p className="text-[16px] md:text-[18px] leading-[28px] text-[#4A3F35] max-w-prose">
-                Active citizens help cities spot issues faster. When you submit verified reports or receive SLA delay compensation, you earn reward points redeemable for city transit passes, vouchers, and recognition badges.
+                Active citizens help cities spot issues faster. When you submit verified reports, you earn reward points redeemable for city transit passes, vouchers, and recognition badges.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
@@ -653,10 +653,10 @@ export const LandingPage = () => {
                 </div>
                 <div className="rounded-[20px] bg-[#F3ECE2] border border-[#D8CCB9] p-4 flex flex-col gap-1">
                   <span className="text-[22px] font-bold text-[#001428]">
-                    SLA Offer
+                    SLA Track
                   </span>
                   <span className="text-[13px] text-[#4A3F35]">
-                    Points, UPI or Ward Fund
+                    12h–48h Redressal Target
                   </span>
                 </div>
                 <div className="rounded-[20px] bg-[#F3ECE2] border border-[#D8CCB9] p-4 flex flex-col gap-1">

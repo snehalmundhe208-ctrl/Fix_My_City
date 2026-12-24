@@ -32,7 +32,6 @@ def _cleanup(emails, complaint_ids, uploaded_files, prev_counter):
             db.query(models.TimelineEvent).filter(models.TimelineEvent.complaint_id == cid).delete()
             db.query(models.ComplaintUpdate).filter(models.ComplaintUpdate.complaint_id == cid).delete()
             db.query(models.Comment).filter(models.Comment.complaint_id == cid).delete()
-            db.query(models.CompensationRecord).filter(models.CompensationRecord.complaint_id == cid).delete()
             db.query(models.Complaint).filter(models.Complaint.id == cid).delete()
         for em in emails:
             user = db.query(models.User).filter(models.User.email == em).first()

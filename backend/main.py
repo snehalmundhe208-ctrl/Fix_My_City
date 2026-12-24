@@ -106,27 +106,14 @@ def ensure_reward_security_schema():
 
 
 def ensure_bugfix_schema_migrations():
-    """Safely add columns and unique indexes for feedback, compensation idempotency, and officer eligibility."""
+    """Safely add columns and unique indexes for feedback and officer eligibility."""
     inspector = inspect(engine)
     is_pg = engine.dialect.name == "postgresql"
-    dt_tz_type = "TIMESTAMP WITH TIME ZONE" if is_pg else "DATETIME"
     bool_true = "TRUE" if is_pg else "1"
     with engine.begin() as conn:
         officer_cols = {col["name"] for col in inspector.get_columns("officers")}
         if "is_active" not in officer_cols:
             conn.execute(text(f"ALTER TABLE officers ADD COLUMN is_active BOOLEAN DEFAULT {bool_true} NOT NULL"))
-
-        comp_cols = {col["name"] for col in inspector.get_columns("compensation_records")}
-        if "created_at" not in comp_cols:
-            conn.execute(text(f"ALTER TABLE compensation_records ADD COLUMN created_at {dt_tz_type}"))
-
-        dup_comp = conn.execute(
-            text("SELECT complaint_id FROM compensation_records GROUP BY complaint_id HAVING COUNT(*) > 1 LIMIT 1")
-        ).fetchone()
-        if not dup_comp:
-            conn.execute(
-                text("CREATE UNIQUE INDEX IF NOT EXISTS uq_compensation_complaint_id ON compensation_records (complaint_id)")
-            )
 
         if inspector.has_table("complaint_feedback"):
             dup_fb = conn.execute(
@@ -226,8 +213,7 @@ app = FastAPI(
     version="1.0.0"
 )
 
-from routers.compensation import router as compensation_router
-app.include_router(compensation_router)
+
 
 # Configure CORS strictly from ALLOWED_ORIGINS environment variable (comma-separated)
 _raw_allowed_origins = os.getenv("ALLOWED_ORIGINS") or ""
@@ -550,25 +536,6 @@ def format_complaint(
         else:
             assigned_officer_dict = schemas.PublicOfficerInfo(**officer_payload)
 
-    compensation_dict = None
-    if c.compensation:
-        compensation_dict = schemas.CompensationSchema(
-            id=c.compensation.id,
-            amount=c.compensation.amount,
-            amountInr=c.compensation.amount_inr,
-            type=c.compensation.comp_type,
-            reason=c.compensation.reason,
-            date=c.compensation.date_credited or (c.created_at.strftime("%Y-%m-%d") if c.created_at else ""),
-            status=c.compensation.status or "Paid",
-            chosenOption=c.compensation.chosen_option,
-            chosenAt=format_utc_iso(c.compensation.chosen_at) if c.compensation.chosen_at else None,
-            expiresAt=format_utc_iso(c.compensation.expires_at) if c.compensation.expires_at else None,
-            payoutId=c.compensation.payout_id if include_private else None,
-            pointsAwarded=c.compensation.points_awarded,
-            donationWard=c.compensation.donation_ward,
-            maskedUpiId=c.compensation.masked_upi_id if include_private else None,
-        )
-
     sorted_timeline = sorted(c.timeline_events, key=lambda t: t.order_idx)
 
     img = c.image_url
@@ -653,7 +620,6 @@ def format_complaint(
         ],
         "slaDeadline": sla_deadline_display,
         "isBreached": is_breached_dynamic,
-        "compensationCredited": compensation_dict,
         "imageUrl": img,
         "masterId": c.master_id,
         "childrenCount": len(c.children) if not c.master_id else 0,
@@ -2248,105 +2214,6 @@ def reopen_complaint(
                 detail="Reopen service is temporarily busy. Please retry.",
             ) from exc
 
-
-@app.post("/api/complaints/{complaint_id}/compensate")
-def trigger_compensation(
-    complaint_id: str,
-    req: schemas.TriggerCompensationRequest,
-    db: Session = Depends(get_db),
-    admin_user: models.User = Depends(require_admin) # ROLE PROTECTED: 403 Forbidden for Citizen
-):
-    db.rollback()
-    is_sqlite = db.bind is not None and db.bind.dialect.name == "sqlite"
-    max_attempts = 5 if is_sqlite else 1
-
-    for attempt in range(max_attempts):
-        try:
-            if is_sqlite:
-                db.execute(text("BEGIN IMMEDIATE"))
-
-            cq = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper())
-            c = cq.first() if is_sqlite else cq.with_for_update().first()
-            if not c:
-                db.rollback()
-                raise HTTPException(status_code=404, detail="Complaint not found")
-
-            existing_comp = (
-                db.query(models.CompensationRecord)
-                .filter(models.CompensationRecord.complaint_id == c.id)
-                .first()
-            )
-            if existing_comp:
-                # Idempotent: return existing compensation result without adding duplicate points or records
-                db.rollback()
-                c_existing = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
-                return format_complaint(c_existing, admin_user, db=db)
-
-            if not _is_complaint_sla_eligible(c):
-                db.rollback()
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Complaint is not eligible for compensation: SLA deadline has not been breached.",
-                )
-
-            c.is_breached = True
-            now_utc = utc_now()
-            comp_rec = models.CompensationRecord(
-                complaint_id=c.id,
-                citizen_email=c.citizen_email,
-                amount=req.amount,
-                comp_type=req.type,
-                reason=req.reason,
-                date_credited=now_utc.strftime("%Y-%m-%d"),
-                created_at=now_utc,
-            )
-            db.add(comp_rec)
-
-            update_log = models.ComplaintUpdate(
-                complaint_id=c.id,
-                title=f"Statutory Compensation {req.amount} ({req.type}) credited for SLA delay",
-                time_str="Just now",
-                icon="award"
-            )
-            db.add(update_log)
-
-            if c.citizen_email:
-                db.query(models.User).filter(
-                    models.User.email == c.citizen_email.strip().lower(),
-                    models.User.role == "Citizen",
-                ).update(
-                    {models.User.points_balance: func.coalesce(models.User.points_balance, 0) + 50},
-                    synchronize_session=False,
-                )
-                
-                # Notify citizen of compensation
-                citizen = db.query(models.User).filter(models.User.email == c.citizen_email).first()
-                if citizen:
-                    _create_notification(db, citizen.id, f"Compensation of {req.amount} has been credited for your complaint #{c.id}", c.id)
-
-            db.commit()
-            db.refresh(c)
-            return format_complaint(c, admin_user, db=db)
-        except HTTPException:
-            raise
-        except IntegrityError:
-            db.rollback()
-            c_existing = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
-            if c_existing and c_existing.compensation:
-                return format_complaint(c_existing, admin_user, db=db)
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Compensation already processed for this complaint.",
-            )
-        except OperationalError as exc:
-            db.rollback()
-            if "locked" in str(exc).lower() and attempt < max_attempts - 1:
-                time.sleep(0.05 * (attempt + 1))
-                continue
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Compensation service is temporarily busy. Please retry.",
-            ) from exc
 
 # Admin can reply to complaints from admin panel
 @app.post("/api/admin/complaints/{complaint_id}/reply")

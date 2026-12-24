@@ -14,7 +14,6 @@ import {
   TrendingUp,
   Wrench,
 } from 'lucide-react';
-import { CompensationOffersCard } from '../components/citizen/CompensationOffersCard';
 import { useCivic } from '../context/CivicContext';
 import { useAuth } from '../context/AuthContext';
 
@@ -210,9 +209,6 @@ export const CitizenDashboard = () => {
           </div>
         </article>
       </section>
-
-      {/* Compensation Offers Card (SLA Delay Offers) */}
-      <CompensationOffersCard onOfferUpdated={refreshComplaints} />
 
       {/* Main 12-Col Content Split: My Complaints + Rewards & Quick Civic Actions */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
