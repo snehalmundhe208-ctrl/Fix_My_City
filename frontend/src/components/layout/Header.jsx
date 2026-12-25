@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
+import { motion, useScroll, useSpring, useMotionValueEvent } from 'framer-motion';
 import {
   LogOut,
   Menu,
@@ -16,11 +17,29 @@ import { useLanguage } from '../../context/LanguageContext';
 import { NotificationBell } from '../common/NotificationBell';
 
 const FixMyCityBrandLogo = () => (
-  <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" className="shrink-0">
-    <rect width="40" height="40" rx="12" fill="#3D312A" />
-    <path d="M8 29V19H12V29H8ZM13.5 29V14H18.5V29H13.5ZM20 29V17H24.5V29H20Z" fill="#FAF6F0" fillOpacity="0.45" />
-    <path d="M25.5 9C21.91 9 19 11.91 19 15.5C19 20.38 25.5 27.5 25.5 27.5C25.5 27.5 32 20.38 32 15.5C32 11.91 29.09 9 25.5 9Z" fill="#B39B80" />
-    <path d="M23 15.5L24.75 17.25L28.25 13.75" stroke="#FAF6F0" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  <svg width="42" height="42" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" className="shrink-0 drop-shadow-sm">
+    <defs>
+      <linearGradient id="fmcLogoBg" x1="0" y1="0" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="#2B1F17" />
+        <stop offset="100%" stopColor="#4A382C" />
+      </linearGradient>
+    </defs>
+    <rect x="1" y="1" width="42" height="42" rx="12" fill="url(#fmcLogoBg)" stroke="#B39B80" strokeOpacity="0.45" strokeWidth="1.2" />
+    {/* Civic skyline / sandstone colonnade */}
+    <path d="M9 33H35" stroke="#D8CCB9" strokeWidth="1.6" strokeLinecap="round" />
+    <rect x="11" y="24" width="3" height="9" rx="1" fill="#E9DFD1" fillOpacity="0.55" />
+    <rect x="16" y="20" width="3.5" height="13" rx="1" fill="#E9DFD1" fillOpacity="0.75" />
+    <rect x="30" y="23" width="3" height="10" rx="1" fill="#E9DFD1" fillOpacity="0.55" />
+    {/* Terracotta location pin with civic checkmark */}
+    <path
+      d="M25.5 8.5C21.36 8.5 18 11.86 18 16C18 21.62 25.5 30 25.5 30C25.5 30 33 21.62 33 16C33 11.86 29.64 8.5 25.5 8.5Z"
+      fill="#B85D3B"
+      stroke="#FAF6F0"
+      strokeWidth="1.3"
+    />
+    <path d="M22.5 16L24.5 18L28.7 13.8" stroke="#FAF6F0" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+    {/* Subtle saffron/green civic spark */}
+    <circle cx="12" cy="13" r="1.8" fill="#E8890C" />
   </svg>
 );
 
@@ -31,7 +50,19 @@ export const Header = () => {
 
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
   const dropdownRef = useRef(null);
+
+  const { scrollY, scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, {
+    stiffness: 180,
+    damping: 28,
+    restDelta: 0.001,
+  });
+
+  useMotionValueEvent(scrollY, 'change', (latest) => {
+    setIsScrolled(latest > 24);
+  });
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -70,29 +101,59 @@ export const Header = () => {
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-[#FAF6F0]/95 backdrop-blur-sm border-b border-[#D8CCB9]">
-      <div className="max-w-7xl mx-auto px-4 md:px-8 h-20 flex items-center justify-between gap-4">
+    <header
+      className={`sticky top-0 z-40 bg-[#FAF6F0]/95 backdrop-blur-sm border-b border-[#D8CCB9] transition-all duration-200 ${
+        isScrolled ? 'shadow-md' : ''
+      }`}
+    >
+      {/* Thin tricolor scroll-progress bar */}
+      <div className="w-full h-[3px] bg-[#E9DFD1] overflow-hidden" aria-hidden="true">
+        <motion.div
+          className="h-full w-full origin-left"
+          style={{
+            scaleX,
+            background: 'linear-gradient(90deg, #FF9933 0%, #FFFFFF 50%, #138808 100%)',
+          }}
+        />
+      </div>
+      <div
+        className={`max-w-7xl mx-auto px-4 md:px-8 flex items-center justify-between gap-4 transition-all duration-200 ${
+          isScrolled ? 'h-16' : 'h-20'
+        }`}
+      >
         {/* Left: Brand Logo */}
-        <Link to="/" className="flex items-center gap-2.5 shrink-0 rounded-[10px] p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A53CE]">
+        <Link to="/" className="flex items-center gap-3 shrink-0 rounded-[12px] p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B85D3B]">
           <FixMyCityBrandLogo />
           <div className="flex flex-col">
-            <span className="text-[18px] font-bold text-[#001428] leading-none">FixMyCity</span>
-            <span className="hidden sm:block text-[12px] font-semibold text-[#43474D] mt-0.5">Smart Civic Portal</span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[19px] font-extrabold tracking-tight text-[#2B1F17] leading-none">
+                FixMyCity
+              </span>
+              <span className="hidden xl:inline-block text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#F4E3DC] text-[#8C3B2B] border border-[#B85D3B]/25">
+                Civic
+              </span>
+            </div>
+            <span className="hidden sm:block text-[11px] font-semibold tracking-wide text-[#6B5D52] mt-1">
+              Smart Civic Portal
+            </span>
           </div>
         </Link>
 
-        {/* Center: Desktop Nav Links */}
-        <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-6">
+        {/* Center: Desktop Nav Pill Rail */}
+        <nav
+          aria-label="Primary navigation"
+          className="hidden lg:flex items-center gap-1 rounded-full bg-[#EFE6D8]/90 border border-[#D8CCB9] px-2 py-1.5 shadow-inner"
+        >
           {navItems.map((item) => (
             <NavLink
               key={item.path}
               to={item.path}
               end={item.exact}
               className={({ isActive }) =>
-                `text-[14px] font-semibold whitespace-nowrap transition-colors ${
+                `px-3.5 py-1.5 rounded-full text-[13px] font-semibold whitespace-nowrap transition-all ${
                   isActive
-                    ? 'text-[#001428]'
-                    : 'text-[#43474D] hover:text-[#0A53CE]'
+                    ? 'bg-[#3D312A] text-[#FAF6F0] shadow-sm'
+                    : 'text-[#4A3F35] hover:text-[#B85D3B] hover:bg-[#FAF6F0]/70'
                 }`
               }
             >
@@ -109,13 +170,13 @@ export const Header = () => {
             <>
               <Link
                 to="/login"
-                className="hidden md:inline-flex items-center justify-center rounded-full bg-[#FAF6F0] text-[#3D312A] border border-[#D8CCB9] px-5 py-2 text-[14px] font-semibold whitespace-nowrap hover:bg-[#E9DFD1] transition-colors"
+                className="hidden md:inline-flex items-center justify-center rounded-full bg-[#FAF6F0] text-[#3D312A] border border-[#D8CCB9] px-5 py-2 text-[13px] font-bold whitespace-nowrap hover:bg-[#E9DFD1] transition-colors"
               >
                 Login
               </Link>
               <Link
                 to="/register"
-                className="inline-flex items-center justify-center rounded-full bg-[#3D312A] text-[#FAF6F0] px-4 sm:px-5 py-2 text-[14px] font-semibold whitespace-nowrap shadow-sm hover:bg-[#4A3F35] transition-colors"
+                className="inline-flex items-center justify-center rounded-full bg-[#B85D3B] text-[#FAF6F0] px-4 sm:px-5 py-2 text-[13px] font-bold whitespace-nowrap shadow-sm hover:bg-[#9E4B2D] transition-colors"
               >
                 Register
               </Link>
