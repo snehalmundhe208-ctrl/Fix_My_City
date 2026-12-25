@@ -107,6 +107,9 @@ def seed_escalation_defaults(db: Optional[Session] = None):
             ("citizen_confirm_days", "7", "Number of days citizen has to confirm or reopen after resolution"),
             ("demo_deadline_minutes", "", "Optional override in minutes for demo/testing (blank uses escalation_sla deadline_hours)"),
             ("check_interval_seconds", "60", "Background escalation check interval in seconds"),
+            ("city_official_handle", "@FixMyCityDesk", "Official municipal handle displayed in citizen share cards"),
+            ("upvote_threshold", "5", "Minimum upvotes required on a complaint to shorten its active level SLA deadline"),
+            ("upvote_reduction_percent", "25", "Percentage reduction applied to level SLA deadline once upvote_threshold is reached"),
         ]
         for key, val, desc in default_configs:
             if not db.query(models.EscalationConfig).filter(models.EscalationConfig.key == key).first():
@@ -135,31 +138,92 @@ def get_config_value(db: Session, key: str, default: str = "") -> str:
     return row.value if row else default
 
 
-def compute_level_deadline(db: Session, category: str, level_no: int, start_utc: Optional[datetime] = None) -> datetime:
+def _get_upvote_sla_settings(db: Session) -> tuple[int, float]:
+    try:
+        threshold = int(float((get_config_value(db, "upvote_threshold", "5") or "5").strip()))
+    except ValueError:
+        threshold = 5
+    try:
+        reduction_pct = float((get_config_value(db, "upvote_reduction_percent", "25") or "25").strip())
+    except ValueError:
+        reduction_pct = 25.0
+    return threshold, reduction_pct
+
+
+def compute_level_deadline(
+    db: Session,
+    category: str,
+    level_no: int,
+    start_utc: Optional[datetime] = None,
+    upvotes: int = 0,
+) -> datetime:
     base = ensure_utc(start_utc) or utc_now()
+    duration: Optional[timedelta] = None
+
     demo_mins_raw = (get_config_value(db, "demo_deadline_minutes", "") or "").strip()
     if demo_mins_raw:
         try:
             demo_mins = float(demo_mins_raw)
             if demo_mins > 0:
-                return base + timedelta(minutes=demo_mins)
+                duration = timedelta(minutes=demo_mins)
         except ValueError:
             pass
 
-    cat_clean = (category or "").strip()
-    sla_row = (
-        db.query(models.EscalationSLA)
-        .filter(models.EscalationSLA.category == cat_clean, models.EscalationSLA.level_no == level_no)
-        .first()
-    )
-    if not sla_row:
+    if duration is None:
+        cat_clean = (category or "").strip()
         sla_row = (
             db.query(models.EscalationSLA)
-            .filter(models.EscalationSLA.category == "Default", models.EscalationSLA.level_no == level_no)
+            .filter(models.EscalationSLA.category == cat_clean, models.EscalationSLA.level_no == level_no)
             .first()
         )
-    hours = float(sla_row.deadline_hours) if sla_row else 48.0
-    return base + timedelta(hours=hours)
+        if not sla_row:
+            sla_row = (
+                db.query(models.EscalationSLA)
+                .filter(models.EscalationSLA.category == "Default", models.EscalationSLA.level_no == level_no)
+                .first()
+            )
+        hours = float(sla_row.deadline_hours) if sla_row else 48.0
+        duration = timedelta(hours=hours)
+
+    threshold, reduction_pct = _get_upvote_sla_settings(db)
+    if threshold > 0 and (upvotes or 0) >= threshold and 0 < reduction_pct < 100:
+        duration = duration * (1.0 - reduction_pct / 100.0)
+
+    return base + duration
+
+
+def apply_upvote_deadline_reduction(
+    db: Session,
+    c: models.Complaint,
+    now_utc: Optional[datetime] = None,
+) -> bool:
+    """Shorten active complaint's level_deadline once upvotes reach upvote_threshold. Returns True if updated."""
+    if c.status in ("Resolved", "Closed") or (c.escalation_status or "Active") != "Active":
+        return False
+
+    threshold, reduction_pct = _get_upvote_sla_settings(db)
+    if threshold <= 0 or (c.upvotes or 0) < threshold or not (0 < reduction_pct < 100):
+        return False
+
+    now = ensure_utc(now_utc) or utc_now()
+    cur_lvl = c.current_level or 1
+    start_utc = _get_level_start_utc(db, c)
+    reduced_deadline = compute_level_deadline(db, c.category, cur_lvl, start_utc, upvotes=c.upvotes or 0)
+    target_deadline = max(now, reduced_deadline)
+
+    current_deadline = ensure_utc(c.level_deadline)
+    if current_deadline is None or target_deadline < current_deadline - timedelta(seconds=1):
+        c.level_deadline = target_deadline
+        db.add(models.TimelineEvent(
+            complaint_id=c.id,
+            step=f"Priority SLA Applied (L{cur_lvl})",
+            status="completed",
+            time_str=now.strftime("%d %b %H:%M UTC"),
+            description=f"High community support ({c.upvotes} upvotes >= {threshold}) shortened L{cur_lvl} deadline by {reduction_pct:g}%.",
+            order_idx=len(c.timeline_events) + 1,
+        ))
+        return True
+    return False
 
 
 def _get_level_start_utc(db: Session, c: models.Complaint) -> datetime:
@@ -244,7 +308,7 @@ def process_escalations(db: Session, now_utc: Optional[datetime] = None) -> dict
                     outside_count += 1
                 else:
                     next_lvl_no = next_lvl_obj.level_no
-                    new_deadline = compute_level_deadline(db, c.category, next_lvl_no, now)
+                    new_deadline = compute_level_deadline(db, c.category, next_lvl_no, now, upvotes=c.upvotes or 0)
                     reason = f"SLA deadline missed at L{cur_lvl_no} ({cur_lvl_obj.designation if cur_lvl_obj else f'L{cur_lvl_no}'}); auto-escalated to L{next_lvl_no} ({next_lvl_obj.designation})"
                     c.current_level = next_lvl_no
                     c.level_deadline = new_deadline

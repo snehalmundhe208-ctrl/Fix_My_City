@@ -1530,6 +1530,7 @@ def upvote_complaint(
         .first()
     )
 
+    sla_reduced = False
     if existing:
         db.delete(existing)
         c.upvotes = max(0, (c.upvotes or 0) - 1)
@@ -1538,9 +1539,18 @@ def upvote_complaint(
         db.add(models.ComplaintUpvote(user_id=current_user.id, complaint_id=c.id))
         c.upvotes = (c.upvotes or 0) + 1
         has_upvoted = True
+        import escalation as escalation_engine
+        sla_reduced = escalation_engine.apply_upvote_deadline_reduction(db, c)
 
     db.commit()
-    return {"id": c.id, "upvotes": c.upvotes, "hasUpvoted": has_upvoted}
+    import escalation as escalation_engine
+    return {
+        "id": c.id,
+        "upvotes": c.upvotes,
+        "hasUpvoted": has_upvoted,
+        "slaReduced": sla_reduced,
+        "levelDeadline": escalation_engine.format_utc_iso(c.level_deadline),
+    }
 
 @app.post("/api/complaints/{complaint_id}/comments")
 def add_comment(

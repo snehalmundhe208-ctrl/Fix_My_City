@@ -3,12 +3,13 @@ import { useSearchParams, Link } from 'react-router-dom';
 import {
   Search, RefreshCw, UserCheck, Phone, MapPin, Calendar,
   ShieldCheck, AlertTriangle, Award, CheckCircle2, FileText,
-  Clock, Truck, ChevronRight
+  Clock, Truck, ChevronRight, Share2
 } from 'lucide-react';
 import { Timeline } from '../components/common/Timeline';
 import { StatusPill } from '../components/common/StatusPill';
 import { Mascot } from '../components/common/Mascot';
 import { PageHeader } from '../components/common/PageHeader';
+import { ShareCardModal } from '../components/common/ShareCardModal';
 import { getCategoryIcon } from '../components/common/ComplaintRow';
 import { useCivic } from '../context/CivicContext';
 import { useAuth } from '../context/AuthContext';
@@ -26,6 +27,7 @@ export const ComplaintTrackingPage = () => {
   const [inputTicketId, setInputTicketId] = useState(queryId);
   const [fetchedComplaint, setFetchedComplaint] = useState(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [feedbackData, setFeedbackData] = useState(null);
   const [feedbackComment, setFeedbackComment] = useState('');
   const [feedbackLoading, setFeedbackLoading] = useState(false);
@@ -361,14 +363,25 @@ export const ComplaintTrackingPage = () => {
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={handleRefresh}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 shadow-sm transition-all"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 text-navy-800 ${isRefreshing ? 'animate-spin' : ''}`} />
-                <span>Refresh Status</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShareOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D8CCB9] bg-[#FAF6F0] hover:bg-[#E9DFD1] text-xs font-bold text-[#3D312A] shadow-sm transition-all"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>Share</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleRefresh}
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 shadow-sm transition-all"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 text-navy-800 ${isRefreshing ? 'animate-spin' : ''}`} />
+                  <span>Refresh Status</span>
+                </button>
+              </div>
             </div>
 
             {/* Vertical Timeline with Green Check Circles */}
@@ -490,6 +503,11 @@ export const ComplaintTrackingPage = () => {
           </div>
         </div>
       </div>
+      <ShareCardModal
+        isOpen={shareOpen}
+        onClose={() => setShareOpen(false)}
+        complaint={activeComplaint}
+      />
     </div>
   );
 };

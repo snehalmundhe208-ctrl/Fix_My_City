@@ -48,6 +48,7 @@ export const Header = () => {
     { name: t('services') || 'Services', path: '/services' },
     { name: t('community') || 'Community', path: '/community' },
     { name: 'Track Complaint', path: '/track' },
+    { name: 'Transparency', path: '/transparency' },
     { name: t('aboutUs') || 'About Us', path: '/about' },
     { name: t('contact') || 'Contact', path: '/contact' },
   ];

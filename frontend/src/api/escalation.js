@@ -14,4 +14,11 @@ export const escalationApi = {
   resolveWithProof: (id, formData) => apiClient.post(`/complaints/${encodeURIComponent(id)}/resolve`, formData, true),
   confirmOrReopen: (id, payload) => apiClient.post(`/complaints/${encodeURIComponent(id)}/confirm`, payload),
   getAuditorOverview: () => apiClient.get('/auditor/overview'),
+  getPublicTransparency: ({ ward, department } = {}) => {
+    const params = new URLSearchParams();
+    if (ward && ward !== 'All') params.set('ward', ward);
+    if (department && department !== 'All') params.set('department', department);
+    const qs = params.toString();
+    return apiClient.get(`/public/transparency${qs ? `?${qs}` : ''}`);
+  },
 };

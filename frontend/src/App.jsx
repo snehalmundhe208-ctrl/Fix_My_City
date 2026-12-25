@@ -21,6 +21,7 @@ import { CommunityComplaintsPage } from './pages/CommunityComplaintsPage';
 import { ComplaintTrackingPage } from './pages/ComplaintTrackingPage';
 import { AboutUsPage } from './pages/AboutUsPage';
 import { ContactPage } from './pages/ContactPage';
+import { TransparencyPage } from './pages/TransparencyPage';
 
 // Citizen Pages
 import { CitizenDashboard } from './pages/CitizenDashboard';
@@ -48,6 +49,7 @@ function App() {
         <Route path="/services" element={<CivicServicesPage />} />
         <Route path="/community" element={<CommunityComplaintsPage />} />
         <Route path="/track" element={<ComplaintTrackingPage />} />
+        <Route path="/transparency" element={<TransparencyPage />} />
         <Route path="/about" element={<AboutUsPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/403" element={<AccessDenied403 />} />

@@ -204,6 +204,7 @@ def _serialize_escalation(c: models.Complaint, db: Session) -> dict:
         "afterImageUrl": c.after_image_url,
         "officerResolveNote": c.officer_resolve_note,
         "externalAppealUrl": appeal_url,
+        "cityOfficialHandle": escalation.get_config_value(db, "city_official_handle", "@FixMyCityDesk"),
         "history": [
             {
                 "id": h.id,
@@ -552,4 +553,141 @@ def get_auditor_overview(
         "breachedComplaints": breached,
         "oldestPendingComplaints": oldest_pending[:25],
         "allComplaints": list(reversed(serialized)),
+    }
+
+
+@router.get("/api/public/transparency")
+def get_public_transparency(
+    ward: Optional[str] = None,
+    department: Optional[str] = None,
+    db: Session = Depends(get_db),
+):
+    """
+    Public aggregate-only transparency dashboard data (no login required).
+    Never exposes citizen/officer names, emails, phones, photos, or street addresses.
+    """
+    now = escalation.utc_now()
+    all_complaints = db.query(models.Complaint).all()
+    levels = db.query(models.EscalationLevel).order_by(models.EscalationLevel.level_no.asc()).all()
+    levels_map = {lvl.level_no: lvl.designation for lvl in levels}
+
+    all_wards = sorted({(c.ward or "Unassigned").strip() or "Unassigned" for c in all_complaints})
+    all_departments = sorted({(c.category or "General").strip() or "General" for c in all_complaints})
+
+    ward_filter = (ward or "").strip()
+    dept_filter = (department or "").strip()
+
+    filtered = []
+    for c in all_complaints:
+        c_ward = (c.ward or "Unassigned").strip() or "Unassigned"
+        c_dept = (c.category or "General").strip() or "General"
+        if ward_filter and ward_filter.lower() != "all" and c_ward.lower() != ward_filter.lower():
+            continue
+        if dept_filter and dept_filter.lower() != "all" and c_dept.lower() != dept_filter.lower():
+            continue
+        filtered.append((c, c_ward, c_dept))
+
+    ageing_buckets = {"0-3": 0, "4-7": 0, "8-14": 0, "15+": 0}
+    stuck_counts = {lvl.level_no: 0 for lvl in levels}
+    ward_stats = {}
+    dept_stats = {}
+
+    total = len(filtered)
+    open_count = 0
+    resolved_count = 0
+    overdue_count = 0
+    escalated_outside_count = 0
+
+    for c, c_ward, c_dept in filtered:
+        is_open = c.status not in ("Resolved", "Closed")
+        is_outside = (c.escalation_status == "Escalated Outside")
+        deadline_utc = escalation.ensure_utc(c.level_deadline)
+        is_overdue = bool(
+            is_open
+            and (
+                is_outside
+                or bool(c.is_breached)
+                or (c.escalation_status == "Active" and deadline_utc is not None and now >= deadline_utc)
+            )
+        )
+
+        if is_open:
+            open_count += 1
+            created_utc = escalation.ensure_utc(c.created_at) or now
+            age_days = max(0.0, (now - created_utc).total_seconds() / 86400.0)
+            if age_days <= 3:
+                ageing_buckets["0-3"] += 1
+            elif age_days <= 7:
+                ageing_buckets["4-7"] += 1
+            elif age_days <= 14:
+                ageing_buckets["8-14"] += 1
+            else:
+                ageing_buckets["15+"] += 1
+
+            lvl_no = c.current_level or 1
+            stuck_counts[lvl_no] = stuck_counts.get(lvl_no, 0) + 1
+        else:
+            resolved_count += 1
+
+        if is_overdue:
+            overdue_count += 1
+        if is_outside:
+            escalated_outside_count += 1
+
+        for bucket_map, key_val, field_name in (
+            (ward_stats, c_ward, "ward"),
+            (dept_stats, c_dept, "department"),
+        ):
+            if key_val not in bucket_map:
+                bucket_map[key_val] = {
+                    field_name: key_val,
+                    "total": 0,
+                    "open": 0,
+                    "resolved": 0,
+                    "overdue": 0,
+                    "escalatedOutside": 0,
+                }
+            row = bucket_map[key_val]
+            row["total"] += 1
+            if is_open:
+                row["open"] += 1
+            else:
+                row["resolved"] += 1
+            if is_overdue:
+                row["overdue"] += 1
+            if is_outside:
+                row["escalatedOutside"] += 1
+
+    stuck_by_level = [
+        {
+            "levelNo": lvl_no,
+            "designation": levels_map.get(lvl_no, f"Level {lvl_no}"),
+            "count": count,
+        }
+        for lvl_no, count in sorted(stuck_counts.items())
+    ]
+
+    return {
+        "summary": {
+            "total": total,
+            "open": open_count,
+            "resolved": resolved_count,
+            "overdue": overdue_count,
+            "escalatedOutside": escalated_outside_count,
+        },
+        "ageingBuckets": [
+            {"bucket": "0-3", "label": "0-3 days", "count": ageing_buckets["0-3"]},
+            {"bucket": "4-7", "label": "4-7 days", "count": ageing_buckets["4-7"]},
+            {"bucket": "8-14", "label": "8-14 days", "count": ageing_buckets["8-14"]},
+            {"bucket": "15+", "label": "15+ days", "count": ageing_buckets["15+"]},
+        ],
+        "stuckByLevel": stuck_by_level,
+        "byWard": sorted(ward_stats.values(), key=lambda x: (-x["open"], x["ward"])),
+        "byDepartment": sorted(dept_stats.values(), key=lambda x: (-x["open"], x["department"])),
+        "filters": {
+            "wards": all_wards,
+            "departments": all_departments,
+        },
+        "cityOfficialHandle": escalation.get_config_value(db, "city_official_handle", "@FixMyCityDesk"),
+        "generatedAt": escalation.format_utc_iso(now),
     }
