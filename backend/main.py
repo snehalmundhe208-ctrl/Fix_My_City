@@ -212,6 +212,7 @@ ensure_bugfix_schema_migrations()
 import asyncio
 import escalation
 from routers.escalation import router as escalation_router
+from routers.appeal_pack import router as appeal_pack_router
 
 ensure_complaint_status_migration()
 escalation.ensure_escalation_schema_migrations()
@@ -226,6 +227,7 @@ app = FastAPI(
     version="1.0.0"
 )
 app.include_router(escalation_router)
+app.include_router(appeal_pack_router)
 
 
 @app.on_event("startup")

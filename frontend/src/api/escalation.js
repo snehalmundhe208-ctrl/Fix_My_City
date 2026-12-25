@@ -21,4 +21,33 @@ export const escalationApi = {
     const qs = params.toString();
     return apiClient.get(`/public/transparency${qs ? `?${qs}` : ''}`);
   },
+  getExternalRedressalOptions: () => apiClient.get('/external-redressal-options'),
+  updateExternalRedressalOptions: (items) => apiClient.put('/admin/external-redressal-options', items),
+  downloadAppealPack: async (id) => {
+    const baseUrl = import.meta.env.VITE_API_URL || '/api';
+    const token = localStorage.getItem('fixmycity_token');
+    const res = await fetch(`${baseUrl}/complaints/${encodeURIComponent(id)}/appeal-pack`, {
+      method: 'GET',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) {
+      let msg = `Failed to download appeal pack (${res.status})`;
+      try {
+        const err = await res.json();
+        if (err?.detail) msg = err.detail;
+      } catch {
+        // Ignore non-JSON error
+      }
+      throw new Error(msg);
+    }
+    const blob = await res.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `appeal-pack-${id}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+  },
 };

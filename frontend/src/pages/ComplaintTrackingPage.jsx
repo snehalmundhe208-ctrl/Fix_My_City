@@ -3,7 +3,7 @@ import { useSearchParams, Link } from 'react-router-dom';
 import {
   Search, RefreshCw, UserCheck, Phone, MapPin, Calendar,
   ShieldCheck, AlertTriangle, Award, CheckCircle2, FileText,
-  Clock, Truck, ChevronRight, Share2
+  Clock, Truck, ChevronRight, Share2, Download
 } from 'lucide-react';
 import { Timeline } from '../components/common/Timeline';
 import { StatusPill } from '../components/common/StatusPill';
@@ -14,6 +14,7 @@ import { getCategoryIcon } from '../components/common/ComplaintRow';
 import { useCivic } from '../context/CivicContext';
 import { useAuth } from '../context/AuthContext';
 import { apiClient } from '../api/client';
+import { escalationApi } from '../api/escalation';
 import { formatUtcToKolkata } from '../utils/dateTime';
 
 export const ComplaintTrackingPage = () => {
@@ -28,6 +29,9 @@ export const ComplaintTrackingPage = () => {
   const [fetchedComplaint, setFetchedComplaint] = useState(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [escalationData, setEscalationData] = useState(null);
+  const [appealDownloading, setAppealDownloading] = useState(false);
+  const [appealError, setAppealError] = useState('');
   const [feedbackData, setFeedbackData] = useState(null);
   const [feedbackComment, setFeedbackComment] = useState('');
   const [feedbackLoading, setFeedbackLoading] = useState(false);
@@ -62,6 +66,47 @@ export const ComplaintTrackingPage = () => {
         .catch(() => setFetchedComplaint(null));
     }
   }, [queryId]);
+
+  useEffect(() => {
+    setAppealError('');
+    if (!activeComplaint?.id) {
+      setEscalationData(null);
+      return;
+    }
+    let cancelled = false;
+    escalationApi
+      .getComplaintEscalation(activeComplaint.id)
+      .then((res) => {
+        if (!cancelled) setEscalationData(res || null);
+      })
+      .catch(() => {
+        if (!cancelled) setEscalationData(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeComplaint?.id]);
+
+  const canDownloadAppealPack = Boolean(
+    isAuthenticated &&
+    (isComplaintOwner ||
+      currentUser?.role === 'Admin' ||
+      currentUser?.role === 'SuperAdmin' ||
+      currentUser?.role === 'Auditor')
+  );
+
+  const handleDownloadAppealPack = async () => {
+    if (!activeComplaint?.id || appealDownloading) return;
+    setAppealDownloading(true);
+    setAppealError('');
+    try {
+      await escalationApi.downloadAppealPack(activeComplaint.id);
+    } catch (err) {
+      setAppealError(err.message || 'Failed to download appeal pack.');
+    } finally {
+      setAppealDownloading(false);
+    }
+  };
 
   useEffect(() => {
     setFeedbackError(null);
@@ -383,6 +428,39 @@ export const ComplaintTrackingPage = () => {
                 </button>
               </div>
             </div>
+
+            {/* Escalated Outside Appeal Pack Banner */}
+            {escalationData?.escalationStatus === 'Escalated Outside' && (
+              <div className="mb-6 p-4 rounded-xl bg-amber-50 border border-amber-300 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-sm font-bold text-amber-950">
+                        Escalated Outside Internal SLA Chain
+                      </p>
+                      <p className="text-xs text-amber-900 mt-0.5">
+                        All internal escalation deadlines were exceeded. You can download a ready-to-submit PDF appeal pack with the full timeline, GPS location, and draft appeal letter.
+                      </p>
+                    </div>
+                  </div>
+                  {canDownloadAppealPack && (
+                    <button
+                      type="button"
+                      disabled={appealDownloading}
+                      onClick={handleDownloadAppealPack}
+                      className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#3D312A] text-[#FAF6F0] hover:bg-[#2B221D] text-xs font-bold shrink-0 disabled:opacity-50"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>{appealDownloading ? 'Generating PDF...' : 'Appeal pack download karein'}</span>
+                    </button>
+                  )}
+                </div>
+                {appealError && (
+                  <p className="text-xs font-semibold text-red-700">{appealError}</p>
+                )}
+              </div>
+            )}
 
             {/* Vertical Timeline with Green Check Circles */}
             <div className="py-2">

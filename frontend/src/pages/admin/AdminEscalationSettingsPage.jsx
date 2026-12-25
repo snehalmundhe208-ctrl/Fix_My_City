@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Save, Sliders, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Save, Sliders, CheckCircle2, AlertCircle, Plus, Trash2 } from 'lucide-react';
 import { escalationApi } from '../../api/escalation';
 import { PageHeader } from '../../components/common/PageHeader';
 
@@ -7,6 +7,7 @@ export const AdminEscalationSettingsPage = () => {
   const [levels, setLevels] = useState([]);
   const [slas, setSlas] = useState([]);
   const [config, setConfig] = useState({});
+  const [redressalOptions, setRedressalOptions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
@@ -16,14 +17,16 @@ export const AdminEscalationSettingsPage = () => {
     setLoading(true);
     setError('');
     try {
-      const [lv, sl, cf] = await Promise.all([
+      const [lv, sl, cf, ro] = await Promise.all([
         escalationApi.getLevels(),
         escalationApi.getSla(),
         escalationApi.getConfig(),
+        escalationApi.getExternalRedressalOptions(),
       ]);
       setLevels(lv || []);
       setSlas(sl || []);
       setConfig(cf || {});
+      setRedressalOptions(ro || []);
     } catch (err) {
       setError(err.message || 'Failed to load escalation settings.');
     } finally {
@@ -86,6 +89,28 @@ export const AdminEscalationSettingsPage = () => {
       setMessage(`Updated "${key}" setting.`);
     } catch (err) {
       setError(err.message || `Failed to update ${key}.`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveRedressalOptions = async () => {
+    setSaving(true);
+    setMessage('');
+    setError('');
+    try {
+      const saved = await escalationApi.updateExternalRedressalOptions(
+        redressalOptions.map((opt) => ({
+          title: opt.title,
+          description: opt.description || '',
+          url: opt.url,
+          jurisdiction: opt.jurisdiction || '',
+        }))
+      );
+      setRedressalOptions(saved || []);
+      setMessage('External redressal options saved.');
+    } catch (err) {
+      setError(err.message || 'Failed to save external redressal options.');
     } finally {
       setSaving(false);
     }
@@ -228,6 +253,121 @@ export const AdminEscalationSettingsPage = () => {
                 </div>
               ))}
             </div>
+          </div>
+
+          {/* External Redressal Options */}
+          <div className="portal-card p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D8CCB9] pb-3">
+              <div>
+                <h2 className="text-base font-bold text-[#2B211B]">External Redressal Options (Appeal Pack)</h2>
+                <p className="text-xs text-[#6B5D52]">
+                  Portals shown in the &ldquo;Where to Appeal Next&rdquo; section of citizen Appeal Pack PDFs.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setRedressalOptions((prev) => [
+                      ...prev,
+                      { title: '', jurisdiction: '', url: '', description: '' },
+                    ])
+                  }
+                  className="btn-secondary text-xs"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Portal</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handleSaveRedressalOptions}
+                  className="btn-primary text-xs"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>Save Redressal Options</span>
+                </button>
+              </div>
+            </div>
+
+            {redressalOptions.length === 0 ? (
+              <p className="text-xs text-[#6B5D52] italic">
+                No external redressal portals configured yet. Click &ldquo;Add Portal&rdquo; to add verified portals.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {redressalOptions.map((opt, idx) => (
+                  <div key={idx} className="p-4 rounded-[14px] bg-[#F3ECE2] border border-[#D8CCB9] grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
+                    <div className="md:col-span-3">
+                      <label className="block text-[11px] font-bold text-[#6B5D52] mb-1">Title *</label>
+                      <input
+                        type="text"
+                        value={opt.title}
+                        onChange={(e) => {
+                          const next = [...redressalOptions];
+                          next[idx] = { ...opt, title: e.target.value };
+                          setRedressalOptions(next);
+                        }}
+                        placeholder="e.g. State Lokayukta"
+                        className="portal-input text-xs"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="block text-[11px] font-bold text-[#6B5D52] mb-1">Jurisdiction</label>
+                      <input
+                        type="text"
+                        value={opt.jurisdiction || ''}
+                        onChange={(e) => {
+                          const next = [...redressalOptions];
+                          next[idx] = { ...opt, jurisdiction: e.target.value };
+                          setRedressalOptions(next);
+                        }}
+                        placeholder="e.g. State / National"
+                        className="portal-input text-xs"
+                      />
+                    </div>
+                    <div className="md:col-span-3">
+                      <label className="block text-[11px] font-bold text-[#6B5D52] mb-1">Official URL *</label>
+                      <input
+                        type="text"
+                        value={opt.url}
+                        onChange={(e) => {
+                          const next = [...redressalOptions];
+                          next[idx] = { ...opt, url: e.target.value };
+                          setRedressalOptions(next);
+                        }}
+                        placeholder="https://..."
+                        className="portal-input text-xs"
+                      />
+                    </div>
+                    <div className="md:col-span-3">
+                      <label className="block text-[11px] font-bold text-[#6B5D52] mb-1">Description</label>
+                      <input
+                        type="text"
+                        value={opt.description || ''}
+                        onChange={(e) => {
+                          const next = [...redressalOptions];
+                          next[idx] = { ...opt, description: e.target.value };
+                          setRedressalOptions(next);
+                        }}
+                        placeholder="When to use this portal"
+                        className="portal-input text-xs"
+                      />
+                    </div>
+                    <div className="md:col-span-1 flex md:justify-end pt-5">
+                      <button
+                        type="button"
+                        onClick={() => setRedressalOptions((prev) => prev.filter((_, i) => i !== idx))}
+                        className="p-2 rounded-lg text-red-700 hover:bg-red-100"
+                        aria-label="Remove portal"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </>
       )}

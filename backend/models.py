@@ -324,3 +324,13 @@ class EscalationConfig(Base):
     value = Column(String, nullable=False)
     description = Column(Text, nullable=True)
     updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+
+
+class ExternalRedressalOption(Base):
+    __tablename__ = "external_redressal_options"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    title = Column(String, nullable=False)
+    description = Column(Text, nullable=True)
+    url = Column(String, nullable=False)
+    jurisdiction = Column(String, nullable=True)
