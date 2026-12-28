@@ -1,6 +1,7 @@
 import React from 'react';
 import { Building2, ShieldCheck, Award } from 'lucide-react';
 import { PageHeader } from '../components/common/PageHeader';
+import { ApplicationsSection } from '../components/common/ApplicationsSection';
 
 export const AboutUsPage = () => {
   return (
@@ -64,6 +65,8 @@ export const AboutUsPage = () => {
           </div>
         </div>
       </div>
+
+      <ApplicationsSection embedded />
     </div>
   );
 };

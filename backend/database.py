@@ -6,12 +6,18 @@ from sqlalchemy.orm import declarative_base, sessionmaker
 DB_DIR = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(DB_DIR, ".env"))
 
-DATABASE_URL = (os.getenv("DATABASE_URL") or "").strip()
-if not DATABASE_URL:
-    raise RuntimeError(
-        "DATABASE_URL environment variable is required. "
-        "Set DATABASE_URL in backend/.env before starting the server."
-    )
+DEMO_MODE = (os.getenv("DEMO_MODE") or "").strip().lower() in ("1", "true", "yes")
+
+if DEMO_MODE:
+    default_demo_sqlite = "sqlite:///" + os.path.join(DB_DIR, "fixmycity_demo.db").replace("\\", "/")
+    DATABASE_URL = (os.getenv("DEMO_DATABASE_URL") or "").strip() or default_demo_sqlite
+else:
+    DATABASE_URL = (os.getenv("DATABASE_URL") or "").strip()
+    if not DATABASE_URL:
+        raise RuntimeError(
+            "DATABASE_URL environment variable is required. "
+            "Set DATABASE_URL in backend/.env before starting the server."
+        )
 
 if DATABASE_URL.startswith("postgres://"):
     DATABASE_URL = "postgresql+psycopg2://" + DATABASE_URL[len("postgres://"):]

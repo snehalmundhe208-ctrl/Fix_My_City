@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useCivic } from '../context/CivicContext';
 import { useAuth } from '../context/AuthContext';
+import { ApplicationsSection } from '../components/common/ApplicationsSection';
 
 const SERVICE_CARDS = [
   {
@@ -831,6 +832,9 @@ export const LandingPage = () => {
           </motion.div>
         </div>
       </motion.section>
+
+      {/* 5B. WHERE FIXMYCITY CAN BE USED */}
+      <ApplicationsSection />
 
       {/* 6. CITIZEN REWARDS SHOWCASE (Soft Saffron Tint) */}
       <motion.section
