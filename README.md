@@ -119,3 +119,23 @@ Under the FixMyCity civic framework, municipal service deadlines are statutory:
 - **Road Potholes & Asphalt**: 48 Hours SLA
 
 If a deadline is breached, the ticket is flagged for priority administrative escalation.
+
+## Demo Mode & Simulated Historical Dataset
+
+To explore FixMyCity with a large simulated 12-month dataset (**3,200+ complaints across 10 wards**) without touching your primary database:
+
+1. **Seed the isolated demo SQLite database** (`backend/fixmycity_demo.db`):
+   ```bash
+   cd backend
+   DEMO_MODE=true python seed_demo.py
+   ```
+   *(On Windows PowerShell: `$env:DEMO_MODE="true"; python seed_demo.py`)*
+
+2. **Start the backend in Demo Mode**:
+   ```bash
+   cd backend
+   DEMO_MODE=true uvicorn main:app --host 127.0.0.1 --port 8000
+   ```
+   *(On Windows PowerShell: `$env:DEMO_MODE="true"; python -m uvicorn main:app --host 127.0.0.1 --port 8000`)*
+
+When `DEMO_MODE=true` is active, `GET /api/meta` returns `{"demo_mode": true}` and the frontend displays a top banner: **DEMO DATA: simulated historical data**.

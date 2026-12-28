@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { BackendOfflineBanner } from '../common/BackendOfflineBanner';
+import { DemoModeBanner } from '../common/DemoModeBanner';
 import { CityAssistChat } from '../common/CityAssistChat';
 import { NotificationBell } from '../common/NotificationBell';
 
@@ -185,6 +186,7 @@ export const AdminLayout = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F3ECE2] text-[#191C1E]">
+      <DemoModeBanner />
       <BackendOfflineBanner />
 
       <div className="flex-1 flex flex-col lg:flex-row">
