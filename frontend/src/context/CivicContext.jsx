@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import confetti from 'canvas-confetti';
 import { apiClient } from '../api/client';
 import { useAuth } from './AuthContext';
+import { emitToast } from './ToastContext';
 
 const CivicContext = createContext();
 
@@ -176,9 +177,12 @@ export const CivicProvider = ({ children }) => {
       }
 
       await refreshComplaints();
+      emitToast('success', `Complaint #${serverResponse.id} submitted successfully.`);
       return serverResponse;
     } catch (e) {
-      setActionError(e.message || 'Failed to submit complaint.');
+      const msg = e.message || 'Failed to submit complaint.';
+      setActionError(msg);
+      emitToast('error', msg);
       throw e;
     }
   };
@@ -213,8 +217,11 @@ export const CivicProvider = ({ children }) => {
     try {
       await apiClient.put(`/complaints/${complaintId}/status`, { status: newStatus, notes: note });
       await refreshComplaints();
+      emitToast('success', `Complaint #${complaintId} updated to "${newStatus}".`);
     } catch (e) {
-      setActionError(e.message || 'Failed to update complaint status.');
+      const msg = e.message || 'Failed to update complaint status.';
+      setActionError(msg);
+      emitToast('error', msg);
       throw e;
     }
   };
@@ -280,9 +287,12 @@ export const CivicProvider = ({ children }) => {
             : c
         )
       );
+      emitToast('success', res.hasUpvoted ? `Upvoted #${complaintId}.` : `Removed upvote on #${complaintId}.`);
       return res;
     } catch (e) {
-      setActionError(e.message || 'Failed to update upvote.');
+      const msg = e.message || 'Failed to update upvote.';
+      setActionError(msg);
+      emitToast('error', msg);
       throw e;
     }
   };

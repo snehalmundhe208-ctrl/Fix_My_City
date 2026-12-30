@@ -25,6 +25,9 @@ import {
 import { useCivic } from '../context/CivicContext';
 import { useAuth } from '../context/AuthContext';
 import { ApplicationsSection } from '../components/common/ApplicationsSection';
+import { ScrollStorySection } from '../components/common/ScrollStorySection';
+import { Mascot } from '../components/common/Mascot';
+import { CardGridSkeleton } from '../components/common/SkeletonLoader';
 
 const SERVICE_CARDS = [
   {
@@ -627,23 +630,10 @@ export const LandingPage = () => {
           )}
 
           {loading && filteredComplaints.length === 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              {[1, 2, 3, 4].map((i) => (
-                <div
-                  key={i}
-                  className="rounded-[8px] bg-[#FAF6F0] border border-[#D8CCB9] overflow-hidden animate-pulse"
-                >
-                  <div className="h-44 bg-[#E9DFD1]" />
-                  <div className="p-6 space-y-3">
-                    <div className="h-3 w-24 bg-[#E9DFD1] rounded" />
-                    <div className="h-5 w-full bg-[#E9DFD1] rounded" />
-                    <div className="h-3.5 w-32 bg-[#E9DFD1] rounded" />
-                  </div>
-                </div>
-              ))}
-            </div>
+            <CardGridSkeleton cards={4} />
           ) : filteredComplaints.length === 0 ? (
-            <div className="rounded-[8px] bg-[#FAF6F0] border border-[#D8CCB9] p-10 text-center">
+            <div className="rounded-[8px] bg-[#FAF6F0] border border-[#D8CCB9] p-10 text-center flex flex-col items-center gap-3">
+              <Mascot mood="confused" className="w-20 h-20" />
               <p className="text-[15px] text-[#43474D]">
                 No complaints match the "{activeStatusTab}" filter right now.
               </p>
@@ -835,6 +825,9 @@ export const LandingPage = () => {
 
       {/* 5B. WHERE FIXMYCITY CAN BE USED */}
       <ApplicationsSection />
+
+      {/* 5C. STICKY SCROLL STORY */}
+      <ScrollStorySection stats={stats} statsLoading={statsLoading} />
 
       {/* 6. CITIZEN REWARDS SHOWCASE (Soft Saffron Tint) */}
       <motion.section

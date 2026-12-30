@@ -4,11 +4,12 @@ import { PlusCircle, Search, Filter } from 'lucide-react';
 import { ComplaintRow } from '../components/common/ComplaintRow';
 import { Mascot } from '../components/common/Mascot';
 import { PageHeader } from '../components/common/PageHeader';
+import { ListSkeleton } from '../components/common/SkeletonLoader';
 import { useCivic } from '../context/CivicContext';
 import { useAuth } from '../context/AuthContext';
 
 export const MyComplaintsPage = () => {
-  const { complaints } = useCivic();
+  const { complaints, loading } = useCivic();
   const { currentUser } = useAuth();
   const [statusFilter, setStatusFilter] = useState('all');
 
@@ -78,7 +79,9 @@ export const MyComplaintsPage = () => {
 
       {/* List */}
       <div className="portal-card overflow-hidden">
-        {filtered.length === 0 ? (
+        {loading && citizenComplaints.length === 0 ? (
+          <ListSkeleton rows={4} />
+        ) : filtered.length === 0 ? (
           <div className="p-16 text-center text-gray-500 text-sm flex flex-col items-center gap-3">
             <Mascot mood="confused" className="w-24 h-24" />
             <p>No complaints found under this filter.</p>

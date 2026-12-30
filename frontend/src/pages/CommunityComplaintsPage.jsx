@@ -7,13 +7,14 @@ import {
 import { ComplaintRow } from '../components/common/ComplaintRow';
 import { Mascot } from '../components/common/Mascot';
 import { PageHeader } from '../components/common/PageHeader';
+import { ListSkeleton } from '../components/common/SkeletonLoader';
 import { useCivic } from '../context/CivicContext';
 import { useAuth } from '../context/AuthContext';
 
 export const CommunityComplaintsPage = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { complaints, addComment } = useCivic();
+  const { complaints, addComment, loading } = useCivic();
   const { currentUser, isAuthenticated, isCitizen, isAdmin } = useAuth();
 
   const urlCategory = searchParams.get('category');
@@ -182,7 +183,9 @@ export const CommunityComplaintsPage = () => {
           <span className="text-xs text-portal-textMuted">Click any issue to view details or discussion thread</span>
         </div>
 
-        {filteredComplaints.length === 0 ? (
+        {loading && filteredComplaints.length === 0 ? (
+          <ListSkeleton rows={5} />
+        ) : filteredComplaints.length === 0 ? (
           <div className="p-12 text-center space-y-2 flex flex-col items-center">
             <Mascot mood="confused" className="w-20 h-20 mb-1" />
             <p className="text-base font-bold text-portal-text">No issues found matching your filters</p>

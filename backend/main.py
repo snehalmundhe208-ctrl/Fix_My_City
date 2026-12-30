@@ -2764,18 +2764,43 @@ def get_stats(
 
     officers = db.query(models.Officer).all()
     officer_workload = []
+    active_officers_count = 0
     for off in officers:
+        is_active_flag = bool(True if off.is_active is None else off.is_active)
+        if is_active_flag:
+            active_officers_count += 1
         entry = {
             "id": off.id,
             "name": off.name,
             "department": off.department,
             "ward": off.ward,
             "activeCases": max(0, off.active_cases or 0),
-            "isActive": bool(True if off.is_active is None else off.is_active),
+            "isActive": is_active_flag,
         }
         if is_admin:
             entry["phone"] = off.phone
         officer_workload.append(entry)
+
+    resolved_rows = (
+        db.query(models.Complaint.created_at, models.Complaint.resolved_at)
+        .filter(
+            models.Complaint.resolved_at.isnot(None),
+            models.Complaint.created_at.isnot(None),
+        )
+        .all()
+    )
+    resolution_hours_list = []
+    for c_at, r_at in resolved_rows:
+        c_utc = c_at if c_at.tzinfo else c_at.replace(tzinfo=timezone.utc)
+        r_utc = r_at if r_at.tzinfo else r_at.replace(tzinfo=timezone.utc)
+        diff_hrs = (r_utc - c_utc).total_seconds() / 3600.0
+        if diff_hrs >= 0:
+            resolution_hours_list.append(diff_hrs)
+    avg_resolution_hours = (
+        round(sum(resolution_hours_list) / len(resolution_hours_list), 1)
+        if resolution_hours_list
+        else None
+    )
 
     return {
         "total": total,
@@ -2786,6 +2811,8 @@ def get_stats(
         "closed": closed,
         "pending": pending,
         "slaBreached": sla_breached,
+        "activeOfficers": active_officers_count,
+        "avgResolutionHours": avg_resolution_hours,
         "byCategory": by_category,
         "officerWorkload": officer_workload
     }

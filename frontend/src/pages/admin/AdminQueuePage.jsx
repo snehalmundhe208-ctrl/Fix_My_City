@@ -8,6 +8,8 @@ import { AssignOfficerModal } from '../../components/admin/AssignOfficerModal';
 import { UpdateStatusModal } from '../../components/admin/UpdateStatusModal';
 import { AdminReplyModal } from '../../components/admin/AdminReplyModal';
 import { PageHeader } from '../../components/common/PageHeader';
+import { Mascot } from '../../components/common/Mascot';
+import { ListSkeleton } from '../../components/common/SkeletonLoader';
 import { useCivic } from '../../context/CivicContext';
 import { formatUtcToKolkata } from '../../utils/dateTime';
 
@@ -230,9 +232,12 @@ export const AdminQueuePage = () => {
           </span>
         </div>
 
-        {filteredQueue.length === 0 ? (
-          <div className="text-center py-10 text-portal-textMuted text-sm">
-            No complaint tickets match your search or filter parameters.
+        {loading && filteredQueue.length === 0 ? (
+          <ListSkeleton rows={5} />
+        ) : filteredQueue.length === 0 ? (
+          <div className="text-center py-12 text-portal-textMuted text-sm flex flex-col items-center gap-3">
+            <Mascot mood="confused" className="w-20 h-20" />
+            <p>No complaint tickets match your search or filter parameters.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
