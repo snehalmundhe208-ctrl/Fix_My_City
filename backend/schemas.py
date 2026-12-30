@@ -54,6 +54,8 @@ class ProfileUpdateRequest(BaseModel):
     name: Optional[str] = None
     phone: Optional[str] = None
     ward: Optional[str] = None
+    leaderboardOptIn: Optional[bool] = None
+    leaderboardNickname: Optional[str] = None
 
 class ChangePasswordRequest(BaseModel):
     current_password: str

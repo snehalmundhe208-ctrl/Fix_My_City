@@ -211,20 +211,24 @@ ensure_reward_security_schema()
 ensure_bugfix_schema_migrations()
 import asyncio
 import escalation
+import rewards_engine
 import tenancy
 from routers.escalation import router as escalation_router
 from routers.appeal_pack import router as appeal_pack_router
 from routers.meta import router as meta_router
 from routers.ml_risk import router as ml_risk_router
 from routers.orgs import router as orgs_router
+from routers.rewards import router as rewards_router
 
 ensure_complaint_status_migration()
 escalation.ensure_escalation_schema_migrations()
+rewards_engine.ensure_rewards_schema_migrations()
 tenancy.ensure_multitenant_schema_migrations()
 seed_database()
 ensure_complaint_status_migration()
 ensure_officer_workload_consistency()
 escalation.seed_escalation_defaults()
+rewards_engine.seed_rewards_defaults()
 
 app = FastAPI(
     title="FixMyCity Civic API",
@@ -236,6 +240,7 @@ app.include_router(appeal_pack_router)
 app.include_router(meta_router)
 app.include_router(ml_risk_router)
 app.include_router(orgs_router)
+app.include_router(rewards_router)
 
 
 @app.on_event("startup")
@@ -810,6 +815,9 @@ def _serialize_user(user: models.User) -> dict:
         "levelNo": user.level_no,
         "department": user.department,
         "pointsBalance": user.points_balance,
+        "leaderboardOptIn": bool(user.leaderboard_opt_in),
+        "leaderboardNickname": user.leaderboard_nickname or "",
+        "activeCosmeticId": user.active_cosmetic_id,
         "mustChangePassword": bool(user.must_change_password),
     }
 
@@ -1121,6 +1129,10 @@ def update_profile(
         current_user.phone = req.phone.strip()
     if req.ward is not None and req.ward.strip():
         current_user.ward = req.ward.strip()
+    if req.leaderboardOptIn is not None:
+        current_user.leaderboard_opt_in = bool(req.leaderboardOptIn)
+    if req.leaderboardNickname is not None:
+        current_user.leaderboard_nickname = req.leaderboardNickname.strip() or None
 
     db.commit()
     db.refresh(current_user)
@@ -1409,8 +1421,16 @@ async def create_complaint(
     # Record creator's initial upvote in complaint_upvotes table
     db.add(models.ComplaintUpvote(user_id=current_user.id, complaint_id=complaint_id))
 
-    # Reward authenticated reporting citizen with +15 civic points
-    current_user.points_balance = (current_user.points_balance or 0) + 15
+    # Reward reporting citizen via PointsLedger only for valid non-duplicate reports
+    if not master_id:
+        pts_verified = rewards_engine._cfg_int(db, "reward_pts_verified_complaint", 15)
+        rewards_engine.award_points(
+            db,
+            current_user,
+            pts_verified,
+            f"Valid complaint submitted (#{complaint_id})",
+            complaint_id=complaint_id,
+        )
 
     # Notify admins of new complaint
     _notify_admins(db, f"New complaint reported: #{complaint_id} - {target_title}", complaint_id)
@@ -1572,6 +1592,7 @@ def upvote_complaint(
         has_upvoted = True
         import escalation as escalation_engine
         sla_reduced = escalation_engine.apply_upvote_deadline_reduction(db, c)
+        rewards_engine.award_upvote_points_to_owner(db, c)
 
     db.commit()
     import escalation as escalation_engine
@@ -2248,6 +2269,17 @@ def update_status(
 
             _apply_status_to_complaint(db, c, new_status_enum, req.notes)
 
+            notes_lower = (req.notes or "").lower()
+            if "reject" in notes_lower or "duplicate" in notes_lower:
+                rewards_engine.clawback_complaint_points(db, c, reason="Complaint rejected or marked duplicate")
+            elif new_status_enum == schemas.ComplaintStatus.RESOLVED and not c.master_id:
+                owner = db.query(models.User).filter(models.User.email == c.citizen_email).first()
+                if owner:
+                    pts_res = rewards_engine._cfg_int(db, "reward_pts_resolved", 25)
+                    rewards_engine.award_points(
+                        db, owner, pts_res, f"Complaint resolved (#{c.id})", complaint_id=c.id
+                    )
+
             # Master status changes also apply to children
             if not c.master_id:
                 for child in c.children:
@@ -2388,215 +2420,6 @@ def admin_reply_complaint(
             "isOfficial": True
         }
     }
-
-# ==================== Rewards Endpoints ====================
-def _generate_unique_voucher_code(db: Session, static_catalog_code: Optional[str] = None) -> str:
-    """Generate a unique cryptographically random voucher code, never reusing static seeded codes."""
-    for _ in range(10):
-        candidate = f"FMC-{secrets.token_hex(2).upper()}-{secrets.token_hex(2).upper()}-{secrets.token_hex(2).upper()}"
-        if static_catalog_code and candidate == static_catalog_code:
-            continue
-        exists_claim = db.query(models.ClaimedReward.id).filter(models.ClaimedReward.code == candidate).first()
-        exists_tx = db.query(models.RewardTransaction.id).filter(models.RewardTransaction.voucher_code == candidate).first()
-        if not exists_claim and not exists_tx:
-            return candidate
-    raise HTTPException(
-        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        detail="Unable to generate a unique voucher code. Please try again.",
-    )
-
-
-@app.get("/api/rewards")
-def list_rewards(
-    org: models.Organization = Depends(tenancy.get_optional_org),
-    db: Session = Depends(get_db),
-):
-    rewards = db.query(models.RewardItem).filter(models.RewardItem.org_id == org.id).all()
-    return [
-        {
-            "id": r.id,
-            "title": r.title,
-            "points": r.points,
-            "category": r.category,
-            "icon": r.icon,
-            "description": r.description,
-            "code": ""
-        } for r in rewards
-    ]
-
-
-@app.post("/api/rewards/redeem")
-def redeem_reward(
-    req: schemas.RedeemRequest,
-    request: Request,
-    db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user) # Must be authenticated citizen
-):
-    idempotency_key = (request.headers.get("Idempotency-Key") or req.idempotency_key or "").strip() or None
-
-    # End any prior read transaction (e.g. from get_current_user) before acquiring atomic write lock
-    db.rollback()
-
-    is_sqlite = db.bind is not None and db.bind.dialect.name == "sqlite"
-    max_attempts = 5 if is_sqlite else 1
-
-    for attempt in range(max_attempts):
-        try:
-            if is_sqlite:
-                db.execute(text("BEGIN IMMEDIATE"))
-
-            reward = db.query(models.RewardItem).filter(models.RewardItem.id == req.reward_id).first()
-            if not reward:
-                db.rollback()
-                raise HTTPException(status_code=404, detail="Reward catalog item not found")
-
-            if reward.points is None or reward.points <= 0:
-                db.rollback()
-                raise HTTPException(status_code=400, detail="Invalid reward point configuration")
-
-            user_q = db.query(models.User).filter(models.User.id == current_user.id)
-            user_row = user_q.first() if is_sqlite else user_q.with_for_update().first()
-            if not user_row:
-                db.rollback()
-                raise HTTPException(status_code=404, detail="User not found")
-
-            if idempotency_key is not None:
-                existing_tx = (
-                    db.query(models.RewardTransaction)
-                    .filter(
-                        models.RewardTransaction.user_id == current_user.id,
-                        models.RewardTransaction.idempotency_key == idempotency_key,
-                    )
-                    .first()
-                )
-                if existing_tx is not None:
-                    db.rollback()
-                    raise HTTPException(
-                        status_code=status.HTTP_409_CONFLICT,
-                        detail="Duplicate redemption request detected.",
-                    )
-
-            balance_before = user_row.points_balance or 0
-            if balance_before < reward.points:
-                db.rollback()
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Insufficient reward points: balance is {balance_before}, but {reward.points} required"
-                )
-
-            updated_rows = (
-                db.query(models.User)
-                .filter(
-                    models.User.id == current_user.id,
-                    models.User.points_balance >= reward.points,
-                )
-                .update(
-                    {models.User.points_balance: models.User.points_balance - reward.points},
-                    synchronize_session=False,
-                )
-            )
-            if updated_rows != 1:
-                db.rollback()
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Insufficient reward points for redemption.",
-                )
-
-            balance_after = balance_before - reward.points
-            if balance_after < 0:
-                db.rollback()
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Insufficient reward points for redemption.",
-                )
-
-            now_utc = utc_now()
-            voucher_code = _generate_unique_voucher_code(db, reward.code)
-            claim_id = f"claim-{int(now_utc.timestamp())}-{secrets.token_hex(4)}"
-            tx_id = f"rtx-{int(now_utc.timestamp())}-{secrets.token_hex(4)}"
-
-            claimed = models.ClaimedReward(
-                id=claim_id,
-                user_email=user_row.email,
-                reward_id=reward.id,
-                title=reward.title,
-                code=voucher_code,
-                points_spent=reward.points,
-                claimed_at=now_utc.strftime("%d %b %Y"),
-            )
-            db.add(claimed)
-            db.flush()
-
-            tx = models.RewardTransaction(
-                id=tx_id,
-                user_id=user_row.id,
-                user_email=user_row.email,
-                reward_id=reward.id,
-                claimed_reward_id=claimed.id,
-                voucher_code=voucher_code,
-                points_deducted=reward.points,
-                balance_before=balance_before,
-                balance_after=balance_after,
-                idempotency_key=idempotency_key,
-                created_at=now_utc,
-            )
-            db.add(tx)
-            db.commit()
-
-            return {
-                "success": True,
-                "remainingPoints": balance_after,
-                "transactionId": tx.id,
-                "voucher": {
-                    "id": claimed.id,
-                    "title": claimed.title,
-                    "code": claimed.code,
-                    "pointsSpent": claimed.points_spent,
-                    "claimedAt": claimed.claimed_at
-                }
-            }
-        except HTTPException:
-            raise
-        except IntegrityError as exc:
-            db.rollback()
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Duplicate or conflicting reward redemption detected.",
-            ) from exc
-        except OperationalError as exc:
-            db.rollback()
-            if "locked" in str(exc).lower() and attempt < max_attempts - 1:
-                time.sleep(0.05 * (attempt + 1))
-                continue
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Reward service is temporarily busy. Please retry.",
-            ) from exc
-
-
-@app.get("/api/rewards/claimed")
-def list_claimed_rewards(
-    db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
-):
-    claims = (
-        db.query(models.ClaimedReward)
-        .filter(models.ClaimedReward.user_email == current_user.email)
-        .order_by(models.ClaimedReward.id.desc())
-        .all()
-    )
-    return [
-        {
-            "id": cl.id,
-            "rewardId": cl.reward_id,
-            "title": cl.title,
-            "code": cl.code,
-            "pointsSpent": cl.points_spent,
-            "claimedAt": cl.claimed_at,
-        }
-        for cl in claims
-    ]
-
 
 # ==================== Portal Content Endpoint (Database-Backed) ====================
 @app.get("/api/portal/content")

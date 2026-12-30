@@ -1,5 +1,4 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import confetti from 'canvas-confetti';
 import { apiClient } from '../api/client';
 import { useAuth } from './AuthContext';
 import { emitToast } from './ToastContext';
@@ -11,9 +10,8 @@ export const CivicProvider = ({ children }) => {
 
   const [complaints, setComplaints] = useState([]);
   const [officers, setOfficers] = useState([]);
-  const [rewardsCatalog, setRewardsCatalog] = useState([]);
   const [rewardPoints, setRewardPoints] = useState(0);
-  const [redeemedRewards, setRedeemedRewards] = useState([]);
+  const [rewardsSummary, setRewardsSummary] = useState(null);
   const [adminFeedbacks, setAdminFeedbacks] = useState([]);
   const [recentActivities, setRecentActivities] = useState([]);
   const [portalContent, setPortalContent] = useState({
@@ -57,11 +55,10 @@ export const CivicProvider = ({ children }) => {
     setError(null);
     setStatsError(null);
 
-    const [complaintsResult, officersResult, statsResult, rewardsResult, portalResult] = await Promise.allSettled([
+    const [complaintsResult, officersResult, statsResult, portalResult] = await Promise.allSettled([
       apiClient.get('/complaints'),
       apiClient.get('/officers'),
       apiClient.get('/stats'),
-      apiClient.get('/rewards'),
       apiClient.get('/portal/content')
     ]);
 
@@ -82,10 +79,6 @@ export const CivicProvider = ({ children }) => {
       setStatsError(statsResult.reason?.message || 'Unable to load statistics from server.');
     }
 
-    if (rewardsResult.status === 'fulfilled' && Array.isArray(rewardsResult.value)) {
-      setRewardsCatalog(rewardsResult.value);
-    }
-
     if (portalResult.status === 'fulfilled' && portalResult.value) {
       setPortalContent({
         categories: Array.isArray(portalResult.value.categories) ? portalResult.value.categories : [],
@@ -96,17 +89,17 @@ export const CivicProvider = ({ children }) => {
 
     if (localStorage.getItem('fixmycity_token')) {
       try {
-        const [me, claimed] = await Promise.all([
+        const [me, rwMe] = await Promise.all([
           apiClient.get('/auth/me'),
-          apiClient.get('/rewards/claimed')
+          apiClient.get('/rewards/me').catch(() => null)
         ]);
-        if (me && typeof me.pointsBalance === 'number') {
+        if (rwMe && typeof rwMe.balance === 'number') {
+          setRewardPoints(rwMe.balance);
+          setRewardsSummary(rwMe);
+        } else if (me && typeof me.pointsBalance === 'number') {
           setRewardPoints(me.pointsBalance);
         }
-        if (Array.isArray(claimed)) {
-          setRedeemedRewards(claimed);
-        }
-        if (me?.role === 'Admin') {
+        if (me?.role === 'Admin' || me?.role === 'SuperAdmin') {
           try {
             const fbList = await apiClient.get('/admin/feedback');
             setAdminFeedbacks(Array.isArray(fbList) ? fbList : []);
@@ -121,7 +114,7 @@ export const CivicProvider = ({ children }) => {
       }
     } else {
       setRewardPoints(0);
-      setRedeemedRewards([]);
+      setRewardsSummary(null);
       setAdminFeedbacks([]);
     }
 
@@ -325,47 +318,33 @@ export const CivicProvider = ({ children }) => {
     }
   };
 
-  const redeemReward = async (reward, idempotencyKey = null) => {
-    setActionError(null);
-    try {
-      const payload = { reward_id: reward.id };
-      if (idempotencyKey) {
-        payload.idempotency_key = idempotencyKey;
-      }
-      const res = await apiClient.post('/rewards/redeem', payload);
-      if (typeof res.remainingPoints === 'number') {
-        setRewardPoints(res.remainingPoints);
-      }
-      if (res.voucher) {
-        setRedeemedRewards((prev) => [res.voucher, ...prev]);
-      }
-
-      try {
-        confetti({
-          particleCount: 80,
-          spread: 70,
-          origin: { y: 0.6 }
-        });
-      } catch (e) {
-        // ignore confetti error
-      }
-
-      return { success: true, voucher: res.voucher, remainingPoints: res.remainingPoints };
-    } catch (e) {
-      const msg = e.message || 'Failed to redeem reward.';
-      setActionError(msg);
-      return { success: false, message: msg };
+  const refreshRewards = useCallback(async () => {
+    if (!localStorage.getItem('fixmycity_token')) {
+      setRewardPoints(0);
+      setRewardsSummary(null);
+      return null;
     }
-  };
+    try {
+      const rwMe = await apiClient.get('/rewards/me');
+      if (rwMe && typeof rwMe.balance === 'number') {
+        setRewardPoints(rwMe.balance);
+      }
+      setRewardsSummary(rwMe || null);
+      return rwMe;
+    } catch (e) {
+      setActionError(e.message || 'Failed to load rewards summary.');
+      return null;
+    }
+  }, []);
 
   return (
     <CivicContext.Provider
       value={{
         complaints,
         officers,
-        rewardsCatalog,
         rewardPoints,
-        redeemedRewards,
+        rewardsSummary,
+        refreshRewards,
         adminFeedbacks,
         recentActivities,
         portalContent,
@@ -386,7 +365,6 @@ export const CivicProvider = ({ children }) => {
         submitComplaintFeedback,
         toggleUpvote,
         addComment,
-        redeemReward,
         stats
       }}
     >

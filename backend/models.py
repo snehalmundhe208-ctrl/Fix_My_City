@@ -16,6 +16,9 @@ class User(Base):
     level_no = Column(Integer, nullable=True)
     department = Column(String, nullable=True)
     points_balance = Column(Integer, default=450)
+    leaderboard_opt_in = Column(Boolean, default=False, nullable=False)
+    leaderboard_nickname = Column(String, nullable=True)
+    active_cosmetic_id = Column(String, nullable=True)
     must_change_password = Column(Boolean, default=False, nullable=False)
     otp_failed_attempts = Column(Integer, default=0)
     otp_locked_until = Column(DateTime, nullable=True)
@@ -376,3 +379,61 @@ class Membership(Base):
     level_no = Column(Integer, nullable=True)
     status = Column(String, default="active", nullable=False)  # active | pending | removed
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+
+
+class PointsLedger(Base):
+    __tablename__ = "points_ledger"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    points = Column(Integer, nullable=False)
+    reason = Column(String, nullable=False)
+    complaint_id = Column(String, ForeignKey("complaints.id", ondelete="SET NULL"), nullable=True, index=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+
+
+class RewardBadge(Base):
+    __tablename__ = "reward_badges"
+
+    id = Column(String, primary_key=True)
+    slug = Column(String, unique=True, nullable=False)
+    title = Column(String, nullable=False)
+    description = Column(Text, default="", nullable=False)
+    icon = Column(String, default="Award", nullable=False)
+    rule_key = Column(String, nullable=False)  # reports_count | verified_count | resolved_count | points | streak
+    threshold = Column(Integer, nullable=False, default=1)
+
+
+class UserBadge(Base):
+    __tablename__ = "user_badges"
+    __table_args__ = (
+        UniqueConstraint("user_id", "badge_id", name="uq_user_badge"),
+    )
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    badge_id = Column(String, ForeignKey("reward_badges.id", ondelete="CASCADE"), nullable=False)
+    awarded_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+
+
+class RewardCosmetic(Base):
+    __tablename__ = "reward_cosmetics"
+
+    id = Column(String, primary_key=True)
+    title = Column(String, nullable=False)
+    kind = Column(String, nullable=False)  # mascot_accessory | profile_frame
+    description = Column(Text, default="", nullable=False)
+    min_points = Column(Integer, nullable=False, default=0)
+    badge_color = Column(String, default="#B85D3B", nullable=False)
+
+
+class UserCosmetic(Base):
+    __tablename__ = "user_cosmetics"
+    __table_args__ = (
+        UniqueConstraint("user_id", "cosmetic_id", name="uq_user_cosmetic"),
+    )
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    cosmetic_id = Column(String, ForeignKey("reward_cosmetics.id", ondelete="CASCADE"), nullable=False)
+    unlocked_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)

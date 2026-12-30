@@ -15,6 +15,8 @@ export const ProfileSettingsPage = () => {
   const [name, setName] = useState(currentUser?.name || '');
   const [phone, setPhone] = useState(currentUser?.phone || '');
   const [ward, setWard] = useState(currentUser?.ward || 'Ward 12');
+  const [leaderboardOptIn, setLeaderboardOptIn] = useState(Boolean(currentUser?.leaderboardOptIn));
+  const [leaderboardNickname, setLeaderboardNickname] = useState(currentUser?.leaderboardNickname || '');
 
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileSuccess, setProfileSuccess] = useState(null);
@@ -36,7 +38,7 @@ export const ProfileSettingsPage = () => {
     setProfileError(null);
 
     try {
-      await updateUserProfile({ name, phone, ward });
+      await updateUserProfile({ name, phone, ward, leaderboardOptIn, leaderboardNickname });
       setProfileSuccess('Profile details updated successfully!');
       setTimeout(() => setProfileSuccess(null), 4000);
     } catch (err) {
@@ -207,6 +209,43 @@ export const ProfileSettingsPage = () => {
                   ))}
                 </select>
               </div>
+            </div>
+
+            <div className="pt-2 border-t border-portal-border space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <label htmlFor="leaderboardOptIn" className="portal-label mb-0.5 cursor-pointer">
+                    Show me on Public Recognition Leaderboard
+                  </label>
+                  <p className="portal-helper">
+                    Default is off. Only your public nickname, ward, level, and civic recognition points are shown — never your real name or email.
+                  </p>
+                </div>
+                <input
+                  id="leaderboardOptIn"
+                  type="checkbox"
+                  checked={leaderboardOptIn}
+                  onChange={(e) => setLeaderboardOptIn(e.target.checked)}
+                  className="mt-1 h-5 w-5 rounded border-portal-border text-navy-900 focus:ring-navy-900 cursor-pointer"
+                />
+              </div>
+
+              {leaderboardOptIn && (
+                <div>
+                  <label htmlFor="leaderboardNickname" className="portal-label">
+                    Public Leaderboard Nickname
+                  </label>
+                  <input
+                    id="leaderboardNickname"
+                    type="text"
+                    value={leaderboardNickname}
+                    onChange={(e) => setLeaderboardNickname(e.target.value)}
+                    placeholder="e.g. CivicWatcher_W12"
+                    maxLength={40}
+                    className="portal-input text-sm"
+                  />
+                </div>
+              )}
             </div>
 
             <div className="pt-2">

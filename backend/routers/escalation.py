@@ -470,6 +470,7 @@ async def resolve_complaint_with_proof(
         )
 
     import main as main_module
+    import rewards_engine
     import schemas
 
     now = escalation.utc_now()
@@ -478,6 +479,11 @@ async def resolve_complaint_with_proof(
     c.resolved_at = now
     c.escalation_status = "Resolved"
     main_module._apply_status_to_complaint(db, c, schemas.ComplaintStatus.RESOLVED, clean_note)
+    if not c.master_id:
+        owner = db.query(models.User).filter(models.User.email == c.citizen_email).first()
+        if owner:
+            pts_res = rewards_engine._cfg_int(db, "reward_pts_resolved", 25)
+            rewards_engine.award_points(db, owner, pts_res, f"Complaint resolved (#{c.id})", complaint_id=c.id)
     escalation.notify(db, c.citizen_email, "COMPLAINT_RESOLVED_CONFIRM_7D", c.id)
     db.commit()
     db.refresh(c)
@@ -510,6 +516,7 @@ def citizen_confirm_or_reopen(
         raise HTTPException(status_code=400, detail=f"The {confirm_days}-day confirmation window has expired.")
 
     if req.satisfied:
+        import rewards_engine
         c.status = "Closed"
         db.add(models.TimelineEvent(
             complaint_id=c.id,
@@ -519,6 +526,9 @@ def citizen_confirm_or_reopen(
             description="Citizen confirmed satisfaction with the resolution.",
             order_idx=len(c.timeline_events) + 1,
         ))
+        if not c.master_id:
+            pts_conf = rewards_engine._cfg_int(db, "reward_pts_confirmed", 10)
+            rewards_engine.award_points(db, current_user, pts_conf, f"Resolution confirmed (#{c.id})", complaint_id=c.id)
         escalation.notify(db, f"L{c.current_level or 1}", "CITIZEN_CONFIRMED", c.id)
         db.commit()
         return {"success": True, "status": c.status, "currentLevel": c.current_level}
