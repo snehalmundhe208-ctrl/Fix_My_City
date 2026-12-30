@@ -4,12 +4,13 @@ import { useCivic } from '../../context/CivicContext';
 import { PageHeader } from '../../components/common/PageHeader';
 
 export const AdminOfficersPage = () => {
-  const { officers, addOfficer, removeOfficer } = useCivic();
+  const { officers, addOfficer, removeOfficer, portalContent } = useCivic();
+  const orgWards = portalContent?.orgSettings?.wards || [];
 
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [name, setName] = useState('');
   const [department, setDepartment] = useState('Roads');
-  const [ward, setWard] = useState('Ward 12');
+  const [ward, setWard] = useState('');
   const [phone, setPhone] = useState('');
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
@@ -187,16 +188,29 @@ export const AdminOfficersPage = () => {
               </div>
 
               <div>
-                <label className="portal-label">Assigned Ward</label>
-                <select
-                  value={ward}
-                  onChange={(e) => setWard(e.target.value)}
-                  className="portal-select text-sm"
-                >
-                  {Array.from({ length: 14 }, (_, i) => `Ward ${i + 1}`).map((w) => (
-                    <option key={w} value={w}>{w}</option>
-                  ))}
-                </select>
+                <label className="portal-label">Assigned {portalContent?.orgSettings?.areaLabel || 'Ward'}</label>
+                {orgWards.length > 0 ? (
+                  <select
+                    value={ward}
+                    onChange={(e) => setWard(e.target.value)}
+                    className="portal-select text-sm"
+                    required
+                  >
+                    <option value="">Select {portalContent?.orgSettings?.areaLabel || 'Ward'}</option>
+                    {orgWards.map((w) => (
+                      <option key={w} value={w}>{w}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    value={ward}
+                    onChange={(e) => setWard(e.target.value)}
+                    placeholder={`Enter ${portalContent?.orgSettings?.areaLabel || 'Ward'}`}
+                    className="portal-input text-sm"
+                    required
+                  />
+                )}
               </div>
 
               <div>

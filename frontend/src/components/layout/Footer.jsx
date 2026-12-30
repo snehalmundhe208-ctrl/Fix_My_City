@@ -1,7 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { useCivic } from '../../context/CivicContext';
 
 export const Footer = () => {
+  const { portalContent } = useCivic();
+  const helpline = portalContent?.orgSettings?.helpline;
   return (
     <footer className="bg-[#E9DFD1] text-[#001428] border-t border-[#D8CCB9] pt-14 pb-8">
       <div className="max-w-7xl mx-auto px-4 md:px-8">
@@ -58,7 +61,9 @@ export const Footer = () => {
           {/* Help Centre & Contact */}
           <div className="flex flex-col gap-2.5">
             <h3 className="text-[16px] font-semibold text-[#001428] mb-1">Help Centre &amp; Contact</h3>
-            <span className="text-[13px] text-[#4A3F35]">24x7 Civic Helpline: 1800-120-2255</span>
+            {helpline && (
+              <span className="text-[13px] text-[#4A3F35]">24x7 Civic Helpline: {helpline}</span>
+            )}
             <span className="text-[13px] text-[#4A3F35]">Email: fixmycity.web@gmail.com</span>
             <Link to="/contact" className="text-[13px] text-[#4A3F35] hover:text-[#001428] transition-colors">
               Central Citizen Services Center

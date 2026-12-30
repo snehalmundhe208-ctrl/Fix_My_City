@@ -9,12 +9,18 @@ import { PageHeader } from '../components/common/PageHeader';
 
 export const ProfileSettingsPage = () => {
   const { currentUser, updateUserProfile, changeUserPassword } = useAuth();
-  const { rewardPoints } = useCivic();
+  const { rewardPoints, portalContent } = useCivic();
+  const orgWards = Array.from(
+    new Set([
+      ...(portalContent?.orgSettings?.wards || []),
+      ...(currentUser?.ward ? [currentUser.ward] : []),
+    ])
+  );
 
   // Profile Form State
   const [name, setName] = useState(currentUser?.name || '');
   const [phone, setPhone] = useState(currentUser?.phone || '');
-  const [ward, setWard] = useState(currentUser?.ward || 'Ward 12');
+  const [ward, setWard] = useState(currentUser?.ward || '');
   const [leaderboardOptIn, setLeaderboardOptIn] = useState(Boolean(currentUser?.leaderboardOptIn));
   const [leaderboardNickname, setLeaderboardNickname] = useState(currentUser?.leaderboardNickname || '');
 
@@ -199,15 +205,26 @@ export const ProfileSettingsPage = () => {
               </label>
               <div className="relative">
                 <MapPin className="w-4 h-4 text-portal-textMuted absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
-                <select
-                  value={ward}
-                  onChange={(e) => setWard(e.target.value)}
-                  className="portal-select pl-10 text-sm"
-                >
-                  {Array.from({ length: 14 }, (_, i) => `Ward ${i + 1}`).map(w => (
-                    <option key={w} value={w}>{w}</option>
-                  ))}
-                </select>
+                {orgWards.length > 0 ? (
+                  <select
+                    value={ward}
+                    onChange={(e) => setWard(e.target.value)}
+                    className="portal-select pl-10 text-sm"
+                  >
+                    <option value="">Select {portalContent?.orgSettings?.areaLabel || 'Ward'}</option>
+                    {orgWards.map(w => (
+                      <option key={w} value={w}>{w}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    value={ward}
+                    onChange={(e) => setWard(e.target.value)}
+                    placeholder={`Enter ${portalContent?.orgSettings?.areaLabel || 'Ward'}`}
+                    className="portal-input pl-10 text-sm"
+                  />
+                )}
               </div>
             </div>
 

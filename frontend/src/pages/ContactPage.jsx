@@ -1,8 +1,12 @@
 import React, { useState } from 'react';
 import { Phone, Mail, MapPin, Send, CheckCircle2 } from 'lucide-react';
 import { PageHeader } from '../components/common/PageHeader';
+import { useCivic } from '../context/CivicContext';
 
 export const ContactPage = () => {
+  const { portalContent } = useCivic();
+  const helpline = portalContent?.orgSettings?.helpline;
+  const orgEmail = portalContent?.orgSettings?.email || 'fixmycity.web@gmail.com';
   const [submitted, setSubmitted] = useState(false);
 
   const handleSubmit = (e) => {
@@ -31,7 +35,7 @@ export const ContactPage = () => {
             </div>
             <div>
               <p className="text-xs font-bold text-portal-text">24x7 Toll Free Helpline</p>
-              <p className="text-sm font-bold text-navy-800">1800-120-2255</p>
+              <p className="text-sm font-bold text-navy-800">{helpline || 'Available via organization settings'}</p>
               <p className="text-xs text-portal-textMuted">Accessible from all cellular operators nationwide</p>
             </div>
           </div>
@@ -42,7 +46,7 @@ export const ContactPage = () => {
             </div>
             <div>
               <p className="text-xs font-bold text-portal-text">Email Escalation Desk</p>
-              <p className="text-sm font-bold text-navy-800">fixmycity.web@gmail.com</p>
+              <p className="text-sm font-bold text-navy-800">{orgEmail}</p>
               <p className="text-xs text-portal-textMuted">4-hour email response turnaround</p>
             </div>
           </div>

@@ -57,7 +57,7 @@ export const BackendOfflineBanner = () => {
           <ServerOff className="w-4 h-4 text-white shrink-0 animate-pulse" />
           <span className="font-bold">Backend Offline:</span>
           <span>
-            API unreachable at <code className="bg-red-800/80 px-1.5 py-0.5 rounded font-mono">http://127.0.0.1:8000</code>.
+            API unreachable at <code className="bg-red-800/80 px-1.5 py-0.5 rounded font-mono">{import.meta.env.VITE_API_URL || '/api'}</code>.
           </span>
           <span className="hidden md:inline text-red-200">
             Start backend with <code className="bg-red-800/80 px-1.5 py-0.5 rounded font-mono">python -m uvicorn main:app</code>.

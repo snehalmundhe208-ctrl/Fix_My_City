@@ -110,16 +110,18 @@ export const CitizenLayout = () => {
         </nav>
 
         {/* Ward Helpline Card */}
-        <div className="rounded-[16px] bg-[#FAF6F0] p-4 border border-[#D8CCB9] flex flex-col gap-1.5">
-          <div className="flex items-center gap-1.5 text-[#4A3F35]">
-            <Headphones className="w-4 h-4" aria-hidden="true" />
-            <span className="text-[12px] font-semibold">24x7 Ward Helpline</span>
+        {portalContent?.orgSettings?.helpline && (
+          <div className="rounded-[16px] bg-[#FAF6F0] p-4 border border-[#D8CCB9] flex flex-col gap-1.5">
+            <div className="flex items-center gap-1.5 text-[#4A3F35]">
+              <Headphones className="w-4 h-4" aria-hidden="true" />
+              <span className="text-[12px] font-semibold">24x7 {portalContent?.orgSettings?.areaLabel || 'Ward'} Helpline</span>
+            </div>
+            <span className="text-[20px] font-bold text-[#001428] tabular-nums">{portalContent.orgSettings.helpline}</span>
+            <span className="text-[12px] text-[#4A3F35]">
+              Municipal Control Room{currentUser?.ward ? `, ${currentUser.ward}` : ''}
+            </span>
           </div>
-          <span className="text-[20px] font-bold text-[#001428] tabular-nums">1533 · Toll Free</span>
-          <span className="text-[12px] text-[#4A3F35]">
-            Municipal Control Room{currentUser?.ward ? `, ${currentUser.ward}` : ''}
-          </span>
-        </div>
+        )}
       </div>
 
       {/* Citizen Profile Footer */}

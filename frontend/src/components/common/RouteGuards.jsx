@@ -64,11 +64,39 @@ export const RequireAdmin = ({ children }) => {
   return children;
 };
 
+export const RequireRoles = ({ allowedRoles = [], children }) => {
+  const { isAuthenticated, currentUser } = useAuth();
+  const location = useLocation();
+
+  if (!isAuthenticated) {
+    const returnUrl = encodeURIComponent(location.pathname + location.search);
+    return <Navigate to={`/login?redirect=${returnUrl}`} replace />;
+  }
+
+  if (!allowedRoles.includes(currentUser?.role || '')) {
+    return <AccessDenied403 />;
+  }
+
+  return children;
+};
+
+export const RequireSuperAdmin = ({ children }) => (
+  <RequireRoles allowedRoles={['SuperAdmin', 'Admin']}>{children}</RequireRoles>
+);
+
+export const RequireOfficer = ({ children }) => (
+  <RequireRoles allowedRoles={['Officer', 'SuperAdmin', 'Admin']}>{children}</RequireRoles>
+);
+
+export const RequireAuditor = ({ children }) => (
+  <RequireRoles allowedRoles={['Auditor', 'SuperAdmin', 'Admin']}>{children}</RequireRoles>
+);
+
 /**
  * Redirects authenticated users away from guest-only pages like /login and /register.
  */
 export const GuestOnly = ({ children }) => {
-  const { isAuthenticated, isAdmin } = useAuth();
+  const { isAuthenticated, isAdmin, isAuditor, isOfficer } = useAuth();
   const location = useLocation();
 
   if (isAuthenticated) {
@@ -77,7 +105,8 @@ export const GuestOnly = ({ children }) => {
     if (redirect) {
       return <Navigate to={redirect} replace />;
     }
-    return <Navigate to={isAdmin ? "/admin" : "/dashboard"} replace />;
+    const target = isAuditor ? "/admin/auditor" : isOfficer ? "/admin/escalation" : isAdmin ? "/admin" : "/dashboard";
+    return <Navigate to={target} replace />;
   }
 
   return children;

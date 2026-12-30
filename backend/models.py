@@ -15,7 +15,7 @@ class User(Base):
     role = Column(String, default="Citizen") # "Citizen" | "Officer" | "Auditor" | "SuperAdmin"
     level_no = Column(Integer, nullable=True)
     department = Column(String, nullable=True)
-    points_balance = Column(Integer, default=450)
+    points_balance = Column(Integer, default=0)
     leaderboard_opt_in = Column(Boolean, default=False, nullable=False)
     leaderboard_nickname = Column(String, nullable=True)
     active_cosmetic_id = Column(String, nullable=True)

@@ -1,7 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { useCivic } from '../../context/CivicContext';
 
 export const TopBar = () => {
+  const { portalContent } = useCivic();
+  const helpline = portalContent?.orgSettings?.helpline;
   return (
     <div className="w-full select-none">
       {/* Thin civic strip */}
@@ -32,13 +35,17 @@ export const TopBar = () => {
             >
               Citizen Charter
             </Link>
-            <span className="text-navy-200/40 hidden md:inline" aria-hidden="true">|</span>
-            <Link
-              to="/contact"
-              className="hidden md:inline-flex items-center min-h-[36px] px-1.5 text-xs text-gray-200 hover:text-white hover:underline"
-            >
-              Helpline: 1800-120-2255
-            </Link>
+            {helpline && (
+              <>
+                <span className="text-navy-200/40 hidden md:inline" aria-hidden="true">|</span>
+                <Link
+                  to="/contact"
+                  className="hidden md:inline-flex items-center min-h-[36px] px-1.5 text-xs text-gray-200 hover:text-white hover:underline"
+                >
+                  Helpline: {helpline}
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </div>

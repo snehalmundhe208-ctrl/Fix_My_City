@@ -14,7 +14,7 @@ import { useAuth } from '../context/AuthContext';
 export const CommunityComplaintsPage = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { complaints, addComment, loading } = useCivic();
+  const { complaints, addComment, loading, portalContent } = useCivic();
   const { currentUser, isAuthenticated, isCitizen, isAdmin } = useAuth();
 
   const urlCategory = searchParams.get('category');
@@ -28,7 +28,7 @@ export const CommunityComplaintsPage = () => {
   const [commentError, setCommentError] = useState('');
   const [commentSubmitting, setCommentSubmitting] = useState(false);
 
-  const wards = ['All', 'Ward 12', 'Ward 5', 'Ward 8', 'Ward 14', 'Ward 3'];
+  const wards = ['All', ...(portalContent?.orgSettings?.wards || [])];
   const categories = ['All', 'Garbage', 'Roads', 'Drainage', 'Streetlights', 'Water Supply'];
 
   // Filtering

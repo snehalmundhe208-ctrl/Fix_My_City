@@ -17,7 +17,14 @@ export const CivicProvider = ({ children }) => {
   const [portalContent, setPortalContent] = useState({
     categories: [],
     announcements: [],
-    testimonials: []
+    testimonials: [],
+    orgSettings: {
+      areaLabel: 'Ward',
+      helpline: '',
+      email: '',
+      wards: [],
+      mapCenter: null,
+    },
   });
   const [stats, setStats] = useState({
     total: 0,
@@ -55,9 +62,18 @@ export const CivicProvider = ({ children }) => {
     setError(null);
     setStatsError(null);
 
+    let activeRole = null;
+    try {
+      activeRole = JSON.parse(localStorage.getItem('fixmycity_user') || 'null')?.role || null;
+    } catch {
+      activeRole = null;
+    }
+    const isStaffUser = ['SuperAdmin', 'Officer', 'Auditor', 'Admin'].includes(activeRole);
+    const hasToken = !!localStorage.getItem('fixmycity_token');
+
     const [complaintsResult, officersResult, statsResult, portalResult] = await Promise.allSettled([
       apiClient.get('/complaints'),
-      apiClient.get('/officers'),
+      hasToken && isStaffUser ? apiClient.get('/officers') : Promise.resolve([]),
       apiClient.get('/stats'),
       apiClient.get('/portal/content')
     ]);
@@ -83,7 +99,14 @@ export const CivicProvider = ({ children }) => {
       setPortalContent({
         categories: Array.isArray(portalResult.value.categories) ? portalResult.value.categories : [],
         announcements: Array.isArray(portalResult.value.announcements) ? portalResult.value.announcements : [],
-        testimonials: Array.isArray(portalResult.value.testimonials) ? portalResult.value.testimonials : []
+        testimonials: Array.isArray(portalResult.value.testimonials) ? portalResult.value.testimonials : [],
+        orgSettings: portalResult.value.orgSettings || {
+          areaLabel: 'Ward',
+          helpline: '',
+          email: '',
+          wards: [],
+          mapCenter: null,
+        },
       });
     }
 
@@ -124,7 +147,7 @@ export const CivicProvider = ({ children }) => {
 
   useEffect(() => {
     refreshComplaints();
-  }, [refreshComplaints, isAuthenticated, currentUser?.email]);
+  }, [refreshComplaints, isAuthenticated, currentUser?.email, currentUser?.role]);
 
   const clearActionError = () => setActionError(null);
 

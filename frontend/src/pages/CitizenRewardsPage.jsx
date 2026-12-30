@@ -134,7 +134,7 @@ export const CitizenRewardsPage = () => {
     setDownloadingCert(true);
     try {
       const token = localStorage.getItem('fixmycity_token');
-      const baseUrl = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api';
+      const baseUrl = import.meta.env.VITE_API_URL || '/api';
       const resp = await fetch(`${baseUrl}/rewards/certificate`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });

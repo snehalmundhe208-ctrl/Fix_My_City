@@ -1,4 +1,5 @@
 import io
+import json
 import math
 import os
 import re
@@ -58,8 +59,8 @@ def ensure_user_points_column():
     with engine.begin() as conn:
         user_cols = {col["name"] for col in inspector.get_columns("users")}
         if "points_balance" not in user_cols:
-            conn.execute(text("ALTER TABLE users ADD COLUMN points_balance INTEGER DEFAULT 450"))
-        conn.execute(text("UPDATE users SET points_balance = 450 WHERE points_balance IS NULL"))
+            conn.execute(text("ALTER TABLE users ADD COLUMN points_balance INTEGER DEFAULT 0"))
+        conn.execute(text("UPDATE users SET points_balance = 0 WHERE points_balance IS NULL"))
 
 
 def ensure_otp_security_columns():
@@ -1010,7 +1011,7 @@ def register(req: schemas.RegisterRequest, db: Session = Depends(get_db)):
         phone=phone_digits,
         ward=(req.ward or "").strip() or "Ward 12",
         role="Citizen",
-        points_balance=100,
+        points_balance=0,
     )
     db.add(new_user)
     db.flush()
@@ -1807,25 +1808,27 @@ def _is_complaint_sla_eligible(c: models.Complaint) -> bool:
 # Citizen cannot call these endpoints -> 403 Forbidden
 @app.get("/api/officers")
 def list_officers(
-    org: models.Organization = Depends(tenancy.get_optional_org),
+    org: models.Organization = Depends(tenancy.get_current_org),
+    mem: models.Membership = Depends(tenancy.get_current_membership),
     db: Session = Depends(get_db),
-    current_user: Optional[models.User] = Depends(get_optional_user),
+    current_user: models.User = Depends(get_current_user),
 ):
-    is_admin = bool(current_user and current_user.role in STAFF_ROLES)
+    if mem.role not in ("OrgAdmin", "Officer", "Auditor") and current_user.role not in STAFF_ROLES:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Forbidden: Officer, Auditor, OrgAdmin, or SuperAdmin role required",
+        )
     officers = db.query(models.Officer).filter(models.Officer.org_id == org.id).all()
     results = []
     for off in officers:
-        item = {
+        results.append({
             "id": off.id,
             "name": off.name,
             "department": off.department,
             "ward": off.ward,
             "activeCases": max(0, off.active_cases or 0),
             "isActive": bool(True if off.is_active is None else off.is_active),
-        }
-        if is_admin:
-            item["phone"] = off.phone
-        results.append(item)
+        })
     return results
 
 
@@ -2430,6 +2433,31 @@ def get_portal_content(
     categories = db.query(models.ServiceCategory).filter(models.ServiceCategory.org_id == org.id).all()
     announcements = db.query(models.Announcement).filter(models.Announcement.org_id == org.id).all()
     testimonials = db.query(models.Testimonial).all()
+
+    try:
+        org_settings_raw = json.loads(org.settings_json or "{}")
+        if not isinstance(org_settings_raw, dict):
+            org_settings_raw = {}
+    except Exception:
+        org_settings_raw = {}
+
+    configured_wards = org_settings_raw.get("wards")
+    if isinstance(configured_wards, list) and any(str(w).strip() for w in configured_wards):
+        wards_list = [str(w).strip() for w in configured_wards if str(w).strip()]
+    else:
+        ward_set = set()
+        for (w,) in db.query(models.Complaint.ward).filter(models.Complaint.org_id == org.id).distinct().all():
+            if w and str(w).strip():
+                ward_set.add(str(w).strip())
+        for (w,) in db.query(models.Officer.ward).filter(models.Officer.org_id == org.id).distinct().all():
+            if w and str(w).strip():
+                ward_set.add(str(w).strip())
+        wards_list = sorted(ward_set)
+
+    map_center = org_settings_raw.get("map_center")
+    if not (isinstance(map_center, dict) and map_center.get("lat") is not None and map_center.get("lng") is not None):
+        map_center = None
+
     return {
         "categories": [
             {
@@ -2456,6 +2484,16 @@ def get_portal_content(
             }
             for tm in testimonials
         ],
+        "orgSettings": {
+            "id": org.id,
+            "name": org.name,
+            "slug": org.slug,
+            "areaLabel": org_settings_raw.get("area_label") or "Ward",
+            "helpline": org_settings_raw.get("helpline") or "",
+            "email": org_settings_raw.get("email") or "",
+            "wards": wards_list,
+            "mapCenter": map_center,
+        },
     }
 
 

@@ -2,10 +2,13 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, PhoneCall, Send, Sparkles, AlertCircle, Minus, X } from 'lucide-react';
 import { apiClient } from '../../api/client';
+import { useCivic } from '../../context/CivicContext';
 import { Mascot } from './Mascot';
 
 export const CityAssistChat = () => {
   const navigate = useNavigate();
+  const { portalContent } = useCivic();
+  const helpline = portalContent?.orgSettings?.helpline;
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([
     { sender: 'bot', text: 'Hi there! Ask me about civic SLA timelines, reporting, rewards, or check your complaint status.', sources: [] }
@@ -188,13 +191,15 @@ export const CityAssistChat = () => {
               </button>
             </form>
 
-            <div className="px-3 py-2 bg-navy-800 text-white rounded-[3px] flex items-center gap-2.5 text-xs">
-              <PhoneCall className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
-              <div className="flex items-center justify-between flex-1 gap-2">
-                <span className="text-gray-200 font-medium">24x7 Helpline</span>
-                <span className="text-amber-300 font-bold">1800-120-2255</span>
+            {helpline && (
+              <div className="px-3 py-2 bg-navy-800 text-white rounded-[3px] flex items-center gap-2.5 text-xs">
+                <PhoneCall className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
+                <div className="flex items-center justify-between flex-1 gap-2">
+                  <span className="text-gray-200 font-medium">24x7 Helpline</span>
+                  <span className="text-amber-300 font-bold">{helpline}</span>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
       )}

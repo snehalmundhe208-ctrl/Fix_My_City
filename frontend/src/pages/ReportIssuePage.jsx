@@ -33,8 +33,14 @@ const RecenterMap = ({ lat, lng }) => {
 export const ReportIssuePage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { addComplaint, checkDuplicates } = useCivic();
+  const { addComplaint, checkDuplicates, portalContent } = useCivic();
   const { currentUser } = useAuth();
+  const orgWards = Array.from(
+    new Set([
+      ...(portalContent?.orgSettings?.wards || []),
+      ...(currentUser?.ward ? [currentUser.ward] : []),
+    ])
+  );
 
   const initialCat = searchParams.get('cat') || 'roads';
 
@@ -51,7 +57,7 @@ export const ReportIssuePage = () => {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState('');
-  const [ward, setWard] = useState(currentUser?.ward || 'Ward 12');
+  const [ward, setWard] = useState(currentUser?.ward || '');
   const [contact, setContact] = useState(currentUser?.phone || '');
   const [urgency, setUrgency] = useState('Medium');
   const [uploadedFile, setUploadedFile] = useState(null);
@@ -480,19 +486,30 @@ export const ReportIssuePage = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="portal-label">
-                Ward Jurisdiction
+                {portalContent?.orgSettings?.areaLabel || 'Ward'} Jurisdiction
               </label>
-              <select
-                value={ward}
-                onChange={(e) => setWard(e.target.value)}
-                className="portal-select text-sm"
-              >
-                <option value="Ward 12">Ward 12 — Swargate / Market Yard</option>
-                <option value="Ward 5">Ward 5 — Shivajinagar / Central</option>
-                <option value="Ward 8">Ward 8 — Kothrud / Paud Road</option>
-                <option value="Ward 14">Ward 14 — Kalyani Nagar / East</option>
-                <option value="Ward 3">Ward 3 — Hadapsar / South</option>
-              </select>
+              {orgWards.length > 0 ? (
+                <select
+                  value={ward}
+                  onChange={(e) => setWard(e.target.value)}
+                  className="portal-select text-sm"
+                  required
+                >
+                  <option value="">Select {portalContent?.orgSettings?.areaLabel || 'Ward'}</option>
+                  {orgWards.map((w) => (
+                    <option key={w} value={w}>{w}</option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  value={ward}
+                  onChange={(e) => setWard(e.target.value)}
+                  placeholder={`Enter ${portalContent?.orgSettings?.areaLabel || 'Ward'}`}
+                  className="portal-input text-sm"
+                  required
+                />
+              )}
             </div>
 
             <div>

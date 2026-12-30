@@ -17,7 +17,7 @@ const MapResizer = ({ bounds }) => {
 };
 
 export const CivicIssueMap = () => {
-  const { complaints, refreshComplaints } = useCivic();
+  const { complaints, refreshComplaints, portalContent } = useCivic();
   const [statusFilter, setStatusFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
 
@@ -101,11 +101,36 @@ export const CivicIssueMap = () => {
 
       {/* Map Content */}
       <div className="flex-1 relative z-0">
-        <MapContainer 
-          center={[19.0760, 72.8777]} // Mumbai
-          zoom={11} 
-          style={{ height: '100%', width: '100%' }}
-        >
+        {(() => {
+          const orgMapCenter = portalContent?.orgSettings?.mapCenter;
+          const computedCenter =
+            orgMapCenter && orgMapCenter.lat != null && orgMapCenter.lng != null
+              ? [Number(orgMapCenter.lat), Number(orgMapCenter.lng)]
+              : mapComplaints.length > 0
+                ? [
+                    mapComplaints.reduce((acc, c) => acc + Number(c.latitude), 0) / mapComplaints.length,
+                    mapComplaints.reduce((acc, c) => acc + Number(c.longitude), 0) / mapComplaints.length,
+                  ]
+                : null;
+
+          if (!computedCenter) {
+            return (
+              <div className="h-full w-full flex flex-col items-center justify-center bg-gray-50 text-gray-500 p-6 text-center">
+                <MapPin className="w-8 h-8 mb-2 text-gray-400" />
+                <p className="text-sm font-semibold text-navy-900">No geo-tagged complaints to display</p>
+                <p className="text-xs text-gray-500 mt-1">
+                  Map center will appear automatically from organization settings or geo-tagged complaints.
+                </p>
+              </div>
+            );
+          }
+
+          return (
+            <MapContainer
+              center={computedCenter}
+              zoom={orgMapCenter?.zoom || 11}
+              style={{ height: '100%', width: '100%' }}
+            >
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -160,7 +185,9 @@ export const CivicIssueMap = () => {
             </CircleMarker>
           ))}
           <MapResizer bounds={bounds} />
-        </MapContainer>
+            </MapContainer>
+          );
+        })()}
 
         {/* Legend Overlay */}
         <div className="absolute bottom-4 left-4 bg-white/90 backdrop-blur-sm p-3 rounded-lg border border-gray-200 shadow-sm z-[1000] text-[10px] space-y-2">

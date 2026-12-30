@@ -7,7 +7,16 @@ import { CitizenLayout } from './components/layout/CitizenLayout';
 import { AdminLayout } from './components/layout/AdminLayout';
 
 // Route Guards & Common
-import { RequireAuth, RequireCitizen, RequireAdmin, GuestOnly } from './components/common/RouteGuards';
+import {
+  RequireAuth,
+  RequireCitizen,
+  RequireAdmin,
+  RequireSuperAdmin,
+  RequireOfficer,
+  RequireAuditor,
+  RequireRoles,
+  GuestOnly,
+} from './components/common/RouteGuards';
 import { AccessDenied403 } from './components/common/AccessDenied403';
 
 // Public Pages
@@ -103,15 +112,15 @@ function App() {
           </RequireAdmin>
         }
       >
-        <Route path="/admin" element={<AdminOverviewPage />} />
-        <Route path="/admin/escalation" element={<AdminEscalationQueuePage />} />
-        <Route path="/admin/escalation-settings" element={<AdminEscalationSettingsPage />} />
-        <Route path="/admin/auditor" element={<AdminAuditorPage />} />
-        <Route path="/admin/model-card" element={<AdminModelCardPage />} />
-        <Route path="/admin/queue" element={<AdminQueuePage />} />
-        <Route path="/admin/officers" element={<AdminOfficersPage />} />
-        <Route path="/admin/citizens" element={<AdminCitizensPage />} />
-        <Route path="/admin/reports" element={<AdminReportsPage />} />
+        <Route path="/admin" element={<RequireSuperAdmin><AdminOverviewPage /></RequireSuperAdmin>} />
+        <Route path="/admin/escalation" element={<RequireRoles allowedRoles={['SuperAdmin', 'Admin', 'Officer', 'Auditor']}><AdminEscalationQueuePage /></RequireRoles>} />
+        <Route path="/admin/escalation-settings" element={<RequireSuperAdmin><AdminEscalationSettingsPage /></RequireSuperAdmin>} />
+        <Route path="/admin/auditor" element={<RequireAuditor><AdminAuditorPage /></RequireAuditor>} />
+        <Route path="/admin/model-card" element={<RequireRoles allowedRoles={['SuperAdmin', 'Admin', 'Officer', 'Auditor']}><AdminModelCardPage /></RequireRoles>} />
+        <Route path="/admin/queue" element={<RequireOfficer><AdminQueuePage /></RequireOfficer>} />
+        <Route path="/admin/officers" element={<RequireSuperAdmin><AdminOfficersPage /></RequireSuperAdmin>} />
+        <Route path="/admin/citizens" element={<RequireSuperAdmin><AdminCitizensPage /></RequireSuperAdmin>} />
+        <Route path="/admin/reports" element={<RequireSuperAdmin><AdminReportsPage /></RequireSuperAdmin>} />
       </Route>
 
       {/* Fallback */}
