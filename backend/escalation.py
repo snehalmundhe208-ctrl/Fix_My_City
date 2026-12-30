@@ -156,6 +156,7 @@ def compute_level_deadline(
     level_no: int,
     start_utc: Optional[datetime] = None,
     upvotes: int = 0,
+    org_id: str = "default",
 ) -> datetime:
     base = ensure_utc(start_utc) or utc_now()
     duration: Optional[timedelta] = None
@@ -171,15 +172,24 @@ def compute_level_deadline(
 
     if duration is None:
         cat_clean = (category or "").strip()
+        target_org_id = (org_id or "default").strip() or "default"
         sla_row = (
             db.query(models.EscalationSLA)
-            .filter(models.EscalationSLA.category == cat_clean, models.EscalationSLA.level_no == level_no)
+            .filter(
+                models.EscalationSLA.org_id == target_org_id,
+                models.EscalationSLA.category == cat_clean,
+                models.EscalationSLA.level_no == level_no,
+            )
             .first()
         )
         if not sla_row:
             sla_row = (
                 db.query(models.EscalationSLA)
-                .filter(models.EscalationSLA.category == "Default", models.EscalationSLA.level_no == level_no)
+                .filter(
+                    models.EscalationSLA.org_id == target_org_id,
+                    models.EscalationSLA.category == "Default",
+                    models.EscalationSLA.level_no == level_no,
+                )
                 .first()
             )
         hours = float(sla_row.deadline_hours) if sla_row else 48.0
@@ -208,7 +218,9 @@ def apply_upvote_deadline_reduction(
     now = ensure_utc(now_utc) or utc_now()
     cur_lvl = c.current_level or 1
     start_utc = _get_level_start_utc(db, c)
-    reduced_deadline = compute_level_deadline(db, c.category, cur_lvl, start_utc, upvotes=c.upvotes or 0)
+    reduced_deadline = compute_level_deadline(
+        db, c.category, cur_lvl, start_utc, upvotes=c.upvotes or 0, org_id=c.org_id or "default"
+    )
     target_deadline = max(now, reduced_deadline)
 
     current_deadline = ensure_utc(c.level_deadline)
@@ -269,12 +281,21 @@ def process_escalations(db: Session, now_utc: Optional[datetime] = None) -> dict
         )
         candidates = q.all() if is_sqlite else q.with_for_update().all()
 
-        levels_map = {
-            lvl.level_no: lvl
-            for lvl in db.query(models.EscalationLevel).order_by(models.EscalationLevel.level_no.asc()).all()
+        orgs_map = {
+            o.id: o
+            for o in db.query(models.Organization).all()
         }
+        levels_by_org = {}
+        for lvl in db.query(models.EscalationLevel).order_by(models.EscalationLevel.level_no.asc()).all():
+            levels_by_org.setdefault(lvl.org_id or "default", {})[lvl.level_no] = lvl
 
         for c in candidates:
+            c_org_id = c.org_id or "default"
+            c_org = orgs_map.get(c_org_id)
+            if c_org and c_org.tracking_only:
+                continue
+
+            levels_map = levels_by_org.get(c_org_id, {})
             deadline = ensure_utc(c.level_deadline)
             if deadline is None:
                 continue
@@ -308,7 +329,9 @@ def process_escalations(db: Session, now_utc: Optional[datetime] = None) -> dict
                     outside_count += 1
                 else:
                     next_lvl_no = next_lvl_obj.level_no
-                    new_deadline = compute_level_deadline(db, c.category, next_lvl_no, now, upvotes=c.upvotes or 0)
+                    new_deadline = compute_level_deadline(
+                        db, c.category, next_lvl_no, now, upvotes=c.upvotes or 0, org_id=c_org_id
+                    )
                     reason = f"SLA deadline missed at L{cur_lvl_no} ({cur_lvl_obj.designation if cur_lvl_obj else f'L{cur_lvl_no}'}); auto-escalated to L{next_lvl_no} ({next_lvl_obj.designation})"
                     c.current_level = next_lvl_no
                     c.level_deadline = new_deadline

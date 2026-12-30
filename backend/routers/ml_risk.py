@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 import models
+import tenancy
 from auth_utils import require_staff, require_superadmin
 from database import get_db
 from ml.predict import (
@@ -18,10 +19,15 @@ router = APIRouter(tags=["ML Risk"])
 @router.get("/api/admin/complaints/{complaint_id}/risk")
 def get_complaint_breach_risk(
     complaint_id: str,
+    org: models.Organization = Depends(tenancy.get_current_org),
     db: Session = Depends(get_db),
     staff_user: models.User = Depends(require_staff),
 ):
-    c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+    c = (
+        db.query(models.Complaint)
+        .filter(models.Complaint.id == complaint_id.upper(), models.Complaint.org_id == org.id)
+        .first()
+    )
     if not c:
         raise HTTPException(status_code=404, detail="Complaint not found")
     try:
@@ -32,10 +38,11 @@ def get_complaint_breach_risk(
 
 @router.get("/api/admin/ml/risk-scores")
 def get_all_complaint_risk_scores(
+    org: models.Organization = Depends(tenancy.get_current_org),
     db: Session = Depends(get_db),
     staff_user: models.User = Depends(require_staff),
 ):
-    complaints = db.query(models.Complaint).all()
+    complaints = db.query(models.Complaint).filter(models.Complaint.org_id == org.id).all()
     try:
         scores = predict_batch_risks(db, complaints)
         return {"available": True, "scores": scores}

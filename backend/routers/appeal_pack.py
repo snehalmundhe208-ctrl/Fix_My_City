@@ -5,6 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 import models
+import tenancy
 from appeal_pdf import build_appeal_pack_pdf
 from auth_utils import get_current_user, require_superadmin
 from database import get_db
@@ -59,10 +60,15 @@ def update_external_redressal_options(
 @router.get("/api/complaints/{complaint_id}/appeal-pack")
 def download_appeal_pack(
     complaint_id: str,
+    org: models.Organization = Depends(tenancy.get_current_org),
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
-    c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+    c = (
+        db.query(models.Complaint)
+        .filter(models.Complaint.id == complaint_id.upper(), models.Complaint.org_id == org.id)
+        .first()
+    )
     if not c:
         raise HTTPException(status_code=404, detail="Complaint not found")
 

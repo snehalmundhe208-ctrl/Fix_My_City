@@ -211,13 +211,16 @@ ensure_reward_security_schema()
 ensure_bugfix_schema_migrations()
 import asyncio
 import escalation
+import tenancy
 from routers.escalation import router as escalation_router
 from routers.appeal_pack import router as appeal_pack_router
 from routers.meta import router as meta_router
 from routers.ml_risk import router as ml_risk_router
+from routers.orgs import router as orgs_router
 
 ensure_complaint_status_migration()
 escalation.ensure_escalation_schema_migrations()
+tenancy.ensure_multitenant_schema_migrations()
 seed_database()
 ensure_complaint_status_migration()
 ensure_officer_workload_consistency()
@@ -232,6 +235,7 @@ app.include_router(escalation_router)
 app.include_router(appeal_pack_router)
 app.include_router(meta_router)
 app.include_router(ml_risk_router)
+app.include_router(orgs_router)
 
 
 @app.on_event("startup")
@@ -1002,6 +1006,14 @@ def register(req: schemas.RegisterRequest, db: Session = Depends(get_db)):
     )
     db.add(new_user)
     db.flush()
+    if db.query(models.Organization).filter(models.Organization.id == "default").first():
+        db.add(models.Membership(
+            user_id=new_user.id,
+            org_id="default",
+            role="Citizen",
+            status="active",
+        ))
+        db.flush()
 
     _issue_and_email_otp(new_user, db, purpose="Registration Verification")
     db.refresh(new_user)
@@ -1152,10 +1164,11 @@ def list_complaints(
     ward: Optional[str] = None,
     status: Optional[str] = None,
     search: Optional[str] = None,
+    org: models.Organization = Depends(tenancy.get_optional_org),
     db: Session = Depends(get_db),
     current_user: Optional[models.User] = Depends(get_optional_user),
 ):
-    query = db.query(models.Complaint)
+    query = db.query(models.Complaint).filter(models.Complaint.org_id == org.id)
 
     if category and category.lower() != "all":
         query = query.filter(models.Complaint.category.ilike(f"%{category}%"))
@@ -1235,6 +1248,7 @@ def _parse_optional_coordinate(value, min_val: float, max_val: float, label: str
 @app.post("/api/complaints")
 async def create_complaint(
     request: Request,
+    org: models.Organization = Depends(tenancy.get_current_org),
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
@@ -1353,6 +1367,7 @@ async def create_complaint(
 
     new_c = models.Complaint(
         id=complaint_id,
+        org_id=org.id,
         title=target_title,
         category=category,
         description=description,
@@ -1376,8 +1391,8 @@ async def create_complaint(
         created_at=now_utc,
         master_id=master_id,
         current_level=1,
-        level_deadline=escalation.compute_level_deadline(db, category, 1, now_utc),
-        escalation_status="Active",
+        level_deadline=None if org.tracking_only else escalation.compute_level_deadline(db, category, 1, now_utc, org_id=org.id),
+        escalation_status="Tracking Only" if org.tracking_only else "Active",
     )
     db.add(new_c)
     db.flush()
@@ -1506,10 +1521,15 @@ def mark_all_notifications_read(
 @app.get("/api/complaints/{complaint_id}")
 def get_complaint(
     complaint_id: str,
+    org: models.Organization = Depends(tenancy.get_optional_org),
     db: Session = Depends(get_db),
     current_user: Optional[models.User] = Depends(get_optional_user),
 ):
-    c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+    c = (
+        db.query(models.Complaint)
+        .filter(models.Complaint.id == complaint_id.upper(), models.Complaint.org_id == org.id)
+        .first()
+    )
     if not c:
         raise HTTPException(status_code=404, detail="Complaint ticket not found")
     if current_user and current_user.role == "Officer":
@@ -1520,10 +1540,15 @@ def get_complaint(
 @app.post("/api/complaints/{complaint_id}/upvote")
 def upvote_complaint(
     complaint_id: str,
+    org: models.Organization = Depends(tenancy.get_current_org),
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
-    c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+    c = (
+        db.query(models.Complaint)
+        .filter(models.Complaint.id == complaint_id.upper(), models.Complaint.org_id == org.id)
+        .first()
+    )
     if not c:
         raise HTTPException(status_code=404, detail="Complaint not found")
 
@@ -1562,10 +1587,15 @@ def upvote_complaint(
 def add_comment(
     complaint_id: str,
     req: schemas.AddCommentRequest,
+    org: models.Organization = Depends(tenancy.get_current_org),
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user) # Must be authenticated
 ):
-    c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+    c = (
+        db.query(models.Complaint)
+        .filter(models.Complaint.id == complaint_id.upper(), models.Complaint.org_id == org.id)
+        .first()
+    )
     if not c:
         raise HTTPException(status_code=404, detail="Complaint not found")
 
@@ -1598,10 +1628,15 @@ def add_comment(
 def submit_complaint_feedback(
     complaint_id: str,
     req: schemas.FeedbackCreateRequest,
+    org: models.Organization = Depends(tenancy.get_current_org),
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
-    c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+    c = (
+        db.query(models.Complaint)
+        .filter(models.Complaint.id == complaint_id.upper(), models.Complaint.org_id == org.id)
+        .first()
+    )
     if not c:
         raise HTTPException(status_code=404, detail="Complaint ticket not found")
 
@@ -1751,11 +1786,12 @@ def _is_complaint_sla_eligible(c: models.Complaint) -> bool:
 # Citizen cannot call these endpoints -> 403 Forbidden
 @app.get("/api/officers")
 def list_officers(
+    org: models.Organization = Depends(tenancy.get_optional_org),
     db: Session = Depends(get_db),
     current_user: Optional[models.User] = Depends(get_optional_user),
 ):
     is_admin = bool(current_user and current_user.role in STAFF_ROLES)
-    officers = db.query(models.Officer).all()
+    officers = db.query(models.Officer).filter(models.Officer.org_id == org.id).all()
     results = []
     for off in officers:
         item = {
@@ -1883,6 +1919,7 @@ def delete_officer(
 def assign_officer(
     complaint_id: str,
     req: schemas.AssignOfficerRequest,
+    org: models.Organization = Depends(tenancy.get_current_org),
     db: Session = Depends(get_db),
     admin_user: models.User = Depends(require_officer_or_superadmin)
 ):
@@ -1899,14 +1936,21 @@ def assign_officer(
             if is_sqlite:
                 db.execute(text("BEGIN IMMEDIATE"))
 
-            cq = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper())
+            cq = db.query(models.Complaint).filter(
+                models.Complaint.id == complaint_id.upper(),
+                models.Complaint.org_id == org.id,
+            )
             c = cq.first() if is_sqlite else cq.with_for_update().first()
             if not c:
                 db.rollback()
                 raise HTTPException(status_code=404, detail="Complaint not found")
             ensure_officer_complaint_access(admin_user, c)
 
-            officer = db.query(models.Officer).filter(models.Officer.id == officer_id_clean).first()
+            officer = (
+                db.query(models.Officer)
+                .filter(models.Officer.id == officer_id_clean, models.Officer.org_id == org.id)
+                .first()
+            )
             if not officer:
                 db.rollback()
                 raise HTTPException(status_code=404, detail=f"Officer '{officer_id_clean}' not found")
@@ -2137,6 +2181,7 @@ def _apply_status_to_complaint(db: Session, c: models.Complaint, new_status_enum
 def update_status(
     complaint_id: str,
     req: schemas.UpdateStatusRequest,
+    org: models.Organization = Depends(tenancy.get_current_org),
     db: Session = Depends(get_db),
     admin_user: models.User = Depends(require_officer_or_superadmin)
 ):
@@ -2152,7 +2197,10 @@ def update_status(
             if is_sqlite:
                 db.execute(text("BEGIN IMMEDIATE"))
 
-            cq = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper())
+            cq = db.query(models.Complaint).filter(
+                models.Complaint.id == complaint_id.upper(),
+                models.Complaint.org_id == org.id,
+            )
             c = cq.first() if is_sqlite else cq.with_for_update().first()
             if not c:
                 db.rollback()
@@ -2359,8 +2407,11 @@ def _generate_unique_voucher_code(db: Session, static_catalog_code: Optional[str
 
 
 @app.get("/api/rewards")
-def list_rewards(db: Session = Depends(get_db)):
-    rewards = db.query(models.RewardItem).all()
+def list_rewards(
+    org: models.Organization = Depends(tenancy.get_optional_org),
+    db: Session = Depends(get_db),
+):
+    rewards = db.query(models.RewardItem).filter(models.RewardItem.org_id == org.id).all()
     return [
         {
             "id": r.id,
@@ -2549,9 +2600,12 @@ def list_claimed_rewards(
 
 # ==================== Portal Content Endpoint (Database-Backed) ====================
 @app.get("/api/portal/content")
-def get_portal_content(db: Session = Depends(get_db)):
-    categories = db.query(models.ServiceCategory).all()
-    announcements = db.query(models.Announcement).all()
+def get_portal_content(
+    org: models.Organization = Depends(tenancy.get_optional_org),
+    db: Session = Depends(get_db),
+):
+    categories = db.query(models.ServiceCategory).filter(models.ServiceCategory.org_id == org.id).all()
+    announcements = db.query(models.Announcement).filter(models.Announcement.org_id == org.id).all()
     testimonials = db.query(models.Testimonial).all()
     return {
         "categories": [
@@ -2596,8 +2650,8 @@ def _tokenize_assist(text_val: str) -> list:
     return [t for t in tokens if len(t) > 1 and t not in _ASSIST_STOPWORDS]
 
 
-def _retrieve_rag_docs(query: str, db: Session, top_k: int = 2) -> list:
-    docs = db.query(models.KnowledgeDoc).all()
+def _retrieve_rag_docs(query: str, db: Session, top_k: int = 2, org_id: str = "default") -> list:
+    docs = db.query(models.KnowledgeDoc).filter(models.KnowledgeDoc.org_id == org_id).all()
     q_tokens = _tokenize_assist(query)
     if not docs or not q_tokens:
         return []
@@ -2639,6 +2693,7 @@ def _lookup_user_ticket_for_assist(
     message: str,
     current_user: Optional[models.User],
     db: Session,
+    org_id: str = "default",
 ) -> Optional[schemas.AssistResponse]:
     ticket_match = re.search(r"\b(CM-\d+)\b", message, re.IGNORECASE)
     lower = message.lower()
@@ -2667,6 +2722,7 @@ def _lookup_user_ticket_for_assist(
             db.query(models.Complaint)
             .filter(
                 models.Complaint.id == ticket_id,
+                models.Complaint.org_id == org_id,
                 models.Complaint.citizen_email == current_user.email,
             )
             .first()
@@ -2688,7 +2744,10 @@ def _lookup_user_ticket_for_assist(
     # No specific ticket ID: look up latest own complaints from DB
     my_complaints = (
         db.query(models.Complaint)
-        .filter(models.Complaint.citizen_email == current_user.email)
+        .filter(
+            models.Complaint.org_id == org_id,
+            models.Complaint.citizen_email == current_user.email,
+        )
         .order_by(models.Complaint.created_at.desc())
         .limit(3)
         .all()
@@ -2711,6 +2770,7 @@ def _lookup_user_ticket_for_assist(
 @app.post("/api/assist", response_model=schemas.AssistResponse)
 def assist_chat(
     req: schemas.AssistRequest,
+    org: models.Organization = Depends(tenancy.get_optional_org),
     db: Session = Depends(get_db),
     current_user: Optional[models.User] = Depends(get_optional_user),
 ):
@@ -2719,12 +2779,12 @@ def assist_chat(
         raise HTTPException(status_code=400, detail="Message cannot be empty.")
 
     # 1. Deterministic database lookup for ticket status (never guessed by an LLM)
-    ticket_response = _lookup_user_ticket_for_assist(message, current_user, db)
+    ticket_response = _lookup_user_ticket_for_assist(message, current_user, db, org_id=org.id)
     if ticket_response is not None:
         return ticket_response
 
     # 2. RAG retrieval over database FAQ & SLA documents
-    matched_docs = _retrieve_rag_docs(message, db, top_k=2)
+    matched_docs = _retrieve_rag_docs(message, db, top_k=2, org_id=org.id)
     if not matched_docs:
         return schemas.AssistResponse(
             reply="Mujhe iska jawab pata nahi hai (I don't know). I can only answer questions found in FixMyCity's FAQ and SLA documents, or check your own complaint status when signed in.",
@@ -2743,28 +2803,30 @@ def assist_chat(
 # ==================== Fully Dynamic Stats Endpoint ====================
 @app.get("/api/stats")
 def get_stats(
+    org: models.Organization = Depends(tenancy.get_optional_org),
     db: Session = Depends(get_db),
     current_user: Optional[models.User] = Depends(get_optional_user),
 ):
     is_admin = bool(current_user and current_user.role in STAFF_ROLES)
-    total = db.query(models.Complaint).count()
-    submitted = db.query(models.Complaint).filter(models.Complaint.status == schemas.ComplaintStatus.SUBMITTED.value).count()
-    assigned = db.query(models.Complaint).filter(models.Complaint.status == schemas.ComplaintStatus.ASSIGNED.value).count()
-    in_progress = db.query(models.Complaint).filter(models.Complaint.status == schemas.ComplaintStatus.IN_PROGRESS.value).count()
-    resolved = db.query(models.Complaint).filter(models.Complaint.status == schemas.ComplaintStatus.RESOLVED.value).count()
-    closed = db.query(models.Complaint).filter(models.Complaint.status == schemas.ComplaintStatus.CLOSED.value).count()
+    base_q = db.query(models.Complaint).filter(models.Complaint.org_id == org.id)
+    total = base_q.count()
+    submitted = base_q.filter(models.Complaint.status == schemas.ComplaintStatus.SUBMITTED.value).count()
+    assigned = base_q.filter(models.Complaint.status == schemas.ComplaintStatus.ASSIGNED.value).count()
+    in_progress = base_q.filter(models.Complaint.status == schemas.ComplaintStatus.IN_PROGRESS.value).count()
+    resolved = base_q.filter(models.Complaint.status == schemas.ComplaintStatus.RESOLVED.value).count()
+    closed = base_q.filter(models.Complaint.status == schemas.ComplaintStatus.CLOSED.value).count()
     pending = submitted + assigned
-    sla_breached = db.query(models.Complaint).filter(models.Complaint.is_breached == True).count()
+    sla_breached = base_q.filter(models.Complaint.is_breached == True).count()
 
     distinct_categories = [
-        cat for (cat,) in db.query(models.Complaint.category).distinct().all() if cat
+        cat for (cat,) in base_q.with_entities(models.Complaint.category).distinct().all() if cat
     ]
     by_category = {
-        cat: db.query(models.Complaint).filter(models.Complaint.category == cat).count()
+        cat: base_q.filter(models.Complaint.category == cat).count()
         for cat in distinct_categories
     }
 
-    officers = db.query(models.Officer).all()
+    officers = db.query(models.Officer).filter(models.Officer.org_id == org.id).all()
     officer_workload = []
     active_officers_count = 0
     for off in officers:
@@ -2784,7 +2846,7 @@ def get_stats(
         officer_workload.append(entry)
 
     resolved_rows = (
-        db.query(models.Complaint.created_at, models.Complaint.resolved_at)
+        base_q.with_entities(models.Complaint.created_at, models.Complaint.resolved_at)
         .filter(
             models.Complaint.resolved_at.isnot(None),
             models.Complaint.created_at.isnot(None),

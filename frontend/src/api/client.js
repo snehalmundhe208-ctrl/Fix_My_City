@@ -20,12 +20,16 @@ const notifyStatus = (online, error = null) => {
 
 const getHeaders = (isFormData = false) => {
   const token = localStorage.getItem('fixmycity_token');
+  const orgId = localStorage.getItem('fixmycity_org_id');
   const headers = {};
   if (!isFormData) {
     headers['Content-Type'] = 'application/json';
   }
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
+  }
+  if (orgId) {
+    headers['X-Org-Id'] = orgId;
   }
   return headers;
 };

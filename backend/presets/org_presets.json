@@ -1,0 +1,103 @@
+{
+  "municipal": {
+    "area_label": "Ward",
+    "helpline": "1800-120-2255",
+    "default_language": "en",
+    "tracking_only": false,
+    "categories": [
+      {"slug": "roads", "name": "Roads", "desc": "Potholes, asphalt defects, and footpaths", "icon": "Road", "sla_hours": 48},
+      {"slug": "garbage", "name": "Garbage", "desc": "Missed pickups and overflowing bins", "icon": "Trash2", "sla_hours": 24},
+      {"slug": "drainage", "name": "Drainage", "desc": "Blocked stormwater drains and waterlogging", "icon": "Droplets", "sla_hours": 24},
+      {"slug": "water", "name": "Water Supply", "desc": "Pipeline leaks and low water pressure", "icon": "Wrench", "sla_hours": 12},
+      {"slug": "streetlights", "name": "Streetlights", "desc": "Unlit LED poles and dark alleys", "icon": "Lightbulb", "sla_hours": 24}
+    ],
+    "escalation_levels": [
+      {"level_no": 1, "designation": "Ward Officer", "is_final": false},
+      {"level_no": 2, "designation": "Department Head", "is_final": false},
+      {"level_no": 3, "designation": "Assistant Commissioner", "is_final": false},
+      {"level_no": 4, "designation": "Commissioner", "is_final": true}
+    ]
+  },
+  "smart_city": {
+    "area_label": "Zone",
+    "helpline": "1800-120-2255",
+    "default_language": "en",
+    "tracking_only": false,
+    "categories": [
+      {"slug": "iot-lights", "name": "Smart Streetlights", "desc": "Smart pole sensors and dimming faults", "icon": "Lightbulb", "sla_hours": 24},
+      {"slug": "traffic", "name": "Traffic & Roads", "desc": "Signal downtime and road repairs", "icon": "Road", "sla_hours": 24},
+      {"slug": "sanitation", "name": "Solid Waste", "desc": "Smart bin overflow and collection", "icon": "Trash2", "sla_hours": 12},
+      {"slug": "water", "name": "Water Metering", "desc": "Distribution leaks and pressure drops", "icon": "Wrench", "sla_hours": 12}
+    ],
+    "escalation_levels": [
+      {"level_no": 1, "designation": "Zone Engineer", "is_final": false},
+      {"level_no": 2, "designation": "Command Center Lead", "is_final": false},
+      {"level_no": 3, "designation": "Chief Operations Officer", "is_final": true}
+    ]
+  },
+  "society": {
+    "area_label": "Wing",
+    "helpline": "90000-10001",
+    "default_language": "en",
+    "tracking_only": false,
+    "categories": [
+      {"slug": "lifts", "name": "Lifts & Elevators", "desc": "Lift breakdowns and safety alarms", "icon": "Building2", "sla_hours": 6},
+      {"slug": "water", "name": "Water & Plumbing", "desc": "Tank levels and common pipe leaks", "icon": "Wrench", "sla_hours": 12},
+      {"slug": "lights", "name": "Common Area Lights", "desc": "Corridor, parking, and gate lighting", "icon": "Lightbulb", "sla_hours": 24},
+      {"slug": "housekeeping", "name": "Housekeeping & Waste", "desc": "Garbage chutes and common cleaning", "icon": "Trash2", "sla_hours": 24}
+    ],
+    "escalation_levels": [
+      {"level_no": 1, "designation": "Estate Supervisor", "is_final": false},
+      {"level_no": 2, "designation": "Society Secretary", "is_final": false},
+      {"level_no": 3, "designation": "Managing Committee", "is_final": true}
+    ]
+  },
+  "college": {
+    "area_label": "Hostel",
+    "helpline": "90000-20002",
+    "default_language": "en",
+    "tracking_only": false,
+    "categories": [
+      {"slug": "electrical", "name": "Electrical & AC", "desc": "Hostel/lab power and fan/AC issues", "icon": "Lightbulb", "sla_hours": 12},
+      {"slug": "plumbing", "name": "Water & Sanitation", "desc": "Washroom plumbing and drinking water", "icon": "Wrench", "sla_hours": 12},
+      {"slug": "campus-roads", "name": "Campus Pathways", "desc": "Walkways, benches, and drainage", "icon": "Road", "sla_hours": 48},
+      {"slug": "cleanliness", "name": "Campus Cleanliness", "desc": "Hostel corridors and mess surroundings", "icon": "Trash2", "sla_hours": 24}
+    ],
+    "escalation_levels": [
+      {"level_no": 1, "designation": "Hostel Caretaker", "is_final": false},
+      {"level_no": 2, "designation": "Estate Officer", "is_final": false},
+      {"level_no": 3, "designation": "Dean / Registrar", "is_final": true}
+    ]
+  },
+  "ngo": {
+    "area_label": "Locality",
+    "helpline": "90000-30003",
+    "default_language": "en",
+    "tracking_only": true,
+    "categories": [
+      {"slug": "civic-audit", "name": "Local Civic Audit", "desc": "Community-spotted civic hazards", "icon": "Road", "sla_hours": 72},
+      {"slug": "sanitation", "name": "Sanitation Drive", "desc": "Waste hotspots needing volunteer push", "icon": "Trash2", "sla_hours": 48},
+      {"slug": "water", "name": "Water Access", "desc": "Public tap and water access gaps", "icon": "Wrench", "sla_hours": 48}
+    ],
+    "escalation_levels": [
+      {"level_no": 1, "designation": "Field Coordinator", "is_final": true}
+    ]
+  },
+  "gram_panchayat": {
+    "area_label": "Village",
+    "helpline": "1800-120-2255",
+    "default_language": "hi",
+    "tracking_only": false,
+    "categories": [
+      {"slug": "water", "name": "Handpump & Water", "desc": "Handpump repair and drinking water", "icon": "Wrench", "sla_hours": 24},
+      {"slug": "roads", "name": "Village Roads", "desc": "Approach roads and culvert repairs", "icon": "Road", "sla_hours": 48},
+      {"slug": "drainage", "name": "Naali & Drainage", "desc": "Blocked village drains", "icon": "Droplets", "sla_hours": 24},
+      {"slug": "lights", "name": "Solar Streetlights", "desc": "Solar pole battery and lamp issues", "icon": "Lightbulb", "sla_hours": 48}
+    ],
+    "escalation_levels": [
+      {"level_no": 1, "designation": "Gram Rozgar Sevak", "is_final": false},
+      {"level_no": 2, "designation": "Gram Panchayat Secretary", "is_final": false},
+      {"level_no": 3, "designation": "Sarpanch / Block Officer", "is_final": true}
+    ]
+  }
+}

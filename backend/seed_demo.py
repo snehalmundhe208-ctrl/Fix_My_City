@@ -211,6 +211,21 @@ def seed_demo(force_count: int = None) -> dict:
         db.bulk_save_objects(officers_to_add)
         db.flush()
 
+        memberships_to_add = [
+            models.Membership(
+                user_id=u.id,
+                org_id="default",
+                role="OrgAdmin" if u.role in ("SuperAdmin", "Admin") else u.role,
+                level_no=u.level_no,
+                status="active",
+            )
+            for u in users_to_add
+            if u.role != "PlatformAdmin"
+        ]
+        if memberships_to_add:
+            db.bulk_save_objects(memberships_to_add)
+            db.flush()
+
         # Chronic hotspot coordinates inside city bounding box
         chronic_spots = [
             (

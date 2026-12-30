@@ -45,6 +45,7 @@ class Officer(Base):
     __tablename__ = "officers"
 
     id = Column(String, primary_key=True, index=True)
+    org_id = Column(String, ForeignKey("organizations.id"), default="default", nullable=False, index=True)
     name = Column(String, nullable=False)
     department = Column(String, nullable=False)
     ward = Column(String, nullable=False)
@@ -58,6 +59,7 @@ class Complaint(Base):
     __tablename__ = "complaints"
 
     id = Column(String, primary_key=True, index=True) # e.g. "CM-8921"
+    org_id = Column(String, ForeignKey("organizations.id"), default="default", nullable=False, index=True)
     title = Column(String, nullable=False)
     category = Column(String, nullable=False)
     description = Column(Text, nullable=False)
@@ -144,6 +146,7 @@ class RewardItem(Base):
     __tablename__ = "reward_items"
 
     id = Column(String, primary_key=True)
+    org_id = Column(String, ForeignKey("organizations.id"), default="default", nullable=False, index=True)
     title = Column(String, nullable=False)
     points = Column(Integer, nullable=False)
     category = Column(String, nullable=False)
@@ -224,6 +227,7 @@ class KnowledgeDoc(Base):
     __tablename__ = "knowledge_docs"
 
     id = Column(String, primary_key=True)
+    org_id = Column(String, ForeignKey("organizations.id"), default="default", nullable=False, index=True)
     doc_type = Column(String, nullable=False)  # "FAQ" | "SLA"
     title = Column(String, nullable=False)
     content = Column(Text, nullable=False)
@@ -234,6 +238,7 @@ class ServiceCategory(Base):
     __tablename__ = "service_categories"
 
     id = Column(String, primary_key=True)
+    org_id = Column(String, ForeignKey("organizations.id"), default="default", nullable=False, index=True)
     name = Column(String, nullable=False)
     desc = Column(Text, nullable=False)
     icon = Column(String, nullable=False)
@@ -244,6 +249,7 @@ class Announcement(Base):
     __tablename__ = "announcements"
 
     id = Column(String, primary_key=True)
+    org_id = Column(String, ForeignKey("organizations.id"), default="default", nullable=False, index=True)
     title = Column(String, nullable=False)
     date = Column(String, nullable=False)
     tag = Column(String, nullable=False)
@@ -275,9 +281,13 @@ class Notification(Base):
 
 class EscalationLevel(Base):
     __tablename__ = "escalation_levels"
+    __table_args__ = (
+        UniqueConstraint("org_id", "level_no", name="uq_escalation_level_org_no"),
+    )
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    level_no = Column(Integer, nullable=False, unique=True, index=True)
+    org_id = Column(String, ForeignKey("organizations.id"), default="default", nullable=False, index=True)
+    level_no = Column(Integer, nullable=False, index=True)
     designation = Column(String, nullable=False)
     department = Column(String, nullable=True)
     is_final = Column(Boolean, default=False, nullable=False)
@@ -286,10 +296,11 @@ class EscalationLevel(Base):
 class EscalationSLA(Base):
     __tablename__ = "escalation_sla"
     __table_args__ = (
-        UniqueConstraint("category", "level_no", name="uq_escalation_sla_cat_level"),
+        UniqueConstraint("org_id", "category", "level_no", name="uq_escalation_sla_org_cat_level"),
     )
 
     id = Column(Integer, primary_key=True, autoincrement=True)
+    org_id = Column(String, ForeignKey("organizations.id"), default="default", nullable=False, index=True)
     category = Column(String, nullable=False, index=True)
     level_no = Column(Integer, nullable=False)
     deadline_hours = Column(Float, nullable=False)
@@ -334,3 +345,34 @@ class ExternalRedressalOption(Base):
     description = Column(Text, nullable=True)
     url = Column(String, nullable=False)
     jurisdiction = Column(String, nullable=True)
+
+
+class Organization(Base):
+    __tablename__ = "organizations"
+
+    id = Column(String, primary_key=True, index=True)
+    name = Column(String, nullable=False)
+    slug = Column(String, unique=True, nullable=False, index=True)
+    org_type = Column(String, default="municipal", nullable=False)  # municipal | smart_city | society | college | ngo | gram_panchayat
+    invite_code = Column(String, unique=True, nullable=False, index=True)
+    is_public = Column(Boolean, default=True, nullable=False)
+    requires_approval = Column(Boolean, default=False, nullable=False)
+    tracking_only = Column(Boolean, default=False, nullable=False)
+    is_active = Column(Boolean, default=True, nullable=False)
+    settings_json = Column(Text, default="{}", nullable=False)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+
+
+class Membership(Base):
+    __tablename__ = "memberships"
+    __table_args__ = (
+        UniqueConstraint("user_id", "org_id", name="uq_membership_user_org"),
+    )
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    org_id = Column(String, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    role = Column(String, default="Citizen", nullable=False)  # Citizen | Officer | Auditor | OrgAdmin
+    level_no = Column(Integer, nullable=True)
+    status = Column(String, default="active", nullable=False)  # active | pending | removed
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)

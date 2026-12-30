@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 import escalation
 import models
+import tenancy
 from auth_utils import (
     ensure_officer_complaint_access,
     get_current_user,
@@ -63,11 +64,20 @@ class CitizenConfirmRequest(BaseModel):
 
 
 @router.get("/api/escalation/levels")
-def list_escalation_levels(db: Session = Depends(get_db)):
-    rows = db.query(models.EscalationLevel).order_by(models.EscalationLevel.level_no.asc()).all()
+def list_escalation_levels(
+    org: models.Organization = Depends(tenancy.get_optional_org),
+    db: Session = Depends(get_db),
+):
+    rows = (
+        db.query(models.EscalationLevel)
+        .filter(models.EscalationLevel.org_id == org.id)
+        .order_by(models.EscalationLevel.level_no.asc())
+        .all()
+    )
     return [
         {
             "id": r.id,
+            "orgId": r.org_id,
             "levelNo": r.level_no,
             "designation": r.designation,
             "department": r.department,
@@ -80,33 +90,40 @@ def list_escalation_levels(db: Session = Depends(get_db)):
 @router.put("/api/admin/escalation/levels")
 def update_escalation_levels(
     items: List[EscalationLevelItem],
+    org: models.Organization = Depends(tenancy.get_current_org),
+    mem: models.Membership = Depends(tenancy.require_org_admin),
     db: Session = Depends(get_db),
-    admin_user: models.User = Depends(require_superadmin),
 ):
     if not items:
         raise HTTPException(status_code=400, detail="At least one escalation level is required.")
-    db.query(models.EscalationLevel).delete()
+    db.query(models.EscalationLevel).filter(models.EscalationLevel.org_id == org.id).delete()
     for it in items:
         db.add(models.EscalationLevel(
+            org_id=org.id,
             level_no=it.level_no,
             designation=it.designation.strip(),
             department=(it.department or "").strip() or None,
             is_final=bool(it.is_final),
         ))
     db.commit()
-    return list_escalation_levels(db)
+    return list_escalation_levels(org=org, db=db)
 
 
 @router.get("/api/escalation/sla")
-def list_escalation_sla(db: Session = Depends(get_db)):
+def list_escalation_sla(
+    org: models.Organization = Depends(tenancy.get_optional_org),
+    db: Session = Depends(get_db),
+):
     rows = (
         db.query(models.EscalationSLA)
+        .filter(models.EscalationSLA.org_id == org.id)
         .order_by(models.EscalationSLA.category.asc(), models.EscalationSLA.level_no.asc())
         .all()
     )
     return [
         {
             "id": r.id,
+            "orgId": r.org_id,
             "category": r.category,
             "levelNo": r.level_no,
             "deadlineHours": r.deadline_hours,
@@ -118,27 +135,33 @@ def list_escalation_sla(db: Session = Depends(get_db)):
 @router.put("/api/admin/escalation/sla")
 def upsert_escalation_sla(
     items: List[EscalationSLAItem],
+    org: models.Organization = Depends(tenancy.get_current_org),
+    mem: models.Membership = Depends(tenancy.require_org_admin),
     db: Session = Depends(get_db),
-    admin_user: models.User = Depends(require_superadmin),
 ):
     for it in items:
         if it.deadline_hours <= 0:
             raise HTTPException(status_code=400, detail="deadline_hours must be positive.")
         existing = (
             db.query(models.EscalationSLA)
-            .filter(models.EscalationSLA.category == it.category.strip(), models.EscalationSLA.level_no == it.level_no)
+            .filter(
+                models.EscalationSLA.org_id == org.id,
+                models.EscalationSLA.category == it.category.strip(),
+                models.EscalationSLA.level_no == it.level_no,
+            )
             .first()
         )
         if existing:
             existing.deadline_hours = float(it.deadline_hours)
         else:
             db.add(models.EscalationSLA(
+                org_id=org.id,
                 category=it.category.strip(),
                 level_no=it.level_no,
                 deadline_hours=float(it.deadline_hours),
             ))
     db.commit()
-    return list_escalation_sla(db)
+    return list_escalation_sla(org=org, db=db)
 
 
 @router.get("/api/escalation/config")
@@ -179,7 +202,14 @@ def update_escalation_config(
 
 
 def _serialize_escalation(c: models.Complaint, db: Session) -> dict:
-    lvl = db.query(models.EscalationLevel).filter(models.EscalationLevel.level_no == (c.current_level or 1)).first()
+    lvl = (
+        db.query(models.EscalationLevel)
+        .filter(
+            models.EscalationLevel.org_id == (c.org_id or "default"),
+            models.EscalationLevel.level_no == (c.current_level or 1),
+        )
+        .first()
+    )
     history = (
         db.query(models.EscalationHistory)
         .filter(models.EscalationHistory.complaint_id == c.id)
@@ -222,10 +252,15 @@ def _serialize_escalation(c: models.Complaint, db: Session) -> dict:
 @router.get("/api/complaints/{complaint_id}/escalation")
 def get_complaint_escalation(
     complaint_id: str,
+    org: models.Organization = Depends(tenancy.get_optional_org),
     db: Session = Depends(get_db),
     current_user: Optional[models.User] = Depends(get_optional_user),
 ):
-    c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+    c = (
+        db.query(models.Complaint)
+        .filter(models.Complaint.id == complaint_id.upper(), models.Complaint.org_id == org.id)
+        .first()
+    )
     if not c:
         raise HTTPException(status_code=404, detail="Complaint not found")
     if current_user and current_user.role == "Officer":
@@ -237,10 +272,17 @@ def get_complaint_escalation(
 def manual_escalate_complaint(
     complaint_id: str,
     req: Optional[ManualEscalateRequest] = None,
+    org: models.Organization = Depends(tenancy.get_current_org),
+    mem: models.Membership = Depends(tenancy.require_org_admin),
     db: Session = Depends(get_db),
-    admin_user: models.User = Depends(require_superadmin),
 ):
-    c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+    if org.tracking_only:
+        raise HTTPException(status_code=400, detail="Escalation is disabled for tracking-only organizations.")
+    c = (
+        db.query(models.Complaint)
+        .filter(models.Complaint.id == complaint_id.upper(), models.Complaint.org_id == org.id)
+        .first()
+    )
     if not c:
         raise HTTPException(status_code=404, detail="Complaint not found")
     if c.status in ("Resolved", "Closed"):
@@ -248,8 +290,16 @@ def manual_escalate_complaint(
 
     now = escalation.utc_now()
     cur_lvl = c.current_level or 1
-    cur_obj = db.query(models.EscalationLevel).filter(models.EscalationLevel.level_no == cur_lvl).first()
-    next_obj = db.query(models.EscalationLevel).filter(models.EscalationLevel.level_no == cur_lvl + 1).first()
+    cur_obj = (
+        db.query(models.EscalationLevel)
+        .filter(models.EscalationLevel.org_id == org.id, models.EscalationLevel.level_no == cur_lvl)
+        .first()
+    )
+    next_obj = (
+        db.query(models.EscalationLevel)
+        .filter(models.EscalationLevel.org_id == org.id, models.EscalationLevel.level_no == cur_lvl + 1)
+        .first()
+    )
     reason = (req.reason if req else None) or "Manually escalated by administrator"
 
     if (cur_obj and cur_obj.is_final) or next_obj is None:
@@ -261,7 +311,7 @@ def manual_escalate_complaint(
     else:
         to_lvl = next_obj.level_no
         c.current_level = to_lvl
-        c.level_deadline = escalation.compute_level_deadline(db, c.category, to_lvl, now)
+        c.level_deadline = escalation.compute_level_deadline(db, c.category, to_lvl, now, org_id=org.id)
         c.escalation_status = "Active"
         c.paused_at = None
         step_title = f"Escalated to L{to_lvl} ({next_obj.designation})"
@@ -293,10 +343,15 @@ def manual_escalate_complaint(
 def pause_for_more_info(
     complaint_id: str,
     req: NeedMoreInfoRequest,
+    org: models.Organization = Depends(tenancy.get_current_org),
     db: Session = Depends(get_db),
     admin_user: models.User = Depends(require_officer_or_superadmin),
 ):
-    c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+    c = (
+        db.query(models.Complaint)
+        .filter(models.Complaint.id == complaint_id.upper(), models.Complaint.org_id == org.id)
+        .first()
+    )
     if not c:
         raise HTTPException(status_code=404, detail="Complaint not found")
     ensure_officer_complaint_access(admin_user, c)
@@ -326,10 +381,15 @@ def pause_for_more_info(
 def citizen_reply_resume(
     complaint_id: str,
     req: CitizenReplyRequest,
+    org: models.Organization = Depends(tenancy.get_current_org),
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
-    c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+    c = (
+        db.query(models.Complaint)
+        .filter(models.Complaint.id == complaint_id.upper(), models.Complaint.org_id == org.id)
+        .first()
+    )
     if not c:
         raise HTTPException(status_code=404, detail="Complaint not found")
     if c.citizen_email.strip().lower() != current_user.email.strip().lower():
@@ -375,10 +435,15 @@ async def resolve_complaint_with_proof(
     notes: str = Form(...),
     after_image_url: Optional[str] = Form(None),
     after_photo: Optional[UploadFile] = File(None),
+    org: models.Organization = Depends(tenancy.get_current_org),
     db: Session = Depends(get_db),
     admin_user: models.User = Depends(require_officer_or_superadmin),
 ):
-    c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+    c = (
+        db.query(models.Complaint)
+        .filter(models.Complaint.id == complaint_id.upper(), models.Complaint.org_id == org.id)
+        .first()
+    )
     if not c:
         raise HTTPException(status_code=404, detail="Complaint not found")
     ensure_officer_complaint_access(admin_user, c)
@@ -423,10 +488,15 @@ async def resolve_complaint_with_proof(
 def citizen_confirm_or_reopen(
     complaint_id: str,
     req: CitizenConfirmRequest,
+    org: models.Organization = Depends(tenancy.get_current_org),
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
-    c = db.query(models.Complaint).filter(models.Complaint.id == complaint_id.upper()).first()
+    c = (
+        db.query(models.Complaint)
+        .filter(models.Complaint.id == complaint_id.upper(), models.Complaint.org_id == org.id)
+        .first()
+    )
     if not c:
         raise HTTPException(status_code=404, detail="Complaint not found")
     if c.citizen_email.strip().lower() != current_user.email.strip().lower():
@@ -493,13 +563,25 @@ def citizen_confirm_or_reopen(
 
 @router.get("/api/auditor/overview")
 def get_auditor_overview(
+    org: models.Organization = Depends(tenancy.get_current_org),
     db: Session = Depends(get_db),
     auditor_user: models.User = Depends(require_auditor_or_superadmin),
 ):
     """Read-only auditor view: all complaints, escalation history, breached list, and oldest pending list."""
     now = escalation.utc_now()
-    all_rows = db.query(models.Complaint).order_by(models.Complaint.created_at.asc()).all()
-    history_rows = db.query(models.EscalationHistory).order_by(models.EscalationHistory.id.asc()).all()
+    all_rows = (
+        db.query(models.Complaint)
+        .filter(models.Complaint.org_id == org.id)
+        .order_by(models.Complaint.created_at.asc())
+        .all()
+    )
+    cids = [c.id for c in all_rows]
+    history_rows = (
+        db.query(models.EscalationHistory)
+        .filter(models.EscalationHistory.complaint_id.in_(cids))
+        .order_by(models.EscalationHistory.id.asc())
+        .all()
+    ) if cids else []
     history_by_cid = {}
     for h in history_rows:
         history_by_cid.setdefault(h.complaint_id, []).append({
@@ -556,19 +638,24 @@ def get_auditor_overview(
     }
 
 
-@router.get("/api/public/transparency")
-def get_public_transparency(
+def compute_transparency_payload(
+    db: Session,
+    org: models.Organization,
     ward: Optional[str] = None,
     department: Optional[str] = None,
-    db: Session = Depends(get_db),
-):
+) -> dict:
     """
-    Public aggregate-only transparency dashboard data (no login required).
+    Public aggregate-only transparency dashboard data scoped to a single organization.
     Never exposes citizen/officer names, emails, phones, photos, or street addresses.
     """
     now = escalation.utc_now()
-    all_complaints = db.query(models.Complaint).all()
-    levels = db.query(models.EscalationLevel).order_by(models.EscalationLevel.level_no.asc()).all()
+    all_complaints = db.query(models.Complaint).filter(models.Complaint.org_id == org.id).all()
+    levels = (
+        db.query(models.EscalationLevel)
+        .filter(models.EscalationLevel.org_id == org.id)
+        .order_by(models.EscalationLevel.level_no.asc())
+        .all()
+    )
     levels_map = {lvl.level_no: lvl.designation for lvl in levels}
 
     all_wards = sorted({(c.ward or "Unassigned").strip() or "Unassigned" for c in all_complaints})
@@ -691,3 +778,13 @@ def get_public_transparency(
         "cityOfficialHandle": escalation.get_config_value(db, "city_official_handle", "@FixMyCityDesk"),
         "generatedAt": escalation.format_utc_iso(now),
     }
+
+
+@router.get("/api/public/transparency")
+def get_public_transparency(
+    ward: Optional[str] = None,
+    department: Optional[str] = None,
+    org: models.Organization = Depends(tenancy.get_optional_org),
+    db: Session = Depends(get_db),
+):
+    return compute_transparency_payload(db=db, org=org, ward=ward, department=department)
