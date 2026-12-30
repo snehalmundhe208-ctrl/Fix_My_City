@@ -47,6 +47,9 @@ export const AdminEscalationQueuePage = () => {
   const { isSuperAdmin, isAuditor } = useAuth();
 
   const [levelTab, setLevelTab] = useState('All');
+  const [sortByRisk, setSortByRisk] = useState(false);
+  const [riskScores, setRiskScores] = useState({});
+  const [riskModal, setRiskModal] = useState(null);
   const [levels, setLevels] = useState([]);
   const [historyModal, setHistoryModal] = useState(null);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -62,17 +65,32 @@ export const AdminEscalationQueuePage = () => {
 
   useEffect(() => {
     escalationApi.getLevels().then(setLevels).catch(() => {});
+    escalationApi
+      .getRiskScores()
+      .then((res) => setRiskScores(res?.scores || {}))
+      .catch(() => setRiskScores({}));
     const timer = setInterval(() => setTick((n) => n + 1), 30000);
     return () => clearInterval(timer);
   }, []);
 
   const filteredComplaints = useMemo(() => {
-    return (complaints || []).filter((c) => {
+    const base = (complaints || []).filter((c) => {
       if (levelTab === 'All') return true;
       if (levelTab === 'Outside') return c.escalationStatus === 'Escalated Outside';
       return Number(c.currentLevel || 1) === Number(levelTab) && c.escalationStatus !== 'Escalated Outside';
     });
-  }, [complaints, levelTab]);
+    if (!sortByRisk) return base;
+    return [...base].sort((a, b) => (riskScores[b.id]?.risk ?? -1) - (riskScores[a.id]?.risk ?? -1));
+  }, [complaints, levelTab, sortByRisk, riskScores]);
+
+  const openRiskDetail = async (c) => {
+    try {
+      const detail = await escalationApi.getComplaintRisk(c.id);
+      setRiskModal({ complaint: c, detail });
+    } catch (err) {
+      setActionError(err.message || 'Risk model unavailable.');
+    }
+  };
 
   const openHistory = async (c) => {
     setHistoryLoading(true);
@@ -197,6 +215,18 @@ export const AdminEscalationQueuePage = () => {
         >
           Escalated Outside
         </button>
+
+        <button
+          type="button"
+          onClick={() => setSortByRisk((prev) => !prev)}
+          className={`ml-auto px-4 py-2 rounded-full text-xs font-bold border transition-colors ${
+            sortByRisk
+              ? 'bg-[#9E473D] text-[#FAF6F0] border-[#9E473D]'
+              : 'bg-[#FAF6F0] text-[#3D312A] border-[#D8CCB9] hover:bg-[#E9DFD1]'
+          }`}
+        >
+          {sortByRisk ? 'Sorted: Highest Risk First' : 'Sort by Breach Risk'}
+        </button>
       </div>
 
       {/* Queue Table */}
@@ -208,6 +238,7 @@ export const AdminEscalationQueuePage = () => {
                 <th className="py-3 px-4 whitespace-nowrap">Ticket</th>
                 <th className="py-3 px-4">Issue &amp; Ward</th>
                 <th className="py-3 px-4 whitespace-nowrap">Level</th>
+                <th className="py-3 px-4 whitespace-nowrap">Breach Risk</th>
                 <th className="py-3 px-4 whitespace-nowrap">Countdown</th>
                 <th className="py-3 px-4 whitespace-nowrap">Status</th>
                 <th className="py-3 px-4 text-right whitespace-nowrap">Actions</th>
@@ -216,7 +247,7 @@ export const AdminEscalationQueuePage = () => {
             <tbody className="divide-y divide-[#D8CCB9]/70">
               {filteredComplaints.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-xs text-[#6B5D52]">
+                  <td colSpan={7} className="py-10 text-center text-xs text-[#6B5D52]">
                     No complaints in this escalation level.
                   </td>
                 </tr>
@@ -224,6 +255,13 @@ export const AdminEscalationQueuePage = () => {
                 filteredComplaints.map((c) => {
                   const overdue = isOverdueRow(c);
                   const countdownText = formatCountdown(c.levelDeadline, c.status, c.escalationStatus);
+                  const riskInfo = riskScores[c.id];
+                  const riskBadgeClass =
+                    riskInfo?.band === 'High'
+                      ? 'bg-[#F3E2DF] text-[#7D342C] border-[#C79B95]'
+                      : riskInfo?.band === 'Medium'
+                        ? 'bg-[#FEF3C7] text-[#92400E] border-[#F59E0B]/40'
+                        : 'bg-[#E6ECE4] text-[#3A543E] border-[#9BB29E]';
                   return (
                     <tr key={c.id} className={overdue ? 'bg-[#F3E2DF]/45' : 'hover:bg-[#E9DFD1]/35'}>
                       <td className="py-3.5 px-4 font-mono text-xs font-bold text-[#2B211B] whitespace-nowrap">
@@ -237,6 +275,21 @@ export const AdminEscalationQueuePage = () => {
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#E9DFD1] text-[#3D312A] border border-[#D8CCB9]">
                           L{c.currentLevel || 1} ({c.escalationStatus || 'Active'})
                         </span>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        {riskInfo ? (
+                          <button
+                            type="button"
+                            onClick={() => openRiskDetail(c)}
+                            title="Click to inspect top risk factors"
+                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border ${riskBadgeClass}`}
+                          >
+                            <span>{riskInfo.band}</span>
+                            <span className="tabular-nums">({Math.round(riskInfo.risk * 100)}%)</span>
+                          </button>
+                        ) : (
+                          <span className="text-xs text-[#6B5D52]">&mdash;</span>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <span className={`inline-flex items-center gap-1 text-xs font-bold ${overdue ? 'text-[#9E473D]' : 'text-[#4A3F35]'}`}>
@@ -430,6 +483,40 @@ export const AdminEscalationQueuePage = () => {
                 <button type="submit" disabled={actionBusy} className="btn-primary text-xs">Mark Resolved</button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Risk Explanation Modal */}
+      {riskModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-[#FAF6F0] border border-[#D8CCB9] rounded-xl max-w-md w-full p-5 shadow-xl space-y-4">
+            <div className="flex items-center justify-between border-b border-[#D8CCB9] pb-3">
+              <h3 className="text-sm font-extrabold text-[#2B211B]">
+                Breach Risk Breakdown &mdash; #{riskModal.complaint.id}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setRiskModal(null)}
+                className="p-1 rounded hover:bg-[#E9DFD1]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex items-center justify-between bg-[#F3ECE2] border border-[#D8CCB9] rounded-lg p-3">
+              <span className="text-xs font-bold text-[#4A3F35]">Predicted Breach Probability</span>
+              <span className="text-base font-extrabold text-[#2B211B]">
+                {riskModal.detail.band} ({Math.round(riskModal.detail.risk * 100)}%)
+              </span>
+            </div>
+            <div className="space-y-2">
+              <p className="text-xs font-bold text-[#6B5D52] uppercase tracking-wider">Top 3 Contributing Factors</p>
+              {(riskModal.detail.top_factors || []).map((f, i) => (
+                <div key={i} className="p-2.5 rounded-lg bg-[#F3ECE2] border border-[#D8CCB9] text-xs font-semibold text-[#2B211B]">
+                  {i + 1}. {f.label}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}

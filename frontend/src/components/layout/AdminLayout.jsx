@@ -76,6 +76,7 @@ export const AdminLayout = () => {
     { name: 'Escalation Queue', path: '/admin/escalation', icon: AlertTriangle, roles: ['SuperAdmin', 'Admin', 'Officer', 'Auditor'] },
     { name: 'Complaint Queue', path: '/admin/queue', icon: Inbox, roles: ['SuperAdmin', 'Admin', 'Officer'] },
     { name: 'Auditor View', path: '/admin/auditor', icon: Eye, roles: ['SuperAdmin', 'Admin', 'Auditor'] },
+    { name: 'Model Card', path: '/admin/model-card', icon: ShieldCheck, roles: ['SuperAdmin', 'Admin', 'Officer', 'Auditor'] },
     { name: 'Levels & SLA', path: '/admin/escalation-settings', icon: Sliders, roles: ['SuperAdmin', 'Admin'] },
     { name: 'Officers', path: '/admin/officers', icon: UserCheck, roles: ['SuperAdmin', 'Admin'] },
     { name: 'Citizens', path: '/admin/citizens', icon: Users, roles: ['SuperAdmin', 'Admin'] },

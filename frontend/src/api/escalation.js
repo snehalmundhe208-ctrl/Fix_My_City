@@ -50,4 +50,8 @@ export const escalationApi = {
     a.remove();
     window.URL.revokeObjectURL(url);
   },
+  getComplaintRisk: (id) => apiClient.get(`/admin/complaints/${encodeURIComponent(id)}/risk`),
+  getRiskScores: () => apiClient.get('/admin/ml/risk-scores'),
+  getModelCard: () => apiClient.get('/admin/ml/model-card'),
+  trainBreachModel: () => apiClient.post('/admin/ml/train', {}),
 };

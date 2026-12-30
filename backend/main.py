@@ -214,6 +214,7 @@ import escalation
 from routers.escalation import router as escalation_router
 from routers.appeal_pack import router as appeal_pack_router
 from routers.meta import router as meta_router
+from routers.ml_risk import router as ml_risk_router
 
 ensure_complaint_status_migration()
 escalation.ensure_escalation_schema_migrations()
@@ -230,6 +231,7 @@ app = FastAPI(
 app.include_router(escalation_router)
 app.include_router(appeal_pack_router)
 app.include_router(meta_router)
+app.include_router(ml_risk_router)
 
 
 @app.on_event("startup")
