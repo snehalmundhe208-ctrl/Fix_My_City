@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Save, Sliders, CheckCircle2, AlertCircle, Plus, Trash2 } from 'lucide-react';
 import { escalationApi } from '../../api/escalation';
+import { apiClient } from '../../api/client';
 import { PageHeader } from '../../components/common/PageHeader';
 
 export const AdminEscalationSettingsPage = () => {
@@ -8,6 +9,15 @@ export const AdminEscalationSettingsPage = () => {
   const [slas, setSlas] = useState([]);
   const [config, setConfig] = useState({});
   const [redressalOptions, setRedressalOptions] = useState([]);
+  const [orgSettings, setOrgSettings] = useState({
+    helpline: '',
+    email: '',
+    areaLabel: 'Ward',
+    wardsText: '',
+    mapLat: '',
+    mapLng: '',
+    mapZoom: '11',
+  });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
@@ -17,16 +27,29 @@ export const AdminEscalationSettingsPage = () => {
     setLoading(true);
     setError('');
     try {
-      const [lv, sl, cf, ro] = await Promise.all([
+      const [lv, sl, cf, ro, orgRes] = await Promise.all([
         escalationApi.getLevels(),
         escalationApi.getSla(),
         escalationApi.getConfig(),
         escalationApi.getExternalRedressalOptions(),
+        apiClient.get('/org/current').catch(() => null),
       ]);
       setLevels(lv || []);
       setSlas(sl || []);
       setConfig(cf || {});
       setRedressalOptions(ro || []);
+      if (orgRes?.settings) {
+        const s = orgRes.settings;
+        setOrgSettings({
+          helpline: s.helpline || '',
+          email: s.email || '',
+          areaLabel: s.area_label || 'Ward',
+          wardsText: Array.isArray(s.wards) ? s.wards.join(', ') : '',
+          mapLat: s.map_center?.lat != null ? String(s.map_center.lat) : '',
+          mapLng: s.map_center?.lng != null ? String(s.map_center.lng) : '',
+          mapZoom: s.map_center?.zoom != null ? String(s.map_center.zoom) : '11',
+        });
+      }
     } catch (err) {
       setError(err.message || 'Failed to load escalation settings.');
     } finally {
@@ -368,6 +391,127 @@ export const AdminEscalationSettingsPage = () => {
                 ))}
               </div>
             )}
+          </div>
+
+          {/* Organization Contact, Wards & Map Settings */}
+          <div className="bg-[#FAF6F0] rounded-[20px] border border-[#D8CCB9] p-5 space-y-4">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h2 className="text-base font-bold text-[#2B211B]">Organization Settings (Helpline, Wards &amp; Map Center)</h2>
+                <p className="text-xs text-[#6B5D52]">Controls public helpline, contact email, ward dropdowns, and admin map center.</p>
+              </div>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={async () => {
+                  setSaving(true);
+                  setMessage('');
+                  setError('');
+                  try {
+                    const wards = orgSettings.wardsText
+                      .split(',')
+                      .map((w) => w.trim())
+                      .filter(Boolean);
+                    const latNum = parseFloat(orgSettings.mapLat);
+                    const lngNum = parseFloat(orgSettings.mapLng);
+                    const zoomNum = parseInt(orgSettings.mapZoom, 10) || 11;
+                    await apiClient.put('/org/settings', {
+                      settings: {
+                        helpline: orgSettings.helpline.trim(),
+                        email: orgSettings.email.trim(),
+                        area_label: orgSettings.areaLabel.trim() || 'Ward',
+                        wards,
+                        map_center:
+                          !Number.isNaN(latNum) && !Number.isNaN(lngNum)
+                            ? { lat: latNum, lng: lngNum, zoom: zoomNum }
+                            : null,
+                      },
+                    });
+                    setMessage('Organization settings saved.');
+                  } catch (err) {
+                    setError(err.message || 'Failed to save organization settings.');
+                  } finally {
+                    setSaving(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#3D312A] text-[#FAF6F0] text-xs font-semibold hover:bg-[#2B211B] disabled:opacity-50"
+              >
+                <Save className="w-3.5 h-3.5" />
+                Save Org Settings
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold text-[#6B5D52] mb-1">24x7 Helpline</label>
+                <input
+                  type="text"
+                  value={orgSettings.helpline}
+                  onChange={(e) => setOrgSettings((p) => ({ ...p, helpline: e.target.value }))}
+                  placeholder="e.g. 1800-120-2255"
+                  className="portal-input text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-[#6B5D52] mb-1">Support Email</label>
+                <input
+                  type="email"
+                  value={orgSettings.email}
+                  onChange={(e) => setOrgSettings((p) => ({ ...p, email: e.target.value }))}
+                  placeholder="support@example.org"
+                  className="portal-input text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-[#6B5D52] mb-1">Area Label</label>
+                <input
+                  type="text"
+                  value={orgSettings.areaLabel}
+                  onChange={(e) => setOrgSettings((p) => ({ ...p, areaLabel: e.target.value }))}
+                  placeholder="Ward / Zone / Wing"
+                  className="portal-input text-xs"
+                />
+              </div>
+              <div className="md:col-span-3">
+                <label className="block text-[11px] font-bold text-[#6B5D52] mb-1">Wards / Areas (comma-separated)</label>
+                <input
+                  type="text"
+                  value={orgSettings.wardsText}
+                  onChange={(e) => setOrgSettings((p) => ({ ...p, wardsText: e.target.value }))}
+                  placeholder="Ward 1, Ward 2, Ward 3"
+                  className="portal-input text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-[#6B5D52] mb-1">Map Center Latitude</label>
+                <input
+                  type="text"
+                  value={orgSettings.mapLat}
+                  onChange={(e) => setOrgSettings((p) => ({ ...p, mapLat: e.target.value }))}
+                  placeholder="e.g. 19.0760"
+                  className="portal-input text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-[#6B5D52] mb-1">Map Center Longitude</label>
+                <input
+                  type="text"
+                  value={orgSettings.mapLng}
+                  onChange={(e) => setOrgSettings((p) => ({ ...p, mapLng: e.target.value }))}
+                  placeholder="e.g. 72.8777"
+                  className="portal-input text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-[#6B5D52] mb-1">Default Map Zoom</label>
+                <input
+                  type="number"
+                  value={orgSettings.mapZoom}
+                  onChange={(e) => setOrgSettings((p) => ({ ...p, mapZoom: e.target.value }))}
+                  className="portal-input text-xs"
+                />
+              </div>
+            </div>
           </div>
         </>
       )}

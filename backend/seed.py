@@ -1,3 +1,4 @@
+import json
 import os
 from database import SessionLocal, engine, Base
 import models
@@ -90,7 +91,27 @@ def bootstrap_admin(db) -> bool:
 
 
 def ensure_reference_data(db):
-    """Idempotently seed reference tables (ticket counter, FAQ/SLA docs, portal categories, announcements, testimonials)."""
+    """Idempotently seed reference tables (ticket counter, FAQ/SLA docs, portal categories, announcements, testimonials, default org settings)."""
+    default_org = db.query(models.Organization).filter(models.Organization.id == "default").first()
+    if default_org:
+        presets_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "presets", "org_presets.json")
+        if os.path.exists(presets_path):
+            with open(presets_path, "r", encoding="utf-8") as f:
+                mun_preset = json.load(f).get("municipal", {})
+            try:
+                cur_settings = json.loads(default_org.settings_json or "{}")
+                if not isinstance(cur_settings, dict):
+                    cur_settings = {}
+            except Exception:
+                cur_settings = {}
+            changed = False
+            for k in ("area_label", "helpline", "email", "wards", "map_center", "default_language"):
+                if not cur_settings.get(k) and mun_preset.get(k) is not None:
+                    cur_settings[k] = mun_preset[k]
+                    changed = True
+            if changed:
+                default_org.settings_json = json.dumps(cur_settings)
+
     if not db.query(models.TicketCounter).filter(models.TicketCounter.name == "complaint").first():
         db.add(models.TicketCounter(name="complaint", last_number=0))
 
@@ -250,7 +271,7 @@ def seed_database():
                 phone="+91 98220 12345",
                 ward="Ward 12",
                 role="Citizen",
-                points_balance=450,
+                points_balance=0,
                 must_change_password=False,
             )
             db.add(citizen)

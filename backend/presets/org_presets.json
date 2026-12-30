@@ -2,8 +2,14 @@
   "municipal": {
     "area_label": "Ward",
     "helpline": "1800-120-2255",
+    "email": "fixmycity.web@gmail.com",
     "default_language": "en",
     "tracking_only": false,
+    "wards": [
+      "Ward 1", "Ward 2", "Ward 3", "Ward 4", "Ward 5", "Ward 6", "Ward 7",
+      "Ward 8", "Ward 9", "Ward 10", "Ward 11", "Ward 12", "Ward 13", "Ward 14"
+    ],
+    "map_center": {"lat": 19.0760, "lng": 72.8777, "zoom": 11},
     "categories": [
       {"slug": "roads", "name": "Roads", "desc": "Potholes, asphalt defects, and footpaths", "icon": "Road", "sla_hours": 48},
       {"slug": "garbage", "name": "Garbage", "desc": "Missed pickups and overflowing bins", "icon": "Trash2", "sla_hours": 24},

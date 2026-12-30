@@ -29,16 +29,18 @@ export const ContactPage = () => {
             Direct Channels
           </h3>
 
-          <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-portal bg-navy-50 border border-navy-200 text-navy-800 flex items-center justify-center shrink-0">
-              <Phone className="w-4 h-4" aria-hidden="true" />
+          {helpline && (
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-portal bg-navy-50 border border-navy-200 text-navy-800 flex items-center justify-center shrink-0">
+                <Phone className="w-4 h-4" aria-hidden="true" />
+              </div>
+              <div>
+                <p className="text-xs font-bold text-portal-text">24x7 Toll Free Helpline</p>
+                <p className="text-sm font-bold text-navy-800">{helpline}</p>
+                <p className="text-xs text-portal-textMuted">Accessible from all cellular operators nationwide</p>
+              </div>
             </div>
-            <div>
-              <p className="text-xs font-bold text-portal-text">24x7 Toll Free Helpline</p>
-              <p className="text-sm font-bold text-navy-800">{helpline || 'Available via organization settings'}</p>
-              <p className="text-xs text-portal-textMuted">Accessible from all cellular operators nationwide</p>
-            </div>
-          </div>
+          )}
 
           <div className="flex items-start gap-3">
             <div className="w-9 h-9 rounded-portal bg-navy-50 border border-navy-200 text-navy-800 flex items-center justify-center shrink-0">

@@ -217,11 +217,13 @@ def run_security_hardening_tests():
             assert priv_json["contact"] == "+91 90000 11111"
             assert "phone" in priv_json["assignedOfficer"] and priv_json["assignedOfficer"]["phone"]
 
-        # Check /api/officers and /api/stats hide officer phone publicly and show to Admin
-        guest_officers = client.get("/api/officers").json()
-        assert all("phone" not in o for o in guest_officers)
-        admin_officers = client.get("/api/officers", headers=admin_headers).json()
-        assert all("phone" in o for o in admin_officers)
+        # Check /api/officers requires staff auth (401 for guest) and never exposes phone/email
+        guest_officers_res = client.get("/api/officers")
+        assert guest_officers_res.status_code == 401
+        admin_officers_res = client.get("/api/officers", headers=admin_headers)
+        assert admin_officers_res.status_code == 200
+        admin_officers = admin_officers_res.json()
+        assert all("phone" not in o and "email" not in o for o in admin_officers)
         print("[PASS] 4. citizenEmail, contact, and officer phone hidden publicly; visible only to owner/admin.")
 
         # 6. Upload validation: PNG & WEBP pass; spoofed magic bytes, bad extension, empty, oversized fail with 400

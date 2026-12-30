@@ -101,6 +101,34 @@ def seed_demo(force_count: int = None) -> dict:
         # Store simulation config in escalation_config
         bbox = _get_bbox_from_env()
         _upsert_config(db, "demo_seed_random_seed", str(seed_val), "Reproducible RNG seed for demo simulation", now)
+
+        # Populate default org settings (helpline, email, wards, map_center) from presets + bbox
+        default_org = db.query(models.Organization).filter(models.Organization.id == "default").first()
+        if default_org:
+            presets_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "presets", "org_presets.json")
+            mun_preset = {}
+            if os.path.exists(presets_path):
+                with open(presets_path, "r", encoding="utf-8") as f:
+                    mun_preset = json.load(f).get("municipal", {})
+            try:
+                cur_s = json.loads(default_org.settings_json or "{}")
+                if not isinstance(cur_s, dict):
+                    cur_s = {}
+            except Exception:
+                cur_s = {}
+            if not cur_s.get("helpline") and mun_preset.get("helpline"):
+                cur_s["helpline"] = mun_preset["helpline"]
+            if not cur_s.get("email") and mun_preset.get("email"):
+                cur_s["email"] = mun_preset["email"]
+            if not cur_s.get("wards"):
+                cur_s["wards"] = WARDS
+            if not cur_s.get("map_center"):
+                cur_s["map_center"] = {
+                    "lat": round((bbox["min_lat"] + bbox["max_lat"]) / 2.0, 4),
+                    "lng": round((bbox["min_lng"] + bbox["max_lng"]) / 2.0, 4),
+                    "zoom": 11,
+                }
+            default_org.settings_json = json.dumps(cur_s)
         _upsert_config(db, "demo_city_bbox", json.dumps(bbox), "City bounding box for simulated GPS coordinates", now)
         ward_profiles_json = _upsert_config(
             db, "demo_ward_profiles", json.dumps(DEFAULT_WARD_PROFILES), "Ward performance profiles for demo simulation", now

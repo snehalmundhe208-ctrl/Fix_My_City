@@ -157,7 +157,10 @@ def ensure_multitenant_schema_migrations():
         if not default_org:
             default_settings = {
                 "area_label": mun_preset.get("area_label", "Ward"),
-                "helpline": mun_preset.get("helpline", "1800-120-2255"),
+                "helpline": mun_preset.get("helpline", ""),
+                "email": mun_preset.get("email", ""),
+                "wards": mun_preset.get("wards", []),
+                "map_center": mun_preset.get("map_center"),
                 "default_language": mun_preset.get("default_language", "en"),
             }
             default_org = models.Organization(
