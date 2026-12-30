@@ -20,7 +20,7 @@ from pydantic import BaseModel
 from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import text, case, func, inspect
 from sqlalchemy.exc import IntegrityError, OperationalError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 # Base directory & environment variables
 BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -1211,7 +1211,17 @@ def list_complaints(
                 (models.Complaint.category.ilike(u_dept)) | (models.Complaint.department.ilike(u_dept))
             )
 
-    complaints = query.order_by(models.Complaint.created_at.desc()).all()
+    complaints = (
+        query.options(
+            selectinload(models.Complaint.officer),
+            selectinload(models.Complaint.timeline_events),
+            selectinload(models.Complaint.updates),
+            selectinload(models.Complaint.comments),
+            selectinload(models.Complaint.feedback),
+        )
+        .order_by(models.Complaint.created_at.desc())
+        .all()
+    )
     upvoted_ids = set()
     if current_user:
         upvoted_ids = {

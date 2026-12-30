@@ -87,8 +87,8 @@ def train_and_evaluate(
             .order_by(models.Complaint.created_at.asc(), models.Complaint.id.asc())
             .all()
         )
-        if len(complaints) < 20:
-            raise RuntimeError(f"Need at least 20 complaints to train breach model (found {len(complaints)}).")
+        if len(complaints) < 10:
+            raise RuntimeError(f"Need at least 10 complaints to train breach model (found {len(complaints)}).")
 
         backlogs = compute_point_in_time_backlogs(complaints)
         feature_rows = [extract_complaint_features(c, backlogs[i]) for i, c in enumerate(complaints)]
@@ -108,12 +108,17 @@ def train_and_evaluate(
 
         # Strict chronological 80/20 split (no random shuffle, zero future leakage)
         split_idx = int(len(complaints) * 0.80)
-        split_idx = max(10, min(len(complaints) - 5, split_idx))
+        split_idx = max(6, min(len(complaints) - 3, split_idx))
 
         X_train = _rows_to_array(feature_rows[:split_idx])
         y_train = targets[:split_idx]
         X_test = _rows_to_array(feature_rows[split_idx:])
         y_test = targets[split_idx:]
+
+        if len(np.unique(y_train)) < 2:
+            raise RuntimeError(
+                "Training split needs both breached and non-breached complaints to fit the classifier."
+            )
 
         train_end_utc = ensure_utc(complaints[split_idx - 1].created_at).strftime("%Y-%m-%dT%H:%M:%SZ")
         test_start_utc = ensure_utc(complaints[split_idx].created_at).strftime("%Y-%m-%dT%H:%M:%SZ")
