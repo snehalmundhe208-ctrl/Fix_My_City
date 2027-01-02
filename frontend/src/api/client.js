@@ -79,11 +79,17 @@ export const apiClient = {
     }
   },
 
-  async get(endpoint) {
+  async get(endpoint, extraOptions = {}) {
     try {
-      const res = await fetch(`${API_BASE_URL}${endpoint}`, {
-        headers: getHeaders(false)
-      });
+      const fetchOptions = {
+        headers: getHeaders(false),
+      };
+      if (extraOptions.signal) {
+        fetchOptions.signal = extraOptions.signal;
+      } else if (extraOptions.timeoutMs) {
+        fetchOptions.signal = AbortSignal.timeout(extraOptions.timeoutMs);
+      }
+      const res = await fetch(`${API_BASE_URL}${endpoint}`, fetchOptions);
       if (!res.ok) {
         if (res.status === 401) {
           handleUnauthorized();
@@ -101,6 +107,11 @@ export const apiClient = {
         notifyStatus(true);
         throw err;
       }
+      if (err.name === 'AbortError' || err.name === 'TimeoutError') {
+        const timeoutErr = new Error('Request timed out. Please try again.');
+        timeoutErr.isTimeout = true;
+        throw timeoutErr;
+      }
       // Network failure / server offline
       notifyStatus(false, err.message);
       if (!IS_OFFLINE_MODE) {
@@ -110,7 +121,7 @@ export const apiClient = {
     }
   },
 
-  async post(endpoint, body, isFormData = false) {
+  async post(endpoint, body, isFormData = false, extraOptions = {}) {
     try {
       const options = {
         method: 'POST',
@@ -120,6 +131,11 @@ export const apiClient = {
         options.body = body; // Native FormData
       } else {
         options.body = JSON.stringify(body);
+      }
+      if (extraOptions.signal) {
+        options.signal = extraOptions.signal;
+      } else if (extraOptions.timeoutMs) {
+        options.signal = AbortSignal.timeout(extraOptions.timeoutMs);
       }
 
       const res = await fetch(`${API_BASE_URL}${endpoint}`, options);
@@ -138,6 +154,11 @@ export const apiClient = {
       if (err.status) {
         notifyStatus(true);
         throw err;
+      }
+      if (err.name === 'AbortError' || err.name === 'TimeoutError') {
+        const timeoutErr = new Error('Request timed out. Please try again.');
+        timeoutErr.isTimeout = true;
+        throw timeoutErr;
       }
       notifyStatus(false, err.message);
       if (!IS_OFFLINE_MODE) {
@@ -169,6 +190,11 @@ export const apiClient = {
       if (err.status) {
         notifyStatus(true);
         throw err;
+      }
+      if (err.name === 'AbortError' || err.name === 'TimeoutError') {
+        const timeoutErr = new Error('Request timed out. Please try again.');
+        timeoutErr.isTimeout = true;
+        throw timeoutErr;
       }
       notifyStatus(false, err.message);
       if (!IS_OFFLINE_MODE) {

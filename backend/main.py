@@ -220,6 +220,7 @@ from routers.meta import router as meta_router
 from routers.ml_risk import router as ml_risk_router
 from routers.orgs import router as orgs_router
 from routers.rewards import router as rewards_router
+from routers.ai_vision import router as ai_vision_router
 
 ensure_complaint_status_migration()
 escalation.ensure_escalation_schema_migrations()
@@ -242,6 +243,7 @@ app.include_router(meta_router)
 app.include_router(ml_risk_router)
 app.include_router(orgs_router)
 app.include_router(rewards_router)
+app.include_router(ai_vision_router)
 
 
 @app.on_event("startup")
@@ -320,126 +322,24 @@ def compute_sla_deadline(created_dt: datetime, category: str) -> str:
 
 BASE_URL = (os.getenv("BASE_URL") or "").strip().rstrip("/")
 
-ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
-ALLOWED_IMAGE_MIME_TO_FORMAT = {
-    "image/jpeg": "JPEG",
-    "image/jpg": "JPEG",
-    "image/png": "PNG",
-    "image/webp": "WEBP",
-}
-FORMAT_TO_EXTENSION = {
-    "JPEG": ".jpg",
-    "PNG": ".png",
-    "WEBP": ".webp",
-}
-
-
-def _get_max_upload_bytes() -> int:
-    raw_mb = (os.getenv("MAX_UPLOAD_MB") or "5").strip()
-    try:
-        mb = float(raw_mb)
-    except ValueError:
-        mb = 5.0
-    if mb <= 0:
-        mb = 5.0
-    return int(mb * 1024 * 1024)
-
-
-def _detect_image_magic_format(data: bytes) -> Optional[str]:
-    if data.startswith(b"\xff\xd8\xff"):
-        return "JPEG"
-    if data.startswith(b"\x89PNG\r\n\x1a\n"):
-        return "PNG"
-    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return "WEBP"
-    return None
+from image_validation import (
+    ALLOWED_IMAGE_EXTENSIONS,
+    ALLOWED_IMAGE_MIME_TO_FORMAT,
+    FORMAT_TO_EXTENSION,
+    _detect_image_magic_format,
+    _get_max_upload_bytes,
+    validate_and_sanitize_image_bytes,
+)
 
 
 async def _validate_and_save_evidence_image(upload_file: UploadFile) -> str:
     """Validate JPG/PNG/WEBP upload size, MIME, magic header, decode image, strip EXIF, save with UUID name."""
-    ext = os.path.splitext(upload_file.filename or "")[1].lower()
-    if ext not in ALLOWED_IMAGE_EXTENSIONS:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Unsupported file extension. Only JPG, PNG, and WEBP images are allowed.",
-        )
-
-    declared_mime = (upload_file.content_type or "").split(";")[0].strip().lower()
-    expected_format = ALLOWED_IMAGE_MIME_TO_FORMAT.get(declared_mime)
-    if not expected_format:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Unsupported file content-type. Only JPG, PNG, and WEBP images are allowed.",
-        )
-
-    max_bytes = _get_max_upload_bytes()
-    chunks = []
-    total_bytes = 0
-    while True:
-        chunk = await upload_file.read(1024 * 1024)
-        if not chunk:
-            break
-        total_bytes += len(chunk)
-        if total_bytes > max_bytes:
-            max_mb_display = max_bytes / (1024 * 1024)
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Image file too large. Maximum allowed size is {max_mb_display:g} MB.",
-            )
-        chunks.append(chunk)
-
-    raw_bytes = b"".join(chunks)
-    if not raw_bytes:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Uploaded image file is empty.",
-        )
-
-    magic_format = _detect_image_magic_format(raw_bytes)
-    if not magic_format or magic_format != expected_format:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid image file header. File signature does not match declared JPG/PNG/WEBP content-type.",
-        )
-
+    clean_bytes, verified_format, _canonical_mime = await validate_and_sanitize_image_bytes(upload_file)
+    saved_filename = f"{uuid.uuid4().hex}{FORMAT_TO_EXTENSION[verified_format]}"
+    file_path = os.path.join(UPLOADS_DIR, saved_filename)
     try:
-        with Image.open(io.BytesIO(raw_bytes)) as verify_img:
-            verify_img.verify()
-            verified_format = verify_img.format
-    except (UnidentifiedImageError, Exception) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Corrupted or invalid image file.",
-        ) from exc
-
-    if verified_format != magic_format or verified_format not in FORMAT_TO_EXTENSION:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Unsupported image format. Only valid JPG, PNG, and WEBP images are allowed.",
-        )
-
-    # Re-open image, apply orientation, copy pixels without EXIF/metadata, and save under UUID filename
-    try:
-        with Image.open(io.BytesIO(raw_bytes)) as img:
-            transposed = ImageOps.exif_transpose(img)
-            if verified_format == "JPEG" and transposed.mode in ("RGBA", "LA", "P"):
-                transposed = transposed.convert("RGB")
-            elif transposed.mode == "P":
-                transposed = transposed.convert("RGBA")
-
-            clean_img = Image.new(transposed.mode, transposed.size)
-            clean_img.putdata(list(transposed.getdata()))
-
-            saved_filename = f"{uuid.uuid4().hex}{FORMAT_TO_EXTENSION[verified_format]}"
-            file_path = os.path.join(UPLOADS_DIR, saved_filename)
-            if verified_format == "JPEG":
-                clean_img.save(file_path, format="JPEG", quality=90)
-            elif verified_format == "PNG":
-                clean_img.save(file_path, format="PNG")
-            else:
-                clean_img.save(file_path, format="WEBP", quality=90)
-    except HTTPException:
-        raise
+        with open(file_path, "wb") as out_f:
+            out_f.write(clean_bytes)
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

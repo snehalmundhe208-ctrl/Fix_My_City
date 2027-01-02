@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import {
   ArrowLeft, MapPin, Phone, UploadCloud, CheckCircle2,
@@ -13,6 +13,7 @@ import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import { useCivic } from '../context/CivicContext';
 import { useAuth } from '../context/AuthContext';
+import { apiClient } from '../api/client';
 import { PageHeader } from '../components/common/PageHeader';
 
 delete L.Icon.Default.prototype._getIconUrl;
@@ -70,6 +71,13 @@ export const ReportIssuePage = () => {
 
   const [showDuplicates, setShowDuplicates] = useState(false);
   const [duplicateMatches, setDuplicateMatches] = useState([]);
+  const [aiFeatureEnabled, setAiFeatureEnabled] = useState(true);
+  const [aiAnalyzing, setAiAnalyzing] = useState(false);
+  const [aiSuggestion, setAiSuggestion] = useState(null);
+  const [aiDecision, setAiDecision] = useState(null); // 'accepted' | 'rejected' | null
+  const [aiError, setAiError] = useState('');
+  const aiRequestSeqRef = useRef(0);
+  const aiAbortRef = useRef(null);
 
   const categories = [
     { label: 'Garbage', icon: Trash2 },
@@ -82,6 +90,20 @@ export const ReportIssuePage = () => {
 
   useEffect(() => {
     handleGpsDetect();
+    let mounted = true;
+    apiClient.get('/ai/photo-status')
+      .then((res) => {
+        if (mounted && typeof res?.enabled === 'boolean') {
+          setAiFeatureEnabled(res.enabled);
+        }
+      })
+      .catch(() => {
+        // Keep form operational if status check fails
+      });
+    return () => {
+      mounted = false;
+      aiAbortRef.current?.abort();
+    };
   }, []);
 
   const reverseGeocode = async (lat, lng) => {
@@ -169,22 +191,129 @@ export const ReportIssuePage = () => {
     }
   };
 
-  const handleFileDrop = (e) => {
+  const sendAiFeedback = async (logId, accepted, finalCategoryValue) => {
+    if (!logId || !currentUser) return;
+    try {
+      await apiClient.post(`/ai/classify-photo/${logId}/feedback`, {
+        accepted: Boolean(accepted),
+        finalCategory: finalCategoryValue || null,
+      });
+    } catch {
+      // Telemetry failure must never block form usage
+    }
+  };
+
+  const handleApplyAiSuggestion = () => {
+    if (!aiSuggestion || aiSuggestion.uncertain) return;
+    const knownLabels = categories.map((c) => c.label);
+    const matched = knownLabels.find(
+      (lbl) => lbl.toLowerCase() === String(aiSuggestion.category || '').toLowerCase()
+    );
+    if (matched && matched !== 'Other') {
+      setCategory(matched);
+      setCustomCategory('');
+    } else if (aiSuggestion.category && aiSuggestion.category.toLowerCase() !== 'other') {
+      setCategory('Other');
+      setCustomCategory(aiSuggestion.category);
+    } else {
+      setCategory('Other');
+    }
+
+    if (['Low', 'Medium', 'High'].includes(aiSuggestion.urgency)) {
+      setUrgency(aiSuggestion.urgency);
+    }
+    if (aiSuggestion.description) {
+      setDescription(aiSuggestion.description);
+    }
+    setAiDecision('accepted');
+    sendAiFeedback(aiSuggestion.logId, true, aiSuggestion.category);
+  };
+
+  const handleRejectAiSuggestion = () => {
+    if (!aiSuggestion) return;
+    const resolvedCategory = category === 'Other' ? customCategory.trim() || 'Other' : category;
+    setAiDecision('rejected');
+    sendAiFeedback(aiSuggestion.logId, false, resolvedCategory);
+  };
+
+  const handleFileDrop = async (e) => {
     e.preventDefault();
     setSubmitError('');
-    if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0];
-      const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
-      if (!allowedTypes.includes(file.type)) {
-        setSubmitError('Only JPG, PNG, and WEBP images are allowed.');
-        return;
-      }
-      setUploadedFile({
-        name: file.name,
-        size: `${(file.size / 1024).toFixed(1)} KB`,
-        previewUrl: URL.createObjectURL(file),
-        rawFile: file
+    const file = e.target.files && e.target.files[0];
+    if (e.target && typeof e.target.value === 'string') {
+      e.target.value = '';
+    }
+    if (!file) return;
+
+    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    const normalizedType = (file.type || '').toLowerCase();
+    const hasAllowedExt = /\.(jpe?g|png|webp)$/i.test(file.name || '');
+    if ((normalizedType && !allowedTypes.includes(normalizedType)) || (!normalizedType && !hasAllowedExt)) {
+      setSubmitError('Only JPG, PNG, and WEBP images are allowed.');
+      return;
+    }
+
+    aiAbortRef.current?.abort();
+    const requestId = ++aiRequestSeqRef.current;
+
+    setUploadedFile({
+      name: file.name,
+      size: `${(file.size / 1024).toFixed(1)} KB`,
+      previewUrl: URL.createObjectURL(file),
+      rawFile: file
+    });
+    setAiSuggestion(null);
+    setAiDecision(null);
+    setAiError('');
+
+    if (!currentUser) {
+      setAiAnalyzing(false);
+      setAiError('Sign in to enable AI suggestions, or select issue details manually.');
+      return;
+    }
+
+    if (!aiFeatureEnabled) {
+      setAiAnalyzing(false);
+      setAiError('AI photo analysis is currently unavailable. Please select issue details manually.');
+      return;
+    }
+
+    const controller = new AbortController();
+    aiAbortRef.current = controller;
+    const timeoutTimer = window.setTimeout(() => controller.abort(), 25000);
+    setAiAnalyzing(true);
+
+    try {
+      const fd = new FormData();
+      fd.append('photo', file);
+      const res = await apiClient.post('/ai/classify-photo', fd, true, {
+        signal: controller.signal,
       });
+      if (requestId !== aiRequestSeqRef.current) return;
+
+      if (res && res.enabled !== false && res.category) {
+        setAiSuggestion(res);
+      } else {
+        setAiFeatureEnabled(false);
+        setAiError('AI photo analysis is unavailable right now. Please enter issue details manually.');
+      }
+    } catch (err) {
+      if (requestId !== aiRequestSeqRef.current) return;
+      if (err?.status === 503) {
+        setAiFeatureEnabled(false);
+        setAiError('AI photo analysis is disabled on the server. Please enter issue details manually.');
+      } else if (err?.status === 429) {
+        setAiError('AI analysis rate limit reached (10 photos/min). Please enter issue details manually.');
+      } else if (err?.isTimeout) {
+        setAiError('AI analysis timed out. Please select category and enter issue details manually.');
+      } else {
+        setAiError(err?.message || 'Could not analyse photo with AI. Please enter issue details manually.');
+      }
+    } finally {
+      window.clearTimeout(timeoutTimer);
+      if (requestId === aiRequestSeqRef.current) {
+        setAiAnalyzing(false);
+      }
     }
   };
 
@@ -228,6 +357,11 @@ export const ReportIssuePage = () => {
 
     setIsSubmitting(true);
     try {
+      if (aiSuggestion?.logId && !aiSuggestion.uncertain && aiDecision === null) {
+        const acceptedImplicitly =
+          resolvedCategory.toLowerCase() === String(aiSuggestion.category || '').toLowerCase();
+        await sendAiFeedback(aiSuggestion.logId, acceptedImplicitly, resolvedCategory);
+      }
       const created = await addComplaint({
         title: title || `${resolvedCategory} issue at ${location || ward}`,
         category: resolvedCategory,
@@ -548,7 +682,15 @@ export const ReportIssuePage = () => {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setUploadedFile(null)}
+                  onClick={() => {
+                    aiAbortRef.current?.abort();
+                    aiRequestSeqRef.current += 1;
+                    setUploadedFile(null);
+                    setAiAnalyzing(false);
+                    setAiSuggestion(null);
+                    setAiDecision(null);
+                    setAiError('');
+                  }}
                   className="p-2 text-portal-textMuted hover:text-status-breachedText rounded-portal"
                 >
                   <X className="w-4 h-4" />
@@ -572,6 +714,100 @@ export const ReportIssuePage = () => {
                   className="hidden"
                 />
               </label>
+            )}
+            <p className="text-xs text-portal-textMuted mt-1.5">
+              Photo AI analysis ke liye bheji jaati hai.
+            </p>
+
+            {aiAnalyzing && (
+              <div
+                className="mt-3 p-4 rounded-card border border-portal-border bg-portal-surfaceMuted animate-pulse space-y-2.5"
+                role="status"
+                aria-live="polite"
+              >
+                <div className="flex items-center gap-2 text-xs font-bold text-navy-800">
+                  <Sparkles className="w-4 h-4 text-navy-700" aria-hidden="true" />
+                  <span>AI analysing…</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <div className="h-6 w-28 rounded-full bg-gray-200" />
+                  <div className="h-6 w-24 rounded-full bg-gray-200" />
+                </div>
+                <div className="h-3.5 w-3/4 rounded bg-gray-200" />
+              </div>
+            )}
+
+            {!aiAnalyzing && aiError && (
+              <div
+                className="mt-3 p-3.5 rounded-card border border-amber-200 bg-amber-50 text-xs text-amber-900 flex items-start gap-2"
+                role="status"
+              >
+                <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{aiError}</span>
+              </div>
+            )}
+
+            {!aiAnalyzing && aiSuggestion && (
+              <div className="mt-3 p-4 rounded-card border border-navy-200 bg-navy-50/70 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-navy-900">
+                    <Sparkles className="w-3.5 h-3.5 text-navy-700" aria-hidden="true" />
+                    AI suggestion
+                  </span>
+                  {aiDecision === 'accepted' && (
+                    <span className="text-xs font-semibold text-emerald-700">Applied (editable below)</span>
+                  )}
+                  {aiDecision === 'rejected' && (
+                    <span className="text-xs font-semibold text-portal-textMuted">Dismissed</span>
+                  )}
+                </div>
+
+                {aiSuggestion.confidence < 0.7 || aiSuggestion.uncertain ? (
+                  <p className="text-xs sm:text-sm font-semibold text-amber-800">
+                    Not sure, please select
+                  </p>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-white border border-navy-200 text-navy-900">
+                        {aiSuggestion.category} ({Math.round(Number(aiSuggestion.confidence || 0) * 100)}%)
+                      </span>
+                      <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-white border border-amber-200 text-amber-900">
+                        Urgency: {aiSuggestion.urgency}
+                      </span>
+                    </div>
+
+                    {aiSuggestion.description && (
+                      <p className="text-xs sm:text-sm text-portal-text">
+                        {aiSuggestion.description}
+                      </p>
+                    )}
+
+                    {aiSuggestion.reason && (
+                      <p className="text-xs text-portal-textMuted">
+                        {aiSuggestion.reason}
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={handleApplyAiSuggestion}
+                        className="px-3 py-1.5 rounded-portal text-xs font-bold bg-navy-800 text-white hover:bg-navy-900 transition-colors"
+                      >
+                        {aiDecision === 'accepted' ? 'Applied to form' : 'Accept & fill'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleRejectAiSuggestion}
+                        className="px-3 py-1.5 rounded-portal text-xs font-bold bg-white border border-portal-border text-portal-text hover:bg-gray-50 transition-colors"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
             )}
           </div>
 

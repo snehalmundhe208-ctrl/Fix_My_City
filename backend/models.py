@@ -437,3 +437,22 @@ class UserCosmetic(Base):
     user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     cosmetic_id = Column(String, ForeignKey("reward_cosmetics.id", ondelete="CASCADE"), nullable=False)
     unlocked_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+
+
+class AiPhotoClassificationLog(Base):
+    """Non-image metadata log for AI photo suggestion accuracy tracking (never stores photo bytes/paths)."""
+    __tablename__ = "ai_photo_classification_logs"
+
+    id = Column(String, primary_key=True)
+    org_id = Column(String, ForeignKey("organizations.id", ondelete="CASCADE"), default="default", nullable=False, index=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    suggested_category = Column(String, nullable=False)
+    confidence = Column(Float, nullable=False)
+    suggested_urgency = Column(String, nullable=False)
+    suggested_description = Column(Text, default="", nullable=False)
+    reason = Column(Text, default="", nullable=False)
+    uncertain = Column(Boolean, default=False, nullable=False)
+    accepted = Column(Boolean, nullable=True)  # None=unreviewed, True=accepted, False=rejected/edited
+    final_category = Column(String, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+    decided_at = Column(DateTime(timezone=True), nullable=True)

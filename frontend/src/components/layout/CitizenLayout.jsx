@@ -33,7 +33,7 @@ const FixMyCityLogo = () => (
 
 export const CitizenLayout = () => {
   const { currentUser, logout } = useAuth();
-  const { rewardPoints } = useCivic();
+  const { rewardPoints = 0, portalContent = {} } = useCivic() || {};
   const navigate = useNavigate();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -116,7 +116,7 @@ export const CitizenLayout = () => {
               <Headphones className="w-4 h-4" aria-hidden="true" />
               <span className="text-[12px] font-semibold">24x7 {portalContent?.orgSettings?.areaLabel || 'Ward'} Helpline</span>
             </div>
-            <span className="text-[20px] font-bold text-[#001428] tabular-nums">{portalContent.orgSettings.helpline}</span>
+            <span className="text-[20px] font-bold text-[#001428] tabular-nums">{portalContent?.orgSettings?.helpline || ''}</span>
             <span className="text-[12px] text-[#4A3F35]">
               Municipal Control Room{currentUser?.ward ? `, ${currentUser.ward}` : ''}
             </span>

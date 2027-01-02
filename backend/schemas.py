@@ -235,3 +235,35 @@ class NotificationResponse(BaseModel):
     message: str
     isRead: bool
     createdAt: str
+
+
+# --- AI Photo Auto-Category Schemas ---
+class AiPhotoClassifyResponse(BaseModel):
+    enabled: bool = True
+    logId: str
+    category: str
+    confidence: float
+    urgency: str
+    description: str
+    reason: str
+    uncertain: bool = False
+
+
+class AiPhotoFeedbackRequest(BaseModel):
+    accepted: bool
+    finalCategory: Optional[str] = None
+
+
+class AiPhotoFeedbackResponse(BaseModel):
+    ok: bool = True
+    logId: str
+    accepted: bool
+    finalCategory: Optional[str] = None
+
+
+class AiAccuracyStatsResponse(BaseModel):
+    totalSuggestions: int
+    totalReviewed: int
+    acceptedCount: int
+    rejectedCount: int
+    accuracyPercent: float
